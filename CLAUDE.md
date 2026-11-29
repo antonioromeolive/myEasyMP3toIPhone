@@ -37,7 +37,8 @@ kbps quando c'è quella migliore, o la stessa copia due volte) si possono metter
 destro sul problema, solo dopo l'elenco dei file e la conferma (`check_results._trash_copy`). Mai in automatico.
 
 Le suonerie hanno la loro cartella (`settings.ringtone_folder`, esclusa dalla scheda PC): **Crea una suoneria** vi
-scrive solo file nuovi (ffmpeg `-n`, `ringtones.unique_target`) e il brano di partenza non cambia; **Rinomina** e
+scrive solo file nuovi (ffmpeg `-n`, `ringtones.unique_target`) e il brano di partenza non cambia, nemmeno quando è una
+suoneria riaperta con **Accorcia o cambia il volume…** (la nuova è un altro file); **Rinomina** e
 **Sposta nel cestino** (scheda Suonerie) valgono solo per i `.m4r` di quella cartella (`ringtones.in_folder`), dopo
 una conferma. ffmpeg non si distribuisce: lo installa l'utente.
 

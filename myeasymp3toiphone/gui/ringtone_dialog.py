@@ -3,9 +3,11 @@
 # SPDX-License-Identifier: MIT (see the LICENSE file for the full terms)
 
 """Crea una suoneria da un brano: la forma d'onda (ffmpeg), il pezzo da usare (al massimo ~40 s, trascinando sulla
-forma d'onda o con i campi), dissolvenze facoltative, l'ascolto del pezzo (ffmpeg prepara un WAV temporaneo, lo suona
-winsound: niente QtMultimedia, che porterebbe nella build altre DLL di FFmpeg). Il risultato è un .m4r nuovo nella
-cartella delle suonerie: il brano non cambia."""
+forma d'onda o con i campi), dissolvenze, volume (Normalizza, ±dB) e volume crescente facoltativi
+(ringtones.Effects), l'ascolto del pezzo con gli stessi effetti (ffmpeg prepara un WAV temporaneo, lo suona winsound:
+niente QtMultimedia, che porterebbe nella build altre DLL di FFmpeg). Il risultato è un .m4r nuovo nella cartella
+delle suonerie: il brano non cambia. Il brano può essere anche una suoneria (.m4r) riaperta per accorciarla o
+cambiarne il volume: anche quella non cambia, la nuova è un altro file."""
 
 from __future__ import annotations
 
@@ -63,13 +65,14 @@ class Player:
             result = False
         return result
 
-    def play(self, ffmpeg: Path, source: Path, start: float, end: float, fade_in: float, fade_out: float) -> None:
+    def play(self, ffmpeg: Path, source: Path, start: float, end: float, effects: ringtones.Effects = None) -> None:
         self.stop()
         self._generation += 1
         generation = self._generation
+        sound = effects if effects is not None else ringtones.Effects()
 
         def work(_progress, _cancel, emit):
-            emit(ringtones.make_preview(ffmpeg, source, start, end, fade_in, fade_out))
+            emit(ringtones.make_preview(ffmpeg, source, start, end, sound))
 
         job = BackgroundJob(work)
         job.item.connect(lambda path: self._ready(Path(path), end - start, generation))
@@ -224,6 +227,7 @@ class RingtoneDialog(QDialog):
         self._ffmpeg = ffmpeg
         self._source = source
         self._folder = folder
+        self._reopened = source.suffix.lower() == ringtones.RINGTONE_SUFFIX
         self.created = None
         self.send = False
         self._updating = False
@@ -236,9 +240,15 @@ class RingtoneDialog(QDialog):
 
         heading = QLabel(f"<b>{label or source.name}</b>")
         heading.setWordWrap(True)
-        intro = QLabel(tr(f"Scegli il pezzo (al massimo {ringtones.MAX_SECONDS:g} secondi): trascina sulla forma "
-                          "d'onda, sposta i bordi o scrivi inizio e fine. Il brano non cambia: la suoneria è un file "
-                          "nuovo nella cartella delle suonerie."))
+        if self._reopened:
+            intro = QLabel(tr(f"Accorcia la suoneria o cambiane il volume (al massimo {ringtones.MAX_SECONDS:g} "
+                              "secondi): trascina sulla forma d'onda, sposta i bordi o scrivi inizio e fine. Questa "
+                              "suoneria non cambia: quella nuova è un altro file nella cartella delle suonerie (se la "
+                              "vecchia non ti serve più: tasto destro → Sposta nel cestino)."))
+        else:
+            intro = QLabel(tr(f"Scegli il pezzo (al massimo {ringtones.MAX_SECONDS:g} secondi): trascina sulla "
+                              "forma d'onda, sposta i bordi o scrivi inizio e fine. Il brano non cambia: la suoneria "
+                              "è un file nuovo nella cartella delle suonerie."))
         intro.setWordWrap(True)
         self._wave = WaveformView()
         self._wave.selection_changed.connect(self._dragged)
@@ -252,6 +262,26 @@ class RingtoneDialog(QDialog):
         self._fade_out = QCheckBox("Dissolvenza alla fine")
         self._fade_out.setChecked(True)
         self._fade_out_seconds = self._fade_spin(2.0)
+        self._normalize = QCheckBox("Normalizza")
+        self._normalize.setToolTip(tr(f"Alza il pezzo se è registrato piano (fino a {ringtones.MAX_BOOST:g} dB in "
+                                      "più); un pezzo già forte resta com'è"))
+        self._gain = self._number(-12, 12, 0, " dB", 1)
+        self._gain.setToolTip(tr("Alza o abbassa il volume; alzando, un limitatore evita che i picchi distorcano"))
+        self._rise = QCheckBox("Volume crescente: parte dal")
+        self._rise.setToolTip(tr("La suoneria parte piano e cresce fino al volume pieno (l'iPhone non lo fa da "
+                                 "solo)"))
+        self._rise_from = self._number(5, 90, 30, " %", 5)
+        self._rise_seconds = self._number(1, ringtones.MAX_SECONDS, 20, " s", 1)
+        self._steps = QCheckBox("a gradini ogni")
+        self._steps.setChecked(True)
+        self._rise_step = self._number(1, 20, 5, " s", 1)
+        self._rise_text = QLabel()
+        self._rise_text.setStyleSheet("color: gray")
+        self._rise_text.setWordWrap(True)
+        for box in (self._rise, self._steps):
+            box.toggled.connect(lambda _on: self._show_rise())
+        for spin in (self._rise_from, self._rise_seconds, self._rise_step):
+            spin.valueChanged.connect(lambda _value: self._show_rise())
         self._name = QLineEdit(title)
         self._name.setToolTip(tr("Il nome che vedrai nell'elenco delle suonerie dell'iPhone (e del file sul PC)"))
         self._send = QCheckBox("Mettila anche in attesa per l'iPhone (Invia come suoneria, parte con Applica)")
@@ -278,6 +308,21 @@ class RingtoneDialog(QDialog):
         fades.addWidget(self._fade_out)
         fades.addWidget(self._fade_out_seconds)
         fades.addStretch(1)
+        volume = QHBoxLayout()
+        volume.addWidget(self._normalize)
+        volume.addSpacing(20)
+        volume.addWidget(QLabel("Volume"))
+        volume.addWidget(self._gain)
+        volume.addStretch(1)
+        rise = QHBoxLayout()
+        rise.addWidget(self._rise)
+        rise.addWidget(self._rise_from)
+        rise.addWidget(QLabel("e arriva al 100% dopo"))
+        rise.addWidget(self._rise_seconds)
+        rise.addSpacing(10)
+        rise.addWidget(self._steps)
+        rise.addWidget(self._rise_step)
+        rise.addStretch(1)
         form = QFormLayout()
         form.addRow("Nome della suoneria", self._name)
         self._buttons = QDialogButtonBox()
@@ -293,10 +338,14 @@ class RingtoneDialog(QDialog):
         layout.addWidget(self._wave, 1)
         layout.addLayout(times)
         layout.addLayout(fades)
+        layout.addLayout(volume)
+        layout.addLayout(rise)
+        layout.addWidget(self._rise_text)
         layout.addLayout(form)
         layout.addWidget(self._send)
         layout.addWidget(where)
         layout.addWidget(self._buttons)
+        self._show_rise()
         self._load()
 
     @staticmethod
@@ -306,6 +355,16 @@ class RingtoneDialog(QDialog):
         spin.setSingleStep(0.5)
         spin.setSuffix(" s")
         spin.setRange(0.0, 0.0)
+        return spin
+
+    @staticmethod
+    def _number(low: float, high: float, value: float, suffix: str, step: float) -> QDoubleSpinBox:
+        spin = QDoubleSpinBox()
+        spin.setDecimals(0)
+        spin.setSingleStep(step)
+        spin.setRange(low, high)
+        spin.setSuffix(suffix)
+        spin.setValue(value)
         return spin
 
     @staticmethod
@@ -335,7 +394,9 @@ class RingtoneDialog(QDialog):
         self._wave.set_audio(total, peaks)
         for spin in (self._start, self._end):
             spin.setRange(0.0, round(total, 1))
-        start, end = ringtones.clamp_selection(0.0, ringtones.DEFAULT_SECONDS, total)
+        # una suoneria riaperta: tutta (si accorcia da lì); un brano: i primi DEFAULT_SECONDS
+        proposed = total if self._reopened else ringtones.DEFAULT_SECONDS
+        start, end = ringtones.clamp_selection(0.0, proposed, total)
         self._set_selection(start, end)
         self._create.setEnabled(True)
         self._play.setEnabled(Player.available())
@@ -354,6 +415,7 @@ class RingtoneDialog(QDialog):
         self._wave.set_selection(start, end)
         self._length.setText(tr(f"Durata: {end - start:.1f} s (da {_format_seconds(start)} a "
                                 f"{_format_seconds(end)})"))
+        self._show_rise()
 
     def _dragged(self, start: float, end: float) -> None:
         self._player.stop()
@@ -369,19 +431,44 @@ class RingtoneDialog(QDialog):
                 start = end - ringtones.MAX_SECONDS
             self._set_selection(start, end)
 
-    def _fades(self) -> tuple:
-        fade_in = self._fade_in_seconds.value() if self._fade_in.isChecked() else 0.0
-        fade_out = self._fade_out_seconds.value() if self._fade_out.isChecked() else 0.0
-        result = (fade_in, fade_out)
+    def _effects(self) -> ringtones.Effects:
+        """Dissolvenze, volume e volume crescente come sono scelti nella finestra."""
+        rising = self._rise.isChecked()
+        result = ringtones.Effects(
+            fade_in=self._fade_in_seconds.value() if self._fade_in.isChecked() else 0.0,
+            fade_out=self._fade_out_seconds.value() if self._fade_out.isChecked() else 0.0,
+            normalize=self._normalize.isChecked(),
+            gain_db=self._gain.value(),
+            rise_from=self._rise_from.value(),
+            rise_seconds=self._rise_seconds.value() if rising else 0.0,
+            rise_step=self._rise_step.value() if self._steps.isChecked() else 0.0)
         return result
+
+    def _show_rise(self) -> None:
+        """I campi del volume crescente attivi solo con la casella; sotto, i gradini a parole."""
+        rising = self._rise.isChecked()
+        for widget in (self._rise_from, self._rise_seconds, self._steps):
+            widget.setEnabled(rising)
+        self._rise_step.setEnabled(rising and self._steps.isChecked())
+        text = ""
+        if rising:
+            levels = ringtones.rise_levels(self._effects())
+            parts = []
+            for moment, level in levels:
+                parts.append(f"{level}% a {moment:g} s")
+            text = tr("Volume: ") + " → ".join(parts)
+            length = self._end.value() - self._start.value()
+            if 0 < length < self._rise_seconds.value():
+                text += tr(f". Il pezzo dura {length:.1f} s: finisce prima di arrivare al 100%.")
+        self._rise_text.setText(text)
+        self._rise_text.setVisible(bool(text))
 
     def _toggle_play(self) -> None:
         if self._tick.isActive():
             self._player.stop()
         else:
-            fade_in, fade_out = self._fades()
             self._play.setEnabled(False)
-            self._player.play(self._ffmpeg, self._source, self._start.value(), self._end.value(), fade_in, fade_out)
+            self._player.play(self._ffmpeg, self._source, self._start.value(), self._end.value(), self._effects())
 
     def _playing(self, _seconds: float) -> None:
         self._play_start = self._start.value()
@@ -412,10 +499,9 @@ class RingtoneDialog(QDialog):
             QMessageBox.information(self, tr("Crea una suoneria"), tr("Scrivi il nome della suoneria."))
         else:
             self._player.stop()
-            fade_in, fade_out = self._fades()
             try:
                 self.created = ringtones.create_ringtone(self._ffmpeg, self._source, self._folder,
-                                                         self._start.value(), self._end.value(), fade_in, fade_out,
+                                                         self._start.value(), self._end.value(), self._effects(),
                                                          name)
                 self.send = self._send.isChecked()
                 self.accept()

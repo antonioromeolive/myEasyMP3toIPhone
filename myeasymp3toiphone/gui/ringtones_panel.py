@@ -386,7 +386,13 @@ class RingtonesPanel(QWidget):
             QMessageBox.information(self, tr("Ascolta"), tr(ringtones.FFMPEG_MISSING))
         elif len(items) == 1:
             item = items[0]
-            self._player.play(ffmpeg, item.path, 0.0, max(0.5, item.duration_ms / 1000), 0.0, 0.0)
+            self._player.play(ffmpeg, item.path, 0.0, max(0.5, item.duration_ms / 1000))
+
+    def _reopen(self, item) -> None:
+        """Accorcia o cambia il volume: la suoneria si riapre nella finestra Crea una suoneria; quella nuova è un
+        altro file (ringtones.create_ringtone), questa non cambia."""
+        self._player.stop()
+        self._window.create_ringtone(item.path, item.name, tr(f"{item.name} (suoneria {item.path.name})"))
 
     def _rename(self) -> None:
         items = self._selected_pc()
@@ -489,6 +495,13 @@ class RingtonesPanel(QWidget):
             listen = menu.addAction("Ascolta")
             listen.setEnabled(len(items) == 1 and Player.available())
             listen.triggered.connect(self._listen)
+            ffmpeg = ringtones.find_ffmpeg(self._window.app_settings.ffmpeg_path)
+            if ffmpeg is None:
+                reopen = menu.addAction("Accorcia o cambia il volume… (manca ffmpeg: Impostazioni → Suonerie)")
+            else:
+                reopen = menu.addAction("Accorcia o cambia il volume…")
+            reopen.setEnabled(ffmpeg is not None and len(items) == 1 and not items[0].error)
+            reopen.triggered.connect(lambda: self._reopen(items[0]))
             menu.addSeparator()
             rename = menu.addAction("Rinomina…")
             rename.setEnabled(len(items) == 1)

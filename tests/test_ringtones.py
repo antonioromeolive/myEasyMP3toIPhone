@@ -37,13 +37,33 @@ def test_peaks_and_selection():
 
 def test_ffmpeg_commands(tmp_path):
     ffmpeg = Path("ffmpeg.exe")
-    command = ringtones.ringtone_command(ffmpeg, Path("brano.mp3"), Path("s.m4r"), 12.5, 40.5, 0.5, 2.0, "Prova")
+    fades = ringtones.Effects(fade_in=0.5, fade_out=2.0)
+    command = ringtones.ringtone_command(ffmpeg, Path("brano.mp3"), Path("s.m4r"), 12.5, 40.5, fades, "Prova")
     assert "-n" in command                                       # mai sopra un file che c'è
     assert command[command.index("-ss") + 1] == "12.500" and command[command.index("-t") + 1] == "28.000"
     assert command[command.index("-af") + 1] == "afade=t=in:st=0:d=0.50,afade=t=out:st=26.00:d=2.00"
     assert command[command.index("-f") + 1] == "ipod" and "title=Prova" in command
-    plain = ringtones.preview_command(ffmpeg, Path("brano.mp3"), Path("p.wav"), 0, 10, 0, 0)
+    plain = ringtones.preview_command(ffmpeg, Path("brano.mp3"), Path("p.wav"), 0, 10, ringtones.Effects())
     assert "-af" not in plain and plain[-1] == "p.wav"
+
+
+def test_volume_and_rising_volume_filters():
+    louder = ringtones._filters(30, ringtones.Effects(gain_db=4))
+    assert louder == ["volume=+4.0dB", "alimiter=limit=0.95:level=false"]       # alzando: il limitatore
+    assert ringtones._filters(30, ringtones.Effects(gain_db=-3)) == ["volume=-3.0dB"]
+    steps = ringtones.Effects(rise_from=30, rise_seconds=20, rise_step=5, fade_out=2)
+    assert ringtones._filters(30, steps) == [
+        "volume='pow(min(1,0.300+0.700*floor(t/5.00)*5.00/20.00),2)':eval=frame",
+        "afade=t=out:st=28.00:d=2.00"]
+    smooth = ringtones.Effects(rise_from=50, rise_seconds=10)
+    assert ringtones._filters(30, smooth) == ["volume='pow(min(1,0.500+0.500*t/10.00),2)':eval=frame"]
+    assert ringtones.rise_levels(steps) == [(0.0, 30), (5.0, 48), (10.0, 65), (15.0, 82), (20.0, 100)]
+    assert ringtones.rise_levels(smooth) == [(0.0, 50), (10.0, 100)]
+    assert ringtones.rise_levels(ringtones.Effects()) == []
+    # Normalizza alza solo i pezzi piani, al massimo di MAX_BOOST; mai abbassa
+    assert ringtones.normalize_boost(-15.0) == 4.0
+    assert ringtones.normalize_boost(-40.0) == ringtones.MAX_BOOST
+    assert ringtones.normalize_boost(-8.0) == 0.0 and ringtones.normalize_boost(None) == 0.0
 
 
 def test_find_ffmpeg(tmp_path, monkeypatch):
@@ -96,18 +116,27 @@ def test_create_ringtone_with_ffmpeg(tmp_path):
     total, peaks = ringtones.waveform(FFMPEG, source, 100)
     assert 59 < total < 61 and len(peaks) == 100 and max(peaks) > 0.1
     folder = tmp_path / "Suonerie"
-    made = ringtones.create_ringtone(FFMPEG, source, folder, 5, 25, 0.5, 2, "La mia suoneria")
+    made = ringtones.create_ringtone(FFMPEG, source, folder, 5, 25, ringtones.Effects(fade_in=0.5, fade_out=2),
+                                     "La mia suoneria")
     assert made == folder / "La mia suoneria.m4r"
     facts = ringtones.read_ringtone(made)
     assert facts.name == "La mia suoneria" and 19500 < facts.duration_ms < 20500 and not facts.error
-    second = ringtones.create_ringtone(FFMPEG, source, folder, 0, 10, 0, 0, "La mia suoneria")
+    second = ringtones.create_ringtone(FFMPEG, source, folder, 0, 10, ringtones.Effects(), "La mia suoneria")
     assert second.name == "La mia suoneria (2).m4r"                         # il primo file non si tocca
     assert [item.name for item in ringtones.list_folder(folder)] == ["La mia suoneria", "La mia suoneria"]
     with pytest.raises(ringtones.RingtoneError):
-        ringtones.create_ringtone(FFMPEG, source, folder, 0, 45, 0, 0, "Troppo lunga")
-    preview = ringtones.make_preview(FFMPEG, source, 1, 3, 0, 0)
+        ringtones.create_ringtone(FFMPEG, source, folder, 0, 45, ringtones.Effects(), "Troppo lunga")
+    preview = ringtones.make_preview(FFMPEG, source, 1, 3, ringtones.Effects())
     assert preview.stat().st_size > 1000
     preview.unlink()
+    # una suoneria riaperta e accorciata, con tutti gli effetti: un file nuovo, quella di partenza non cambia
+    before = made.read_bytes()
+    effects = ringtones.Effects(fade_out=1, normalize=True, gain_db=2, rise_from=30, rise_seconds=6, rise_step=2)
+    shorter = ringtones.create_ringtone(FFMPEG, made, folder, 2, 12, effects, "La mia suoneria")
+    assert shorter.name == "La mia suoneria (3).m4r" and made.read_bytes() == before
+    assert 9500 < ringtones.read_ringtone(shorter).duration_ms < 10500
+    loudness = ringtones.measure_loudness(FFMPEG, source, 0, 10)
+    assert loudness is not None and -40 < loudness < 0
 
 
 # --------------------------------------------------------------------------- operazioni e sessione

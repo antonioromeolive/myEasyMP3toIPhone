@@ -3559,6 +3559,36 @@ CATALOG = {
         'Fade in',
     'Dissolvenza alla fine':
         'Fade out',
+    "Accorcia la suoneria o cambiane il volume (al massimo {0} secondi): trascina sulla forma d'onda, sposta i bordi o scrivi inizio e fine. Questa suoneria non cambia: quella nuova è un altro file nella cartella delle suonerie (se la vecchia non ti serve più: tasto destro → Sposta nel cestino).":
+        "Shorten the ringtone or change its volume (at most {0} seconds): drag on the waveform, move the edges or type start and end. This ringtone does not change: the new one is another file in the ringtone folder (if you no longer need the old one: right click → Move to the recycle bin).",
+    'Normalizza':
+        'Normalize',
+    "Alza il pezzo se è registrato piano (fino a {0} dB in più); un pezzo già forte resta com'è":
+        "Raises the clip if it was recorded quietly (up to {0} dB more); a clip that is already loud stays as it is",
+    'Alza o abbassa il volume; alzando, un limitatore evita che i picchi distorcano':
+        'Raises or lowers the volume; when raising it, a limiter keeps the peaks from distorting',
+    'Volume crescente: parte dal':
+        'Rising volume: starts at',
+    "La suoneria parte piano e cresce fino al volume pieno (l'iPhone non lo fa da solo)":
+        'The ringtone starts quietly and grows to full volume (the iPhone does not do this by itself)',
+    'a gradini ogni':
+        'in steps every',
+    'Volume':
+        'Volume',
+    'e arriva al 100% dopo':
+        'and reaches 100% after',
+    '{0}% a {1} s':
+        '{0}% at {1} s',
+    'Volume: ':
+        'Volume: ',
+    '. Il pezzo dura {0} s: finisce prima di arrivare al 100%.':
+        '. The clip lasts {0} s: it ends before reaching 100%.',
+    '{0} (suoneria {1})':
+        '{0} (ringtone {1})',
+    'Accorcia o cambia il volume… (manca ffmpeg: Impostazioni → Suonerie)':
+        'Shorten or change the volume… (ffmpeg is missing: Settings → Ringtones)',
+    'Accorcia o cambia il volume…':
+        'Shorten or change the volume…',
     "Il nome che vedrai nell'elenco delle suonerie dell'iPhone (e del file sul PC)":
         'The name you will see in the iPhone ringtone list (and of the file on the PC)',
     "Mettila anche in attesa per l'iPhone (Invia come suoneria, parte con Applica)":

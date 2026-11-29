@@ -42,7 +42,8 @@ Per l'iPhone serve l'app gratuita **Dispositivi Apple** dal Microsoft Store (opp
 > i campi lasciati accesi (per esempio solo *Artista album*, perché una correzione fatta sul PC in un altro campo non
 > torni al valore vecchio dell'iPhone). I campi spenti, o *Annulla*, restano in sospeso solo per l'iPhone; la
 > copertina nuova va solo sulle copie.
-> Le suonerie hanno la loro cartella: *Crea una suoneria* vi scrive solo file nuovi (il brano non cambia), e i suoi
+> Le suonerie hanno la loro cartella: *Crea una suoneria* (anche da una suoneria riaperta per accorciarla) vi scrive solo
+> file nuovi (il brano o la suoneria di partenza non cambiano), e i suoi
 > `.m4r` si rinominano o vanno nel Cestino solo dalla scheda Suonerie, dopo una conferma.
 >
 > **PC e iPhone non si allineano da soli.** Cancellare o cambiare un brano sull'iPhone non cambia niente sul PC, e
@@ -901,6 +902,22 @@ non cambia. La casella *Mettila anche in attesa per l'iPhone* (spenta di serie) 
 un brano dell'iPhone si parte dal suo file sul PC, se ha la sorgente; altrimenti lo si legge dall'iPhone (connesso) in
 una cartella temporanea, tolta alla fine.
 
+Il volume, tutto facoltativo (spento di serie, e *Ascolta il pezzo* lo fa già sentire):
+
+- **Normalizza**: misura il pezzo e, se è registrato piano, lo alza fino a −11 LUFS (al massimo di 12 dB); un pezzo
+  già forte, come quasi tutta la musica recente, resta com'è. Non abbassa mai.
+- **Volume** da −12 a +12 dB. Alzando (anche con Normalizza) un limitatore tiene i picchi sotto il massimo, così non
+  distorcono. Più forte del massimo digitale un file non può suonare: il volume vero lo decide l'iPhone.
+- **Volume crescente**: la suoneria parte dal 30% (o quello che scegli) e arriva al 100% dopo i secondi scelti, **a
+  gradini** ogni *x* secondi o senza scatti; sotto, la finestra scrive i gradini ("30% a 0 s → 48% a 5 s → …") e
+  avvisa se il pezzo finisce prima del 100%. Le percentuali sono del volume come si sente (il segnale è moltiplicato
+  per il quadrato), così il 50% suona circa a metà. L'iPhone una suoneria che cresce da sola non ce l'ha.
+
+**Accorcia o cambia il volume…** (tasto destro su una suoneria del PC, nella linguetta Suonerie) riapre un `.m4r` nella
+stessa finestra, con tutta la suoneria scelta: si accorcia, si cambiano volume e dissolvenze, e *Crea la suoneria* ne
+scrive un'**altra** (" (2)"). Quella di partenza non cambia: se non serve più, *Sposta nel cestino…*. Sull'iPhone, la
+nuova si manda con *Invia come suoneria* e la vecchia si toglie con *Elimina dall'iPhone*.
+
 Serve **ffmpeg**, che il programma **non contiene**: installalo tu (per esempio `winget install ffmpeg`). Senza, la
 voce del menu dice che manca. *Impostazioni → Suonerie* sceglie la cartella delle suonerie e, se ffmpeg non è nel
 `PATH`, il file `ffmpeg.exe`.
@@ -911,6 +928,7 @@ La linguetta **Suonerie**:
 |---|---|---|
 | Sul PC (la cartella delle suonerie) | **Invia come suoneria (PC → iPhone)** | in attesa, parte con **Applica** |
 | Sul PC | **Ascolta**, **Rinomina…**, **Sposta nel cestino…** | subito, dopo una conferma; solo i `.m4r` della cartella |
+| Sul PC | **Accorcia o cambia il volume…** | la finestra di *Crea una suoneria*: un `.m4r` nuovo, quello scelto non cambia |
 | Sull'iPhone | **Copia da iPhone a PC** | subito: file nuovi nella cartella delle suonerie |
 | Sull'iPhone | **Elimina dall'iPhone** | in attesa, parte con **Applica**; solo le suonerie messe da un computer |
 

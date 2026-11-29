@@ -14,11 +14,12 @@ from __future__ import annotations
 import array
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Optional
 
@@ -35,10 +36,32 @@ AAC_BITRATE = "192k"
 FFMPEG_TIMEOUT = 300
 FFMPEG_MISSING = ("Per creare una suoneria serve ffmpeg, che il programma non contiene: installalo (per esempio "
                   "winget install ffmpeg) e, se non è nel PATH, scegli il file ffmpeg.exe in Impostazioni → Suonerie.")
+LOUDNESS = -11.0            # LUFS: Normalizza alza fin qui i pezzi più piani (la musica recente è già intorno a -9)
+MAX_BOOST = 12.0            # dB: quanto Normalizza alza al massimo
+LIMIT = 0.95                # il picco massimo quando si alza il volume (alimiter: niente distorsione)
+MEASURE_FORMAT = "null"     # ffmpeg: si misura senza scrivere niente
+LOUDNESS_LINE = re.compile(r'"input_i"\s*:\s*"(-?[\d.]+|-inf)"')
 
 
 class RingtoneError(Exception):
     """Un errore con un messaggio leggibile dall'utente (ffmpeg mancante o non riuscito, file non valido)."""
+
+
+@dataclass
+class Effects:
+    """Come cambia il suono del pezzo. fade_in, fade_out: dissolvenze in secondi (0 = niente). normalize: alza un
+    pezzo registrato piano fino a LOUDNESS (with_normalize; uno già forte resta com'è). gain_db: alza o abbassa il
+    volume (oltre 0 con un limitatore, per non distorcere).
+    Volume crescente (rise_seconds 0 = niente): parte al rise_from per cento e arriva al 100% dopo rise_seconds
+    secondi, a gradini ogni rise_step secondi (0 = senza scatti). Le percentuali sono del volume come si sente: il
+    fattore sul segnale è (p/100)², così il 50% suona circa a metà."""
+    fade_in: float = 0.0
+    fade_out: float = 0.0
+    normalize: bool = False
+    gain_db: float = 0.0
+    rise_from: float = 30.0
+    rise_seconds: float = 0.0
+    rise_step: float = 0.0
 
 
 @dataclass
@@ -69,8 +92,9 @@ def find_ffmpeg(setting: str = "") -> Optional[Path]:
     return result
 
 
-def _run_ffmpeg(arguments: list, binary: bool = False):
-    """ffmpeg senza finestra della console; RingtoneError con le ultime righe dell'errore se non riesce."""
+def _run_ffmpeg(arguments: list, binary: bool = False, messages: bool = False):
+    """ffmpeg senza finestra della console; RingtoneError con le ultime righe dell'errore se non riesce. Restituisce
+    quello che scrive (binary: i byte), o con messages quello che scrive tra i messaggi (le misure dei filtri)."""
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
     try:
         completed = subprocess.run(arguments, capture_output=True, timeout=FFMPEG_TIMEOUT, creationflags=flags,
@@ -81,7 +105,40 @@ def _run_ffmpeg(arguments: list, binary: bool = False):
         lines = completed.stderr.decode("utf-8", "replace").strip().splitlines()
         raise RingtoneError("ffmpeg non è riuscito: " + (" / ".join(lines[-3:]) if lines else
                                                           f"codice {completed.returncode}"))
-    result = completed.stdout if binary else completed.stdout.decode("utf-8", "replace")
+    if messages:
+        result = completed.stderr.decode("utf-8", "replace")
+    elif binary:
+        result = completed.stdout
+    else:
+        result = completed.stdout.decode("utf-8", "replace")
+    return result
+
+
+def measure_loudness(ffmpeg: Path, source: Path, start: float, end: float) -> Optional[float]:
+    """Il volume del pezzo start…end in LUFS (il filtro loudnorm di ffmpeg); None se non si misura (silenzio)."""
+    text = _run_ffmpeg([str(ffmpeg), "-hide_banner", "-nostats", "-nostdin", "-ss", f"{start:.3f}",
+                        "-t", f"{end - start:.3f}", "-i", str(source), "-vn", "-af", "loudnorm=print_format=json",
+                        "-f", MEASURE_FORMAT, "-"], messages=True)
+    found = LOUDNESS_LINE.findall(text)
+    result = float(found[-1]) if found and found[-1] != "-inf" else None
+    return result
+
+
+def normalize_boost(loudness: Optional[float]) -> float:
+    """Quanto alzare (dB) un pezzo che suona a loudness LUFS per arrivare a LOUDNESS: mai abbassare, al massimo
+    MAX_BOOST, niente per il silenzio."""
+    result = 0.0
+    if loudness is not None and loudness < LOUDNESS:
+        result = round(min(MAX_BOOST, LOUDNESS - loudness), 1)
+    return result
+
+
+def with_normalize(ffmpeg: Path, source: Path, start: float, end: float, effects: Effects) -> Effects:
+    """Gli effetti con Normalizza diventato volume: si misura il pezzo e si aggiunge a gain_db quanto serve."""
+    result = effects
+    if effects.normalize:
+        boost = normalize_boost(measure_loudness(ffmpeg, source, start, end))
+        result = replace(effects, normalize=False, gain_db=effects.gain_db + boost)
     return result
 
 
@@ -126,25 +183,68 @@ def clamp_selection(start: float, end: float, total: float) -> tuple:
     return result
 
 
-def _filters(length: float, fade_in: float, fade_out: float) -> list:
-    """I filtri di ffmpeg per le dissolvenze (0 = niente), dentro un pezzo lungo length secondi."""
+def _rise_filter(effects: Effects) -> str:
+    """Il filtro del volume crescente: la percentuale p sale da rise_from a 100 in rise_seconds (a gradini ogni
+    rise_step secondi, o senza scatti); il segnale si moltiplica per p². "" se non c'è."""
+    result = ""
+    if effects.rise_seconds > 0:
+        first = min(max(effects.rise_from, 0.0), 100.0) / 100
+        climb = 1 - first
+        seconds = effects.rise_seconds
+        if effects.rise_step > 0:
+            step = effects.rise_step
+            elapsed = f"floor(t/{step:.2f})*{step:.2f}"
+        else:
+            elapsed = "t"
+        result = f"volume='pow(min(1,{first:.3f}+{climb:.3f}*{elapsed}/{seconds:.2f}),2)':eval=frame"
+    return result
+
+
+def _filters(length: float, effects: Effects) -> list:
+    """I filtri di ffmpeg per un pezzo lungo length secondi, in quest'ordine: volume (con il limitatore se si alza),
+    volume crescente, dissolvenze. Normalizza qui non c'è: with_normalize lo trasforma prima in volume."""
     result = []
-    if fade_in > 0:
-        result.append(f"afade=t=in:st=0:d={min(fade_in, length):.2f}")
-    if fade_out > 0:
-        duration = min(fade_out, length)
+    if effects.gain_db:
+        result.append(f"volume={effects.gain_db:+.1f}dB")
+    if effects.gain_db > 0:
+        result.append(f"alimiter=limit={LIMIT:g}:level=false")
+    rise = _rise_filter(effects)
+    if rise:
+        result.append(rise)
+    if effects.fade_in > 0:
+        result.append(f"afade=t=in:st=0:d={min(effects.fade_in, length):.2f}")
+    if effects.fade_out > 0:
+        duration = min(effects.fade_out, length)
         result.append(f"afade=t=out:st={max(0.0, length - duration):.2f}:d={duration:.2f}")
     return result
 
 
-def ringtone_command(ffmpeg: Path, source: Path, target: Path, start: float, end: float, fade_in: float,
-                     fade_out: float, title: str) -> list:
+def rise_levels(effects: Effects) -> list:
+    """I gradini del volume crescente: [(secondo, percentuale)], dall'inizio fino al 100% (senza gradini: inizio e
+    fine della salita). [] se non c'è."""
+    result = []
+    if effects.rise_seconds > 0:
+        first = min(max(effects.rise_from, 0.0), 100.0)
+        if effects.rise_step > 0:
+            moment = 0.0
+            level = first
+            while level < 100:
+                level = min(100.0, first + (100 - first) * moment / effects.rise_seconds)
+                result.append((round(moment, 2), round(level)))
+                moment += effects.rise_step
+        else:
+            result = [(0.0, round(first)), (round(effects.rise_seconds, 2), 100)]
+    return result
+
+
+def ringtone_command(ffmpeg: Path, source: Path, target: Path, start: float, end: float, effects: Effects,
+                     title: str) -> list:
     """Il comando di ffmpeg per il pezzo start…end (secondi) in AAC dentro un .m4r, con il titolo nei tag; -n: se
     il file c'è già ffmpeg non lo sovrascrive."""
     length = end - start
     result = [str(ffmpeg), "-v", "error", "-nostdin", "-n", "-ss", f"{start:.3f}", "-t", f"{length:.3f}",
               "-i", str(source), "-vn", "-map_metadata", "-1"]
-    filters = _filters(length, fade_in, fade_out)
+    filters = _filters(length, effects)
     if filters:
         result += ["-af", ",".join(filters)]
     result += ["-ac", "2", "-ar", "44100", "-c:a", "aac", "-b:a", AAC_BITRATE, "-metadata", f"title={title}",
@@ -152,26 +252,26 @@ def ringtone_command(ffmpeg: Path, source: Path, target: Path, start: float, end
     return result
 
 
-def preview_command(ffmpeg: Path, source: Path, target: Path, start: float, end: float, fade_in: float,
-                    fade_out: float) -> list:
-    """Il comando per il WAV temporaneo che si ascolta nella finestra."""
+def preview_command(ffmpeg: Path, source: Path, target: Path, start: float, end: float, effects: Effects) -> list:
+    """Il comando per il WAV temporaneo che si ascolta nella finestra: gli stessi filtri della suoneria."""
     length = end - start
     result = [str(ffmpeg), "-v", "error", "-nostdin", "-y", "-ss", f"{start:.3f}", "-t", f"{length:.3f}",
               "-i", str(source), "-vn"]
-    filters = _filters(length, fade_in, fade_out)
+    filters = _filters(length, effects)
     if filters:
         result += ["-af", ",".join(filters)]
     result += ["-ac", "2", "-ar", "44100", "-f", "wav", str(target)]
     return result
 
 
-def make_preview(ffmpeg: Path, source: Path, start: float, end: float, fade_in: float, fade_out: float) -> Path:
+def make_preview(ffmpeg: Path, source: Path, start: float, end: float, effects: Effects) -> Path:
     """Il pezzo scelto in un WAV temporaneo (chi chiama lo cancella)."""
     handle, name = tempfile.mkstemp(prefix="myEasyMP3toIPhone_suoneria_", suffix=".wav")
     os.close(handle)
     target = Path(name)
     try:
-        _run_ffmpeg(preview_command(ffmpeg, source, target, start, end, fade_in, fade_out))
+        sound = with_normalize(ffmpeg, source, start, end, effects)
+        _run_ffmpeg(preview_command(ffmpeg, source, target, start, end, sound))
     except RingtoneError:
         target.unlink(missing_ok=True)
         raise
@@ -189,16 +289,18 @@ def unique_target(folder: Path, title: str) -> Path:
     return candidate
 
 
-def create_ringtone(ffmpeg: Path, source: Path, folder: Path, start: float, end: float, fade_in: float,
-                    fade_out: float, title: str) -> Path:
+def create_ringtone(ffmpeg: Path, source: Path, folder: Path, start: float, end: float, effects: Effects,
+                    title: str) -> Path:
     """Crea la suoneria come file nuovo nella cartella delle suonerie (che si crea se manca) e la restituisce. Il
-    brano non cambia; un file con lo stesso nome non si sovrascrive mai."""
+    brano non cambia (nemmeno quando è una suoneria riaperta per accorciarla); un file con lo stesso nome non si
+    sovrascrive mai."""
     if end - start > MAX_SECONDS + 0.01 or end <= start:
         raise RingtoneError(f"Una suoneria dura al massimo {MAX_SECONDS:g} secondi.")
     folder.mkdir(parents=True, exist_ok=True)
     target = unique_target(folder, title)
     try:
-        _run_ffmpeg(ringtone_command(ffmpeg, source, target, start, end, fade_in, fade_out, title.strip()))
+        sound = with_normalize(ffmpeg, source, start, end, effects)
+        _run_ffmpeg(ringtone_command(ffmpeg, source, target, start, end, sound, title.strip()))
     except RingtoneError:
         if target.exists() and target.stat().st_size == 0:
             target.unlink(missing_ok=True)       # un file vuoto lasciato da ffmpeg interrotto
