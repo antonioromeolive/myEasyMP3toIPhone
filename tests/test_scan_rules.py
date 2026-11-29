@@ -392,6 +392,40 @@ def test_the_worse_copy_of_an_album_is_a_duplicate(monkeypatch):
     assert "l'album c'è due volte (FLAC)" in twice.title and len(twice.files) == 6
 
 
+def _recordings(folder: str, songs: dict, album: str = "Gli anni") -> list:
+    """Brani MP3 di una cartella con la loro durata: {titolo: secondi}."""
+    result = []
+    for number, (title, seconds) in enumerate(songs.items(), start=1):
+        track = _track(f"{folder}/{number:02d} - {title}.mp3", title=title, artist="Gruppo", album_artist="Gruppo",
+                       album=album, track_number=number)
+        track.length = float(seconds)
+        result.append(track)
+    return result
+
+
+def test_copies_of_an_album_are_the_same_recordings(monkeypatch):
+    """Due cartelle sono copie dello stesso album solo con le stesse registrazioni (titolo e durata): due concerti
+    con la stessa scaletta no. Dentro la cartella dello stesso album (un cofanetto) è solo un'informazione (R35)."""
+    monkeypatch.setattr(scan_rules, "mp3_bitrate", lambda track: 320)
+    venice = _recordings("Venezia 1989", {"Money (Live 1989)": 524, "Time (Live 1989)": 340, "Sorrow": 578})
+    pulse = _recordings("Pulse 1994", {"Money (Live 1994)": 530, "Time (Live 1994)": 400, "Sorrow": 669})
+    assert "R33" not in _rules(venice + pulse)                     # la stessa scaletta, concerti diversi
+    again = _recordings("Download/Venezia", {"Money": 523, "Time": 341, "Sorrow": 578})
+    found = _rules(venice + again)
+    assert "R33" in found and "R35" not in found                   # la stessa copia in due posti separati
+    box = (_recordings("Cofanetto/CD1", {"Uno": 300, "Due": 200})
+           + _recordings("Cofanetto/CD4", {"Blues (Unreleased 1994 Recording)": 323, "Nervana": 296, "Live": 410})
+           + _recordings("Cofanetto/Disc BR1 - Sessioni", {"Blues": 322, "Nervana": 296})
+           + _recordings("Cofanetto/Disc BR 4/01 - Concerto", {"Uno": 352, "Due": 250}))
+    found = _rules(box)
+    assert "R33" not in found and "R32" not in found
+    inside = found["R35"]
+    assert len(inside) == 1 and inside[0].severity == scan.SEVERITY_INFO and inside[0].fix is None
+    assert "2 brani due volte nell'album" in inside[0].title
+    assert "Cofanetto\\CD4" in inside[0].detail and "Disc BR1 - Sessioni" in inside[0].detail
+    assert len(inside[0].files) == 4                                # i brani in comune, delle due cartelle
+
+
 def test_two_compilations_with_the_same_name_are_not_copies(monkeypatch):
     monkeypatch.setattr(scan_rules, "mp3_bitrate", lambda track: 128 if "a" in track.path.parent.name else 320)
     first = _copy("a", ".mp3", ["Uno", "Due", "Tre"], artist="Rossi", album_artist="Artisti Vari", album="Hits")

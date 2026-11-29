@@ -4149,6 +4149,14 @@ CATALOG = {
         "{0}: the album is there twice ({1})",
     "Due copie con la stessa qualità: in {0} e in {1}. Ne basta una.":
         "Two copies with the same quality: in {0} and in {1}. One is enough.",
+    "stessi brani due volte nello stesso album":
+        "same tracks twice in the same album",
+    "{0}: {1} due volte nell'album":
+        "{0}: {1} twice in the album",
+    "Le stesse registrazioni (stesso titolo e durata) ci sono in due parti dello stesso album: in {0} e in {1} ({2}{3}). Succede nei cofanetti che hanno gli stessi brani su CD e su Blu-ray. I file restano come sono.":
+        "The same recordings (same title and duration) are in two parts of the same album: in {0} and in {1} ({2}{3}). It happens in box sets that have the same tracks on CD and on Blu-ray. The files stay as they are.",
+    "Niente da fare sul PC: il programma non tocca questi file. Se sull'iPhone non vuoi questi brani due volte, manda una sola delle due cartelle; se ci sono già tutte e due, nella scheda iPhone seleziona i brani di una delle due, Elimina dall'iPhone e Applica. Per non vederlo più: tasto destro sull'album → Va bene così.":
+        "Nothing to do on the PC: the program does not touch these files. If you do not want these tracks twice on the iPhone, send only one of the two folders; if both are already there, in the iPhone tab select the tracks of one of them, Delete from the iPhone and Apply. To stop seeing it: right click on the album → Fine as it is.",
     " Le cartelle e gli anni sono diversi: forse sono album diversi con lo stesso nome.":
         " The folders and the years are different: maybe they are different albums with the same name.",
     " Non verificato online: se non hai fatto la Verifica online, tasto destro → Controlla online per esserne sicuro.":

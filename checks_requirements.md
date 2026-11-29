@@ -417,9 +417,9 @@ prima della "più usata" della D-9 (`names._short_words_lowercase`).
 - **Copie dello stesso album**: i suoi brani divisi per cartella dell'album e formato. FLAC e MP3 (anche a 320) sono
   versioni: non si dice niente. Un MP3 sotto 320 kbps, quando c'è una copia migliore (FLAC, MP3 a 320, o un MP3 a
   bitrate più alto), è una **copia doppia** (R32): si segnala la copia intera; il dettaglio nomina i brani che ci sono
-  solo lì. La stessa copia due volte con la stessa qualità: R33. Con artista dell'album "artisti vari" due copie sono lo
-  stesso album solo se hanno quasi le stesse canzoni (almeno metà); altrimenti sono due raccolte con lo stesso nome
-  (R29 propone di rinominarne una).
+  solo lì. La stessa copia due volte con la stessa qualità: R33. Due cartelle sono copie dello stesso album solo se
+  hanno le stesse registrazioni (D-13); con artista dell'album "artisti vari", altrimenti sono due raccolte con lo
+  stesso nome (R29 propone di rinominarne una).
 - **Mai automatico**: tasto destro sul problema → *Sposta nel cestino questa copia* (R33: *la copia in …*), solo dopo
   l'elenco dei file e la conferma, nel Cestino di Windows. È l'unica eccezione alla regola "il programma non sposta né
   cancella i file delle cartelle della musica".
@@ -438,9 +438,22 @@ correzioni partono spente.
   catalogo);
 - solo estetica: R20 (numero o artista nel titolo), R21 (spazi in più: l'iPhone li ignora), R31 (totali diversi), R34
   (numero più alto del totale: staccato da R30, che resta un problema per i brani senza numero del disco, che
-  sull'iPhone si mescolano).
+  sull'iPhone si mescolano);
+- doppioni voluti: R35 (gli stessi brani due volte dentro un cofanetto, D-13).
 
 Restano problemi: R26 con l'artista dell'album vuoto, i vecchi tag (R2, R3), le differenze con il catalogo (W2).
+
+**D-13 (29/11/2026) — Copie: le stesse registrazioni; i cofanetti.** Un cofanetto con i dischi in cartelle che
+`library.album_folder` non riconosce ("Disc BR 3 - Pulse", "Disc BR 4\01 - Venice Concert 1989") dava R33 per ogni
+coppia di cartelle (36 avvisi in un album solo), anche tra concerti diversi con la stessa scaletta.
+- Due cartelle (e formati) sono **copie dello stesso album** solo se hanno le **stesse registrazioni**: almeno metà
+  delle canzoni della più piccola con lo stesso titolo (`scan.title_core`) e la durata entro
+  `scan_rules.SAME_LENGTH` (3 secondi); una durata sconosciuta va bene con tutte. Vale per ogni artista e per R32 e
+  R33 (prima, solo il titolo e solo con "artisti vari").
+- **R35** (informazione): le stesse registrazioni con la stessa qualità in due cartelle **dentro la cartella dello
+  stesso album** (una dentro l'altra, o tutte e due dentro quella di una terza copia: un cofanetto con gli stessi
+  brani su CD e su Blu-ray). Lo si dice (le cartelle e i titoli dei brani in comune), ma il programma non propone di
+  togliere niente: niente Cestino, niente correzione. Due copie in posti separati restano R33.
 
 Controllo dell'iPhone (in attesa della fase iPhone): anche I2 (album con meno brani sull'iPhone che sul PC) è
 un'informazione; I1 (tag diversi tra PC e iPhone) è un problema per album, non uno solo per tutta la musica.
@@ -477,6 +490,7 @@ Fatto, solo sul PC (sull'iPhone girano le regole di prima, fino a R16, e il conf
 | REQ-25 | `scan_rules.detect_long_paths`; R5 non conta più i percorsi troppo lunghi | R19 |
 | REQ-27 | `accepted.SPELLING_TYPES`: "tutto l'album" non nasconde R23-R25 | — |
 | D5, D6 | tipi nuovi `KIND_NAMES`, `KIND_FORMAT`; docstring e testi delle caselle riscritti | — |
+| D-11, D-13 | `scan_rules.detect_album_copies` (`_same_songs`: stesse registrazioni; `_same_release`: dentro lo stesso album) | R32, R33, R35 |
 
 Tolti per decisione: REQ-9, REQ-11, REQ-26 (D-4), REQ-12 (D-5).
 

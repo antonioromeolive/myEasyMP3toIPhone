@@ -38,6 +38,7 @@ FILE_NUMBER = re.compile(r"^\s*(?:(\d{1,2})-)?(\d{1,3})(?=[\s._-])")    # "05 - 
 MANY = 15                                             # quanti nomi o brani si elencano nel dettaglio
 MP3_TOP = 315                    # kbps: da qui un MP3 è "a 320" (i 320 kbps veri a volte si leggono un po' sotto)
 BITRATE_MARGIN = 16              # kbps: due MP3 sono di qualità diversa solo con almeno questa differenza
+SAME_LENGTH = 3                  # secondi: due brani con lo stesso titolo e durate così vicine sono la stessa registrazione
 
 
 # --------------------------------------------------------------------------- i brani visti dalle regole
@@ -884,12 +885,68 @@ def _song_keys(tracks: list) -> set:
     return result
 
 
-def _same_songs(first: list, second: list) -> bool:
-    """Due copie hanno quasi le stesse canzoni: almeno metà di quelle della copia più piccola."""
-    one = _song_keys(first)
-    two = _song_keys(second)
-    smaller = min(len(one), len(two))
-    result = smaller > 0 and len(one & two) * 2 >= smaller
+def _song_lengths(tracks: list) -> dict:
+    """{canzone (scan.title_core): [durate in secondi]} di una copia."""
+    from .scan import title_core
+    result = {}
+    for track in tracks:
+        key = title_core(track.tags.title)
+        if key:
+            result.setdefault(key, []).append(track.length or 0.0)
+    return result
+
+
+def _close_length(lengths: list, others: list) -> bool:
+    """Una delle durate è vicina a una delle altre (SAME_LENGTH); una durata sconosciuta (0) va bene con tutte."""
+    result = False
+    for length in lengths:
+        for other in others:
+            if not length or not other or abs(length - other) <= SAME_LENGTH:
+                result = True
+    return result
+
+
+def same_recordings(first: list, second: list) -> list:
+    """Le canzoni che due copie hanno in comune come stessa registrazione: stesso titolo (senza le aggiunte) e durata
+    entro SAME_LENGTH secondi. Due concerti con la stessa scaletta hanno i titoli uguali ma le durate diverse."""
+    one = _song_lengths(first)
+    two = _song_lengths(second)
+    result = []
+    for key in sorted(one):
+        if key in two and _close_length(one[key], two[key]):
+            result.append(key)
+    return result
+
+
+def _same_songs(first: list, second: list) -> list:
+    """Le registrazioni in comune (same_recordings) se sono almeno metà delle canzoni della copia più piccola: le due
+    copie sono lo stesso album. Altrimenti [] (dischi diversi di un cofanetto, concerti diversi, raccolte diverse)."""
+    common = same_recordings(first, second)
+    smaller = min(len(_song_keys(first)), len(_song_keys(second)))
+    result = common if smaller > 0 and len(common) * 2 >= smaller else []
+    return result
+
+
+def _inside(folder: str, outer: str) -> bool:
+    """La cartella folder è outer o sta dentro outer (a qualsiasi livello), senza badare a maiuscole e barre."""
+    from pathlib import PureWindowsPath
+    path = PureWindowsPath(folder)
+    target = str(PureWindowsPath(outer)).casefold()
+    result = str(path).casefold() == target
+    for parent in path.parents:
+        if str(parent).casefold() == target:
+            result = True
+    return result
+
+
+def _same_release(folder: str, other_folder: str, folders: list) -> bool:
+    """Due copie stanno dentro la cartella dello stesso album: una dentro l'altra, o tutte e due dentro la cartella di
+    una terza copia (i dischi di un cofanetto con nomi che library.album_folder non riconosce: "Disc BR 3 - Pulse",
+    "Disc BR 4\\01 - Venice Concert 1989"). Due copie in posti separati no."""
+    result = False
+    for outer in folders:
+        if _inside(folder, outer) and _inside(other_folder, outer):
+            result = True
     return result
 
 
@@ -903,32 +960,36 @@ def detect_album_copies(view: RuleView) -> list:
     """R32: una copia dell'album in qualità peggiore di un'altra (un MP3 sotto 320 kbps quando c'è il FLAC, l'MP3 a
     320 o un MP3 a bitrate più alto): un doppione da togliere a mano, o con Sposta nel cestino questa copia (tasto
     destro). R33: la stessa copia due volte, in cartelle diverse, con la stessa qualità. Due copie dello stesso album
-    sono versioni (FLAC e MP3 a 320 vanno bene insieme, non si segnalano); con artista dell'album "artisti vari"
-    contano come lo stesso album solo se hanno quasi le stesse canzoni (altrimenti sono due raccolte con lo stesso
-    nome: R29)."""
+    sono versioni (FLAC e MP3 a 320 vanno bene insieme, non si segnalano). Due cartelle sono copie dello stesso album
+    solo se hanno quasi le stesse registrazioni (_same_songs: titolo e durata, almeno metà delle canzoni della più
+    piccola): i dischi di un cofanetto e i concerti con la stessa scaletta non sono copie; con artista dell'album
+    "artisti vari", due raccolte con lo stesso nome (R29). R35 (informazione): la stessa copia due volte dentro la
+    cartella dello stesso album (_same_release: un cofanetto con gli stessi brani su CD e su Blu-ray); lo si dice, ma
+    non si propone di togliere niente."""
     issues = []
     number = 0
     albums = view.selected_albums()
     for key in sorted(albums, key=lambda k: (k[0].casefold(), k[1].casefold())):
         copies = album_copies(albums[key]) if key[1] != UNKNOWN_ALBUM else []
-        various = is_various_artists(key[0])
+        folders = []
         rated = []
         for folder, suffix, tracks in copies:
+            folders.append(folder)
             quality = copy_quality(suffix, tracks)
             if quality is not None:
                 rated.append((folder, suffix, tracks, quality))
         twice = []
         for index, (folder, suffix, tracks, quality) in enumerate(rated):
             best = None
-            for other_index, (other_folder, _other_suffix, other_tracks, other_quality) in enumerate(rated):
-                comparable = other_index != index and (not various or _same_songs(tracks, other_tracks))
-                if comparable and quality[0] == 1 and quality[1] < MP3_TOP and _better(other_quality, quality):
+            for other_index, (other_folder, other_suffix, other_tracks, other_quality) in enumerate(rated):
+                common = _same_songs(tracks, other_tracks) if other_index != index else []
+                if common and quality[0] == 1 and quality[1] < MP3_TOP and _better(other_quality, quality):
                     if best is None or _better(other_quality, best[2]):
                         best = (other_folder, other_tracks, other_quality)
-                same_quality = (comparable and other_index > index and not _better(quality, other_quality)
-                                and not _better(other_quality, quality) and suffix == _other_suffix)
+                same_quality = (common and other_index > index and not _better(quality, other_quality)
+                                and not _better(other_quality, quality) and suffix == other_suffix)
                 if same_quality:
-                    twice.append((folder, tracks, other_folder, other_tracks, quality))
+                    twice.append((folder, tracks, other_folder, other_tracks, quality, common))
             if best is not None:
                 number += 1
                 only_here = sorted(_song_keys(tracks) - _song_keys(best[1]))
@@ -944,10 +1005,59 @@ def detect_album_copies(view: RuleView) -> list:
                 issues.append(Issue(
                     KIND_DUPLICATE, SEVERITY_LOW, f"{_album_label(key)}: copia in {quality[2]}, c'è anche in "
                     f"{best[2][2]}", detail, [track.path for track in tracks], rule_id=f"R32.{number}"))
-        for folder, tracks, other_folder, other_tracks, quality in twice:
+        for folder, tracks, other_folder, other_tracks, quality, common in twice:
             number += 1
-            issues.append(Issue(
-                KIND_DUPLICATE, SEVERITY_LOW, f"{_album_label(key)}: l'album c'è due volte ({quality[2]})",
-                f"Due copie con la stessa qualità: in {_short_folder(folder)} e in {_short_folder(other_folder)}. "
-                "Ne basta una.", [track.path for track in tracks + other_tracks], rule_id=f"R33.{number}"))
+            if _same_release(folder, other_folder, folders):
+                issues.append(_twice_in_release(key, folder, tracks, other_folder, other_tracks, common, number))
+            else:
+                issues.append(Issue(
+                    KIND_DUPLICATE, SEVERITY_LOW, f"{_album_label(key)}: l'album c'è due volte ({quality[2]})",
+                    f"Due copie con la stessa qualità: in {_short_folder(folder)} e in {_short_folder(other_folder)}. "
+                    "Ne basta una.", [track.path for track in tracks + other_tracks], rule_id=f"R33.{number}"))
     return issues
+
+
+def _twice_in_release(key: tuple, folder: str, tracks: list, other_folder: str, other_tracks: list, common: list,
+                      number: int) -> Issue:
+    """R35 (informazione): le stesse registrazioni in due cartelle dentro quella dello stesso album; i file sono
+    quelli dei brani in comune, delle due cartelle. Il dettaglio dice le cartelle dei brani (anche "Album\\CD4", non
+    solo la cartella dell'album) e i loro titoli come sono scritti nella seconda copia."""
+    here = _matching_tracks(tracks, other_tracks, common)
+    there = _matching_tracks(other_tracks, tracks, common)
+    files = []
+    names = []
+    for track in here + there:
+        files.append(track.path)
+    for track in there:
+        if len(names) < MANY:
+            names.append(track.tags.title)
+    result = Issue(
+        KIND_DUPLICATE, SEVERITY_LOW, f"{_album_label(key)}: {_tracks_text(len(common))} due volte nell'album",
+        f"Le stesse registrazioni (stesso titolo e durata) ci sono in due parti dello stesso album: in "
+        f"{_track_folders(here)} e in {_track_folders(there)} ({', '.join(names)}"
+        f"{'…' if len(common) > MANY else ''}). Succede nei cofanetti che hanno gli stessi brani su CD e su "
+        "Blu-ray. I file restano come sono.", files, rule_id=f"R35.{number}")
+    return result
+
+
+def _matching_tracks(tracks: list, other_tracks: list, common: list) -> list:
+    """I brani di tracks tra le canzoni common che hanno in other_tracks la stessa registrazione (stessa durata)."""
+    from .scan import title_core
+    others = _song_lengths(other_tracks)
+    result = []
+    for track in tracks:
+        song = title_core(track.tags.title)
+        if song in common and _close_length([track.length or 0.0], others.get(song, [])):
+            result.append(track)
+    return result
+
+
+def _track_folders(tracks: list) -> str:
+    """Le cartelle dei brani (library.short_folder), una volta sola ciascuna."""
+    folders = []
+    for track in tracks:
+        name = _short_folder(str(track.path.parent))
+        if name not in folders:
+            folders.append(name)
+    result = ", ".join(folders)
+    return result

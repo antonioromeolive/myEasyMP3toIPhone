@@ -82,8 +82,9 @@ SEVERITY_LOW = "bassa"
 SEVERITY_INFO = "informazione"      # non è un problema per l'iPhone (album incompleto, estetica): si vede, non conta
 SEVERITY_ORDER = {SEVERITY_HIGH: 0, SEVERITY_MEDIUM: 1, SEVERITY_LOW: 2, SEVERITY_INFO: 3}
 # le regole che danno solo informazioni (checks_requirements.md, D-12): album incompleti (R9, R10, e W1 della
-# Verifica online) e solo estetica (R20 numero o artista nel titolo, R21 spazi, R31 totali, R34 numero oltre il totale)
-INFO_RULES = frozenset({"R9", "R10", "R20", "R21", "R31", "R34", "W1", "I2"})    # I2: album incompleto sull'iPhone
+# Verifica online) e solo estetica (R20 numero o artista nel titolo, R21 spazi, R31 totali, R34 numero oltre il totale);
+# D-13: R35, gli stessi brani due volte dentro un cofanetto (si dice, i file non si toccano)
+INFO_RULES = frozenset({"R9", "R10", "R20", "R21", "R31", "R34", "R35", "W1", "I2"})    # I2: album incompleto sull'iPhone
 
 ORIGIN_RULE = "regola"
 ORIGIN_AI = "AI"
@@ -1893,7 +1894,10 @@ ADVICE = {
     "R33": "Tasto destro sul problema → Sposta nel cestino la copia in … (scegli quale togliere), controlla l'elenco "
            "dei file e conferma (si recuperano dal Cestino di Windows). Se le vuoi tenere tutte e due: tasto destro "
            "sull'album → Va bene così.",
-    "I1": "Mostra i brani, poi nella scheda PC Usa i tag da PC a iPhone e Applica. Se sono giusti quelli dell'iPhone: "
+    "R35": "Niente da fare sul PC: il programma non tocca questi file. Se sull'iPhone non vuoi questi brani due volte, "
+           "manda una sola delle due cartelle; se ci sono già tutte e due, nella scheda iPhone seleziona i brani di una "
+           "delle due, Elimina dall'iPhone e Applica. Per non vederlo più: tasto destro sull'album → Va bene così.",
+    "I1":"Mostra i brani, poi nella scheda PC Usa i tag da PC a iPhone e Applica. Se sono giusti quelli dell'iPhone: "
           "scheda iPhone, Usa i tag da iPhone a PC.",
     "I2": "Mostra i brani, poi Copia da PC a iPhone e Applica. Se sull'iPhone non li vuoi, ignora.",
     "I3": _ONLY_ON_DEVICE,
