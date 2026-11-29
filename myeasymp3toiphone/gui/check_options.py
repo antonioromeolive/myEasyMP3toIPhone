@@ -325,7 +325,8 @@ class CheckOptions(QWidget):
         self.scope_names.setText(names)
         self.scope_names.setVisible(bool(names))
         self.edit_button.setText(f"Modifica la selezione nella scheda {tab}")
-        self.all_button.setText("Tutto il PC" if tab == "PC" else "Tutto l'iPhone")
+        name = "Tutto il PC" if tab == "PC" else "Tutto l'iPhone"
+        self.all_button.setText(f"✔ {tr(name)}" if self.all_button.isChecked() else name)   # premuto: si vede subito
         self.all_button.setToolTip(f"Premuto: si controlla tutto, la selezione della scheda {tab} non conta (e non "
                                    "cambia). Alzato: si controlla la selezione della scheda.")
         self.rule_label.setText(f"Come la barra delle azioni: i brani selezionati nella lista della scheda {tab}; se non "
