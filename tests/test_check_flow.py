@@ -854,3 +854,40 @@ def test_information_is_grey_does_not_count_and_its_fixes_start_off():
         window._exit_checked = True
         window.close()
         app.processEvents()
+
+
+def test_applied_fixes_leave_the_list():
+    """Dopo Applica: la correzione esce dall'elenco, e con lei il problema e l'album se non resta altro; un album con un
+    problema da fare a mano resta, e il conto dice quante sono state applicate."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    from myeasymp3toiphone.gui.check_results import CheckResultsView
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    app = QApplication.instance() or QApplication([])
+    fixed = _album(["Uno"], album="Disco Uno")
+    manual = _album(["Due"], album="Disco Due")
+    targets = {}
+    for track in fixed + manual:
+        targets[str(track.path)] = check_flow.Target(track, pc=track)
+    automatic = scan.Issue(scan.KIND_SPLIT, scan.SEVERITY_MEDIUM, "album", "d", [fixed[0].path],
+                           scan.Fix(scan.FIX_TAGS, "album", changes=[(fixed[0].path, {"album": "Disco Vero"})]),
+                           rule_id="R24.1")
+    by_hand = scan.Issue(scan.KIND_FEW_TRACKS, scan.SEVERITY_MEDIUM, "dischi", "d", [manual[0].path], rule_id="R30.1")
+    entries = check_flow.group_by_album([automatic, by_hand], lambda path: targets.get(str(path)))
+    window = MainWindow()
+    try:
+        report = scan.ScanReport(target="prova", issues=[automatic, by_hand], tracks_scanned=2, albums_scanned=2)
+        view = CheckResultsView(window.scan_launcher, report, entries, None, {}, check_flow.SIDE_PC)
+        view._mark_applied([0])
+        shown = []
+        for index in range(view.tree.topLevelItemCount()):
+            top = view.tree.topLevelItem(index)
+            if not top.isHidden():
+                shown.append(top.text(0))
+        assert shown == ["Cantante Finto — Disco Due"]
+        assert "1 applicate (tolte dall'elenco)" in view.count_label.text()
+        view.close()
+    finally:
+        window._exit_checked = True
+        window.close()
+        app.processEvents()

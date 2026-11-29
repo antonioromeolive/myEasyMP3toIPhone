@@ -4259,4 +4259,10 @@ CATALOG = {
         "Open the source folder",
     "Testi e file":
         "Texts and files",
+    "Rileggi (F5)":
+        "Reload (F5)",
+    "Rilegge le suonerie: la cartella del PC e, con l'iPhone connesso, quelle dell'iPhone":
+        "Reloads the ringtones: the PC folder and, with the iPhone connected, those of the iPhone",
+    " · {0} applicate (tolte dall'elenco)":
+        " · {0} applied (removed from the list)",
 }

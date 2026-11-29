@@ -144,7 +144,8 @@ mentre scrivi in *Cerca* o nell'editor valgono come tasti normali):
 - **Canc**: **Elimina dall'iPhone**, in attesa fino ad *Applica* (nella scheda PC i brani che ci sono con la
   sorgente associata). I file del PC non si cancellano mai;
 - **F5**, in tutta la finestra: **Rileggi** della scheda che vedi (PC: rilegge la cartella; iPhone: rilegge la sua
-  musica). **F6** apre i *Controlli* (dalla scheda iPhone, sull'iPhone), **F7** li apre con la *Verifica online* accesa.
+  musica; Suonerie: solo le suonerie, la cartella del PC e, con l'iPhone connesso, quelle dell'iPhone, come il
+  pulsante *Rileggi (F5)* della scheda). **F6** apre i *Controlli* (dalla scheda iPhone, sull'iPhone), **F7** li apre con la *Verifica online* accesa.
 
 Artisti e album che differiscono solo per maiuscole, accenti o spazi ("Queen" e "queen") sono un gruppo solo, mostrato
 con la grafia più usata (a parità, quella con le maiuscole). Anche "AA.VV.", "Artisti vari", "Various Artists", "VA" e
@@ -401,7 +402,10 @@ così" per **tutto l'album** non nasconde le grafie diverse dello stesso nome: s
 | **solo PC** | come sopra | — |
 | **solo iPhone** | — | *Cambia i tag sull'iPhone*, in attesa: solo titolo, album, genere, anno, numeri e compilation, e solo per i brani messi da un computer (gli altri campi e brani la finestra li elenca come non possibili) |
 
-Tutto ciò che va sull'iPhone parte con **Applica** (barra blu). Le righe applicate restano, grigie e con ✔. Gli altri
+Tutto ciò che va sull'iPhone parte con **Applica** (barra blu). Le correzioni applicate **escono dall'elenco**, e
+con loro i problemi e gli album che non hanno più niente da fare (restano quelli da fare a mano e le informazioni);
+accanto al pulsante, quante sono state applicate. *Controlla di nuovo questi album* rifà il controllo con i tag
+nuovi. Gli altri
 pulsanti: **Mostra i brani** (li seleziona nella loro scheda), **Controlla di nuovo questi album** (lo stesso controllo,
 solo sugli album scelti nei risultati), **Dettagli della verifica online** (per un album del PC verificato online: le
 tracce dell'edizione e i tuoi file, un'altra edizione, la copertina), **Apri il rapporto**.

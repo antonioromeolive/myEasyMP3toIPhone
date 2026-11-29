@@ -70,8 +70,9 @@ class RingtonesPanel(QWidget):
         choose = QPushButton("Scegli la cartella…")
         choose.setToolTip("La cartella delle suonerie (anche in Impostazioni → Suonerie)")
         choose.clicked.connect(self.choose_folder)
-        reread = QPushButton("Rileggi")
-        reread.clicked.connect(self.refresh_pc)
+        reread = QPushButton("Rileggi (F5)")
+        reread.setToolTip("Rilegge le suonerie: la cartella del PC e, con l'iPhone connesso, quelle dell'iPhone")
+        reread.clicked.connect(self.reload)
         self._pc_view = self._tree(["Nome", "Durata", "Sull'iPhone", "File"], (260, 60, 160, 260))
         self._pc_view.customContextMenuRequested.connect(self._pc_menu)
         self._pc_view.itemSelectionChanged.connect(self._update_buttons)
@@ -269,6 +270,13 @@ class RingtonesPanel(QWidget):
                 return value
 
             self._window.runner.run("Suonerie dell'iPhone", work, self._phone_listed)
+
+    def reload(self) -> None:
+        """Rileggi (F5 nella scheda Suonerie): la cartella delle suonerie del PC e, con l'iPhone connesso e libero,
+        le suonerie dell'iPhone. Solo le suonerie: la musica non si rilegge."""
+        self.refresh_pc()
+        if self._window.iphone_panel.connected and not self._window.runner.is_busy:
+            self.refresh_phone()
 
     def _phone_listed(self, items: list) -> None:
         self._phone = list(items)

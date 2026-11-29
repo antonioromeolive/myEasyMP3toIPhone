@@ -1721,9 +1721,12 @@ class MainWindow(QMainWindow):
         self.activateWindow()
 
     def _refresh_current_tab(self) -> None:
-        """F5: Rileggi della scheda che si vede (iPhone: rilegge la sua musica; le altre: le cartelle aperte)."""
+        """F5: Rileggi della scheda che si vede (iPhone: rilegge la sua musica; Suonerie: solo le suonerie; le
+        altre: le cartelle aperte)."""
         if self._tabs.currentWidget() is self.iphone_panel:
             self.iphone_panel.refresh()
+        elif self._tabs.currentWidget() is self.ringtones_panel:
+            self.ringtones_panel.reload()
         else:
             self.reload_folder()
 

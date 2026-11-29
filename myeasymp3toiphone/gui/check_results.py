@@ -816,7 +816,10 @@ class CheckResultsView(QWidget):
     def _update_buttons(self) -> None:
         chosen = len(self.chosen_rows())
         self.apply_button.setEnabled(chosen > 0 and not self.live)
-        self.count_label.setText(f"{chosen} correzioni scelte" if chosen else "Nessuna correzione scelta")
+        text = f"{chosen} correzioni scelte" if chosen else "Nessuna correzione scelta"
+        if self._applied:
+            text += f" · {len(self._applied)} applicate (tolte dall'elenco)"
+        self.count_label.setText(text)
         entries = self._selected_entries()
         real = []
         for entry in entries:
@@ -1009,7 +1012,28 @@ class CheckResultsView(QWidget):
             item.setFlags(item.flags() & ~Qt.ItemIsUserCheckable & ~Qt.ItemIsEnabled)
             item.setText(COL_NEW, item.text(COL_NEW) + "  ✔")
             item.setToolTip(COL_NAME, "Correzione applicata")
+            item.setHidden(True)                 # fatta: esce dall'elenco
         for index in range(self.tree.topLevelItemCount()):
-            self._sync_album(self.tree.topLevelItem(index))
+            top = self.tree.topLevelItem(index)
+            self._sync_album(top)
+            self._hide_done(top)
         self.tree.blockSignals(False)
         self._update_buttons()
+
+    @staticmethod
+    def _hide_done(top) -> None:
+        """Un problema con tutte le correzioni applicate esce dall'elenco; un album senza più niente da mostrare,
+        anche. I problemi da fare a mano e le informazioni restano."""
+        shown = 0
+        for child_index in range(top.childCount()):
+            child = top.child(child_index)
+            rows = child.childCount()
+            hidden = 0
+            for row_index in range(rows):
+                if child.child(row_index).isHidden():
+                    hidden += 1
+            if rows and hidden == rows and child.data(COL_NAME, KIND_ROLE) == ROW_PROBLEM:
+                child.setHidden(True)
+            if not child.isHidden():
+                shown += 1
+        top.setHidden(shown == 0)
