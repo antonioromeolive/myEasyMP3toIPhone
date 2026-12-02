@@ -1,6 +1,33 @@
 # TODO
 
 
+## Ricopia, album interi, sync_id (02/12/2026)
+
+Fatto: Ricopia toglie prima il brano, aspetta che il database dell'iPhone non lo mostri più, poi copia (un brano tolto
+e non ricopiato torna in coda come Copia); avviso *Brani che cambiano album* (artista dell'album diverso dal PC);
+un album ricopiato tutto va come album intero; tasto destro *Ricopia gli album interi da PC a iPhone*; un sync_id
+condiviso da più righe non si riusa; R26 anche sull'iPhone (D-14); niente blocco dell'interfaccia con molte righe
+scelte nella scheda iPhone (17 minuti il 02/12); *Mostra i brani* dei Controlli sceglie gli album del problema.
+**Provato sul telefono** il 02/12: i 3 album di un gruppo finiti sotto "Artisti Vari" e gli album di due artisti con
+il sync_id 2687 condiviso, ricopiati interi: artisti e album con numeri nuovi, nessun sync_id doppio, nessun brano
+di servizio rimasto.
+
+Resta:
+- **Da provare sul telefono**: l'avviso *Brani che cambiano album* (Ricopia di pochi brani di un album con l'artista
+  dell'album diverso); una Ricopia di un brano solo (toglie, controlla, copia); la copia che non parte dopo
+  l'eliminazione (deve tornare in coda come Copia).
+- **Invio lento**: prima di ogni sessione (25 brani al massimo, `BATCH_INSERTS`) si riscarica il database
+  dell'iPhone (circa 20 MB): 228 brani = una dozzina di sessioni. Da valutare se serve davvero una copia nuova a
+  ogni sessione (lo stato e l'ancora del protocollo) o se basta leggere solo quelli.
+- **`pending.reconcile_sent` è quadratico**: per ogni Ricopia in coda scorre tutto il registro
+  (`MainWindow._sent_since`): circa 6 secondi con 228 voci il 02/12. Un indice per percorso.
+- **`blocchi.log` scrive un solo stack per blocco** (`faulthandler.dump_traceback_later(repeat=False)`): un blocco di
+  17 minuti ha lasciato una foto sola, dei primi 15 secondi. Con `repeat=True` e un intervallo più largo (30 s) si
+  vede dove resta fermo; in più i tempi delle fasi del ridisegno dopo Applica nel registro, se superano un paio di
+  secondi.
+- "An American Dream" sull'iPhone è sotto "Artisti Vari" con un brano solo: se è l'album di un artista, è lo stesso
+  caso (R26 non lo vede con un brano solo).
+
 ## Rileggi selezionati e Controlli (fatto il 02/12/2026)
 
 1. **Fatto**: *Applica le correzioni scelte…* è spento mentre il programma rilegge (o fa un'altra operazione).
@@ -47,8 +74,8 @@ sono tutti AAC.
   (in *Controlla la musica* dell'iPhone) per album con lo stesso `sync_id` in più righe, o con l'artista della riga
   diverso da quello dei suoi brani, che proponga Ricopia di quei brani; provare la Ricopia sui 7.
   **Fatto** (filtro *Nell'album sbagliato sull'iPhone*, pulsante *Rimetti nell'album giusto*): sui dati veri 26 brani
-  in 3 album. **Da provare sul telefono**: con le due righe che hanno lo stesso `sync_id` non è certo che l'iPhone
-  rimetta i 7 brani nella riga giusta.
+  in 3 album. **Risolto** (02/12/2026): nel database dell'iPhone non c'è più nessun album (né artista dell'album)
+  con lo stesso `sync_id` su più righe.
 - **L'elenco Compilation dell'app Musica** segue `album.all_compilations`, non la spunta dei brani: *Cambia i tag →
   Compilation* (`update_track`) cambia `item.is_compilation` ma non l'album ("PROVA Album Uno": brani 1, album 0, non
   compare tra le Compilation). Un invio o una Ricopia con Compilation e artista dell'album lo fa ricalcolare
@@ -159,8 +186,8 @@ Fatto e provato senza telefono (test e finestre di prova); da confermare sul tel
     (`IPhonePanel.split_for_spelling`: niente comando a parte, su richiesta dell'utente); **provata sul
     telefono** il 24/11/2026 come comando a parte: "PROVA Raccolta 1" di "PROVA Artista" è diventato "PROVA Raccolta 01" di "PROVA
     ARTISTA" (album e artista dell'album insieme), 97 brani di servizio inviati e tolti, nessuno rimasto, 17 s in
-    tutto; la sessione ha cancellato anche le altre righe vuote. L'utente ha visto il nome nuovo nell'app. Restano
-    da provare dalla finestra (build nuova) e su un album vero. Sull'iPhone restano vuoti (invisibili) "PROVA
+    tutto; la sessione ha cancellato anche le altre righe vuote. L'utente ha visto il nome nuovo nell'app. **Provata
+    dalla finestra su album veri** il 02/12/2026 (*Ricopia gli album interi*, vedi in cima). Sull'iPhone restano vuoti (invisibili) "PROVA
     Raccolta 01" e "PROVA ARTISTA".
 - **Prove del 26/11/2026** (brani finti in `C:\temp\PROVA-myEasyMP3toIPhone`, album "PROVA Album Uno" di "PROVA
   Artista"): *Copia da PC a iPhone* di 3 brani + **Applica**: ok; con l'app Musica aperta l'album nuovo è comparso da
