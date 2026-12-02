@@ -39,6 +39,8 @@ log = logging.getLogger(__name__)
 BATCH_INSERTS = 25        # brani nuovi per sessione: l'audio di ognuno si carica mentre la sessione è aperta
 RECHECK_DELETE_SECONDS = 3   # un brano da eliminare che il database non mostra: si guarda di nuovo dopo
 BATCH_CHANGES = 400       # modifiche o eliminazioni per sessione (un file ne tiene al massimo 500)
+VERIFY_TRIES = 6          # Ricopia: occhiate al database dell'iPhone per vedere sparito il brano (o l'album) tolto
+VERIFY_SECONDS = 5        # tra un'occhiata e l'altra
 DELETE_WAIT_NOTE = "L'iPhone toglie i file dei brani eliminati da solo, entro qualche minuto."
 
 ProgressFn = Callable[[int, int, str], None]
@@ -55,6 +57,9 @@ class ActionReport:
     done_sync_ids: list = field(default_factory=list)  # i brani dell'iPhone eliminati o cambiati davvero
     playlists_restored: list = field(default_factory=list)   # playlist rifatte con i brani rimpiazzati (nomi)
     done_keys: list = field(default_factory=list)   # le chiavi della coda delle azioni fatte (le suonerie)
+    # Ricopia: i brani del PC il cui brano vecchio è stato tolto dall'iPhone ma la copia nuova non è partita
+    # (library.Track): tornano in coda come Copia, così non si perdono
+    lost_tracks: list = field(default_factory=list)
 
     def add(self, other: "ActionReport") -> None:
         """Somma l'esito di un'altra azione (più azioni in un'operazione sola)."""
@@ -65,6 +70,7 @@ class ActionReport:
         self.done_sync_ids += other.done_sync_ids
         self.playlists_restored += other.playlists_restored
         self.done_keys += other.done_keys
+        self.lost_tracks += other.lost_tracks
         self.cancelled = self.cancelled or other.cancelled
         self.sessions += other.sessions
 
@@ -562,11 +568,26 @@ def _replaced_ids(sent: list, removed: list) -> dict:
     return result
 
 
+def _lost(ready: list, sent: list, report: ActionReport) -> None:
+    """I brani tolti dall'iPhone per ricopiarli (ready, _Pending) la cui copia nuova non è partita: in
+    report.lost_tracks, perché tornino in coda come Copia."""
+    sent_ids = set()
+    for item in sent:
+        sent_ids.add(id(item))
+    for item in ready:
+        if id(item) not in sent_ids:
+            report.lost_tracks.append(item.track)
+
+
 def replace_tracks(pairs: list, overlay, progress: Optional[ProgressFn] = None,
                    cancel: Optional[threading.Event] = None, home: Optional[Path] = None) -> ActionReport:
-    """pairs: (PhoneTrack, Track del PC). Prima si invia la versione del PC; solo per i brani inviati davvero si toglie
-    la versione vecchia. Si perdono i conteggi degli ascolti; le playlist messe da un computer che contenevano il
-    brano vecchio si rifanno con quello nuovo (_restore_playlists), quelle fatte sul telefono no."""
+    """pairs: (PhoneTrack, Track del PC). Prima si toglie la versione vecchia e si guarda nel database dell'iPhone che
+    sia sparita davvero (_wait_gone), poi si invia quella del PC: un brano che resta non si ricopia (sarebbero due
+    copie) e l'errore lo dice; una copia che non parte dopo l'eliminazione va in report.lost_tracks (torna in coda
+    come Copia). Se il resto dell'album è ancora sull'iPhone, il brano nuovo torna in quell'album (con il suo artista
+    dell'album): per cambiarlo si ricopia l'album intero (align_spelling). Si perdono i conteggi degli ascolti; le
+    playlist messe da un computer che contenevano il brano vecchio si rifanno con quello nuovo (_restore_playlists),
+    quelle fatte sul telefono no."""
     report = ActionReport()
     pending = []
     for phone_track, track in pairs:
@@ -592,22 +613,33 @@ def replace_tracks(pairs: list, overlay, progress: Optional[ProgressFn] = None,
             except Exception as exc:  # noqa: BLE001 - senza le playlist il rimpiazzo si fa lo stesso
                 log.warning("Playlist non lette prima del rimpiazzo: %s", exc)
                 report.errors.append(("playlist", f"non lette prima di ricopiare: non si rifanno da sole ({exc})"))
-        sent = await _send_batches(pending, progress, cancel, report, registry, overlay, home)
         old = []
-        for item in sent:
+        for item in pending:
             old.append(item.replaces)
-        if old:
-            removal = ActionReport()
-            await _delete_batches(old, progress, removal, registry, home)
-            # la versione vecchia rimasta sull'iPhone si dice: altrimenti restano due copie senza saperlo
-            for name, message in removal.errors + removal.skipped:
-                report.errors.append((name, "versione vecchia non tolta dall'iPhone (ora ci sono due copie: "
-                                            "elimina quella vecchia): " + message))
-            if before:
-                await _restore_safely(before, _replaced_ids(sent, removal.done_sync_ids), progress, report)
+        removal = ActionReport()
+        await _delete_batches(old, progress, removal, registry, home)
+        for name, message in removal.errors:
+            report.errors.append((name, "eliminazione della versione vecchia: " + message))
+        if progress is not None:
+            progress(0, 0, "controllo dell'eliminazione sull'iPhone")
+        _albums_left, _artists_left, left = await _wait_gone(old, progress=progress)
+        ready = []
+        for item in pending:
+            if item.replaces in left:
+                report.errors.append((_label(item.track.tags, item.track.path.stem),
+                                      "la versione vecchia è ancora sull'iPhone: non ricopiato (riprova più tardi)"))
+            else:
+                ready.append(item)
+        # tolto il vecchio, il nuovo si manda tutto (Ferma non vale più: altrimenti il brano sparirebbe)
+        sent = await _send_batches(ready, progress, None, report, registry, overlay, home)
+        _lost(ready, sent, report)
+        if before:
+            await _restore_safely(before, _replaced_ids(sent, removal.done_sync_ids), progress, report)
 
-    if pending:
+    if pending and not is_cancelled(cancel):
         iphone._run(work())
+    elif pending:
+        report.cancelled = True
     return report
 
 
@@ -671,15 +703,38 @@ async def _groups_left(album_keys: set, artist_keys: set) -> tuple:
     return result
 
 
+async def _wait_gone(sync_ids: list, album_keys: frozenset = frozenset(), artist_keys: frozenset = frozenset(),
+                     progress: Optional[ProgressFn] = None) -> tuple:
+    """Dopo un'eliminazione: guarda il database dell'iPhone (quello che mostra l'app Musica) finché i brani tolti, e
+    gli album e gli artisti (phone_group_key) da far sparire, non ci sono più; al massimo VERIFY_TRIES volte, a
+    VERIFY_SECONDS l'una dall'altra. (album rimasti, artisti rimasti, sync_id dei brani rimasti)."""
+    wanted = set(sync_ids)
+    albums_left, artists_left, present = await _groups_left(set(album_keys), set(artist_keys))
+    left = wanted & present
+    tries = 1
+    while (left or albums_left or artists_left) and tries < VERIFY_TRIES:
+        if progress is not None:
+            progress(0, 0, "aspetto che l'app Musica dell'iPhone mostri l'eliminazione")
+        await asyncio.sleep(VERIFY_SECONDS)
+        albums_left, artists_left, present = await _groups_left(set(album_keys), set(artist_keys))
+        left = wanted & present
+        tries += 1
+    result = (albums_left, artists_left, left)
+    return result
+
+
 def align_spelling(pairs: list, overlay, progress: Optional[ProgressFn] = None,
                    cancel: Optional[threading.Event] = None, home: Optional[Path] = None,
                    leftovers: tuple = ()) -> ActionReport:
-    """Gli album (interi) che il PC scrive in modo diverso prendono la grafia del PC: pairs (PhoneTrack, Track del PC).
-    L'iPhone tiene la grafia di un album o di un artista finché la sua riga esiste, anche vuota, e la cancella solo
-    in certe sessioni di eliminazione (con 100 brani sì). Quindi: brani di servizio (service_padding), una sessione
-    che toglie i brani degli album e quelli di servizio, il controllo che album e artisti vecchi siano spariti, il
-    reinvio dal PC. Il reinvio si fa sempre (non si annulla: i brani sono già stati tolti), anche se i nomi vecchi
-    sono rimasti: allora tornano con quelli, e l'errore lo dice. leftovers: brani di servizio rimasti, da togliere."""
+    """Gli album interi da togliere e reinviare dal PC: quelli che il PC scrive in modo diverso (prendono la grafia
+    del PC) e quelli che una Ricopia manderebbe in un altro album (l'artista dell'album cambiato: goes_to_other_album,
+    se l'utente sceglie l'album intero); pairs (PhoneTrack, Track del PC). L'iPhone tiene il nome e l'artista di un
+    album finché la sua riga esiste, anche vuota, e la cancella solo in certe sessioni di eliminazione (con 100 brani
+    sì). Quindi: brani di servizio (service_padding), una sessione che toglie i brani degli album e quelli di
+    servizio, l'attesa che brani, album e artisti vecchi spariscano dal database (_wait_gone), il reinvio dal PC dei
+    brani spariti. Il reinvio si fa anche se le righe degli album sono rimaste (non si annulla: i brani sono già stati
+    tolti): allora tornano con i nomi vecchi, e l'errore lo dice. Una copia che non parte va in report.lost_tracks.
+    leftovers: brani di servizio rimasti, da togliere."""
     report = ActionReport()
     registry = provenance.Registry.load(home) if home is not None else None
     album_keys = set()
@@ -729,14 +784,22 @@ def align_spelling(pairs: list, overlay, progress: Optional[ProgressFn] = None,
                 for name, message in removal.errors:
                     report.errors.append((name, "eliminazione: " + message))
                 if progress is not None:
-                    progress(0, 0, "controllo dei nomi sull'iPhone")
-                albums_left, artists_left, present = await _groups_left(album_keys, artist_keys)
+                    progress(0, 0, "controllo dell'eliminazione sull'iPhone")
+                removed_ids = []
+                for phone_track, _track in pairs:
+                    removed_ids.append(phone_track.sync_id)
+                albums_left, artists_left, present = await _wait_gone(removed_ids, frozenset(album_keys),
+                                                                      frozenset(artist_keys), progress)
                 pending = []
                 for phone_track, track in pairs:
                     if phone_track.sync_id not in present:      # tolto davvero: si reinvia
                         cover = overlay.cover_for(track.path) if overlay is not None else None
                         pending.append(_Pending(track, cover, phone_track.sync_id))
+                    else:
+                        report.errors.append((_label(track.tags, track.path.stem),
+                                              "ancora sull'iPhone: non ricopiato (riprova più tardi)"))
                 resent = await _send_batches(pending, progress, None, report, registry, overlay, home)
+                _lost(pending, resent, report)
                 if before:
                     await _restore_safely(before, _replaced_ids(resent, removal.done_sync_ids), progress, report)
                 if albums_left or artists_left:

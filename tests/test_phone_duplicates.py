@@ -166,13 +166,14 @@ def test_panel_filters_buttons_and_send_replacement(tmp_path):
         assert "sostituiscono la copia vecchia" in panel.jobs_notes(jobs)
         captured = {}
 
-        def run_jobs(jobs, sends, removes, updates, replaces, edits, closing, then):
-            captured.update(jobs=jobs, sends=sends, replaces=replaces)
+        def run_jobs(jobs, sends, removes, updates, replaces, edits, closing, then, whole_albums=frozenset()):
+            captured.update(jobs=jobs, sends=sends, replaces=replaces, whole_albums=whole_albums)
 
         panel._run_jobs = run_jobs
         panel._connected = True
         panel.apply_jobs(jobs)
         assert captured["sends"] == [] and captured["replaces"] == [(phone[3], track)]
+        assert captured["whole_albums"] == frozenset()      # stesso album: nessuna domanda, solo il brano
         assert captured["jobs"] == jobs                     # la Copia resta nella coda finché non è fatta
     finally:
         window._exit_checked = True

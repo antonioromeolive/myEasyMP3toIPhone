@@ -3815,8 +3815,8 @@ CATALOG = {
         'Remove the extra copies (Delete from the iPhone): {0}; the best copy of each song stays',
     "Tieni questa copia, togli le altre (Elimina dall'iPhone): {0}":
         'Keep this copy, remove the others (Delete from the iPhone): {0}',
-    "\n\n{0} da copiare ci sono già sull'iPhone nello stesso album: sostituiscono la copia vecchia (prima si copia il nuovo, poi si toglie il vecchio; le playlist messe da un computer si rifanno da sole)":
-        '\n\n{0} to copy are already on the iPhone in the same album: they replace the old copy (first the new one is copied, then the old one is removed; playlists put there by a computer are rebuilt automatically)',
+    "\n\n{0} da copiare ci sono già sull'iPhone nello stesso album: sostituiscono la copia vecchia (prima si toglie il vecchio, poi si copia il nuovo; le playlist messe da un computer si rifanno da sole)":
+        '\n\n{0} to copy are already on the iPhone in the same album: they replace the old copy (first the old one is removed, then the new one is copied; playlists put there by a computer are rebuilt automatically)',
     '. Si tolgono anche altre {0} dello stesso album':
         '. Other {0} of the same album are removed too',
     "\n\n{0} da copiare ci sono già sull'iPhone nello stesso album, acquistati o scaricati sul telefono: un computer non li può togliere, resteranno due copie.":
@@ -4303,4 +4303,32 @@ CATALOG = {
         "Reloads the ringtones: the PC folder and, with the iPhone connected, those of the iPhone",
     " · {0} applicate (tolte dall'elenco)":
         " · {0} applied (removed from the list)",
+    "• {0}: sull'iPhone «{1}», sul PC «{2}»":
+        "• {0}: on the iPhone «{1}», on the PC «{2}»",
+    " (album «{0}»)":
+        " (album «{0}»)",
+    "{0} da ricopiare da PC a iPhone finirebbero in un altro album: sul PC l'album o l'artista dell'album è diverso da quello dell'iPhone.\n\n":
+        "{0} to copy again from PC to iPhone would end up in another album: on the PC the album or the album artist is different from the iPhone's.\n\n",
+    "\n\nRicopiando solo questi brani, l'iPhone li rimette nell'album che ha già, con il suo artista dell'album. Ricopiando gli album interi, si tolgono tutti i loro brani, si controlla che l'iPhone li abbia tolti e si ricopiano dal PC ({0}; perdono il conteggio degli ascolti).":
+        "\n\nCopying only these tracks again, the iPhone puts them back in the album it already has, with its album artist. Copying the whole albums again, all their tracks are removed, the program checks that the iPhone removed them, and they are copied again from the PC ({0}; they lose their play count).",
+    "\n\n{0} album hanno brani senza sorgente associata su questo PC: non si possono ricopiare interi, per quelli si ricopiano solo i brani scelti.":
+        "\n\n{0} albums have tracks without a linked source on this PC: they cannot be copied again whole, for those only the chosen tracks are copied again.",
+    "Brani che cambiano album":
+        "Tracks that change album",
+    "Ricopia gli album interi ({0})":
+        "Copy the whole albums again ({0})",
+    "Solo i brani scelti ({0})":
+        "Only the chosen tracks ({0})",
+    "Rimessi in coda: {0} {1} (tolti dall'iPhone per ricopiarli, la copia nuova non è partita)":
+        "Queued again: {0} {1} (removed from the iPhone to copy them again, the new copy did not go)",
+    "eliminazione della versione vecchia: ":
+        "removal of the old version: ",
+    "controllo dell'eliminazione sull'iPhone":
+        "checking the removal on the iPhone",
+    "la versione vecchia è ancora sull'iPhone: non ricopiato (riprova più tardi)":
+        "the old version is still on the iPhone: not copied again (try again later)",
+    "aspetto che l'app Musica dell'iPhone mostri l'eliminazione":
+        "waiting for the iPhone Music app to show the removal",
+    "ancora sull'iPhone: non ricopiato (riprova più tardi)":
+        "still on the iPhone: not copied again (try again later)",
 }

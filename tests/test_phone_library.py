@@ -290,6 +290,40 @@ def test_iphone_tab_shows_music_and_pc_status(tmp_path):
         app.processEvents()
 
 
+def test_reload_with_all_rows_selected_updates_the_bar_once(tmp_path):
+    """Rileggere l'iPhone con tutte le righe selezionate: view.clear() di PySide6 cancella le SortableItem una per
+    una e, senza segnali bloccati, rifaceva la barra delle azioni per ogni riga (ore con 3.800 brani)."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    try:
+        window.tracks = [_pc("Canzone A", "Artista Uno", "Album Primo", track_number=1)]
+        window._rebuild_views()
+        phone = []
+        for number in range(1, 61):
+            phone.append(_phone(number, f"Canzone {number}", "Artista Uno", "Album Primo", track_number=number))
+        window.set_phone_tracks(phone, "iPhone di prova")
+        panel = window.iphone_panel
+        panel._music_view.selectAll()
+        assert len(panel._music_view.selectedItems()) == 60
+        calls = []
+        original = panel._phone_entry_map
+
+        def counted(items):
+            calls.append(len(items))
+            result = original(items)
+            return result
+
+        panel._phone_entry_map = counted
+        window.set_phone_tracks(phone, "iPhone di prova")
+        assert len(calls) <= 3, f"barra rifatta {len(calls)} volte"
+    finally:
+        window.close()
+        app.processEvents()
+
+
 def test_registry_link_wins_over_tag_match(tmp_path):
     """Un file collegato nel registro è quel brano; un doppione con gli stessi tag non lo "ruba"."""
     from myeasymp3toiphone.overlay import path_key
@@ -916,6 +950,67 @@ def test_spelling_differences_and_alignment_plan(tmp_path):
         assert pairs == [] and blocked == 1
         rest, whole, blocked = panel.split_for_spelling([(phone[0], here[0])])
         assert [item.pid for item, _track in rest] == [1] and whole == [] and blocked == 1   # come sempre, e avvisa
+    finally:
+        window.close()
+        app.processEvents()
+
+
+def test_tracks_that_change_album_and_whole_album_choice(tmp_path):
+    """Una Ricopia che sul PC ha un altro artista dell'album ("Gruppo Finto" contro "Artisti Vari" sull'iPhone):
+    il brano finirebbe nell'album che l'iPhone ha già; scelto l'album intero, si ricopiano tutti i suoi brani."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    from myeasymp3toiphone import provenance
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    from myeasymp3toiphone.phone_library import goes_to_other_album
+    pc = TrackTags(title="Uno", artist="Gruppo Finto", album_artist="Gruppo Finto", album="Disco Vivo")
+    assert goes_to_other_album(pc, TrackTags(title="Uno", artist="Gruppo Finto", album_artist="Artisti Vari",
+                                             album="Disco Vivo"))
+    assert not goes_to_other_album(pc, TrackTags(title="Uno", artist="GRUPPO FINTO", album="Disco  vivo"))  # grafia
+    assert goes_to_other_album(pc, TrackTags(title="Uno", artist="Gruppo Finto", album="Altro disco"))
+    compilation = TrackTags(title="Uno", artist="Gruppo Finto", album="Raccolta Finta", compilation=True)
+    assert not goes_to_other_album(compilation, TrackTags(title="Uno", artist="Gruppo Finto",
+                                                          album_artist="Artisti Vari", album="Raccolta Finta"))
+
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    try:
+        files = []
+        for name in ("uno", "due", "tre"):
+            path = tmp_path / f"{name}.mp3"
+            write_mp3(path)
+            files.append(path)
+        here = [Track(path=files[0], tags=TrackTags(title="Uno", artist="Gruppo Finto", album_artist="Gruppo Finto",
+                                                    album="Disco Vivo")),
+                Track(path=files[1], tags=TrackTags(title="Due", artist="Gruppo Finto", album_artist="Gruppo Finto",
+                                                    album="Disco Vivo")),
+                Track(path=files[2], tags=TrackTags(title="Tre", artist="Gruppo Finto", album_artist="Gruppo Finto",
+                                                    album="Altro disco"))]
+        window.tracks = here
+        phone = [_phone(1, "Uno", "Gruppo Finto", "Disco Vivo", album_artist="Artisti Vari"),
+                 _phone(2, "Due", "Gruppo Finto", "Disco Vivo", album_artist="Artisti Vari"),
+                 _phone(3, "Tre", "Gruppo Finto", "Altro disco", album_artist="Gruppo Finto")]
+        for item, sync_id in zip(phone, (11, 12, 13)):
+            item.sync_id = sync_id
+        phone[0].album_sync_id = phone[1].album_sync_id = 700
+        phone[0].artist_sync_id = phone[1].artist_sync_id = 500
+        phone[2].album_sync_id = 701
+        phone[2].artist_sync_id = 501
+        registry = provenance.Registry()
+        for item, track in zip(phone, here):
+            registry.record(provenance.Link(sync_id=item.sync_id, pc=provenance.computer_name(),
+                                            path=str(track.path)))
+        window.registry = registry
+        window.set_phone_tracks(phone, "iPhone di prova")
+        panel = window.iphone_panel
+        replaces = [(phone[0], here[0]), (phone[2], here[2])]
+        moving = panel.other_album_pairs([], replaces)
+        assert [item.pid for item, _track in moving] == [1]          # "Tre" resta nel suo album
+        rest, whole, blocked = panel.split_for_spelling(replaces)     # senza scelta: solo i brani
+        assert sorted(item.pid for item, _track in rest) == [1, 3] and whole == []
+        rest, whole, blocked = panel.split_for_spelling(replaces, frozenset({700}))
+        assert [item.pid for item, _track in rest] == [3]
+        assert sorted(item.pid for item, _track in whole) == [1, 2] and blocked == 0   # tutto l'album
     finally:
         window.close()
         app.processEvents()

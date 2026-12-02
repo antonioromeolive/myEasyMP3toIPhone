@@ -525,6 +525,21 @@ def spelling_differences(pc_tags: TrackTags, phone_tags: TrackTags) -> list:
     return result
 
 
+def goes_to_other_album(pc_tags: TrackTags, phone_tags: TrackTags) -> bool:
+    """La copia del PC andrebbe sull'iPhone in un altro album: il nome dell'album o l'artista dell'album (quello
+    effettivo, come lo manda l'invio: "Artisti Vari" per una compilation senza artista dell'album) sono un altro
+    gruppo per l'iPhone (phone_group_key), non solo un'altra grafia. Ricopiando solo il brano, se il resto dell'album
+    è ancora sull'iPhone, l'iPhone lo rimette nell'album che ha già e ne tiene l'artista (tre album di un gruppo
+    finiti sotto "Artisti Vari", 2/12/2026): per cambiarlo si ricopia l'album intero."""
+    from .scan import VARIOUS_ARTISTS
+    pc_artist = pc_tags.album_artist or (VARIOUS_ARTISTS if pc_tags.compilation else "") or pc_tags.artist or ""
+    phone_artist = phone_tags.album_artist or phone_tags.artist or ""
+    same_album = phone_group_key(pc_tags.album or "") == phone_group_key(phone_tags.album or "")
+    same_artist = phone_group_key(pc_artist) == phone_group_key(phone_artist)
+    result = not (same_album and same_artist)
+    return result
+
+
 SAME_SONG_SECONDS = 2.0       # due brani con lo stesso artista e titolo sono la stessa canzone se la durata è questa
 
 

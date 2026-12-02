@@ -1166,6 +1166,14 @@ class MainWindow(QMainWindow):
             text = f"Appena aggiunti: {songs(len(queued))} {tr(PHRASES[action])}"
         self.pending_changed(text if queued else "")
 
+    def queue_lost(self, tracks: list) -> None:
+        """Dopo Applica: i brani tolti dall'iPhone per ricopiarli la cui copia nuova non è partita
+        (phone_actions.ActionReport.lost_tracks) tornano in coda come Copia, così il prossimo Applica li rimanda."""
+        for track in tracks:
+            self.pending.set(track.path, SEND)
+        self.pending_changed(f"Rimessi in coda: {songs(len(tracks))} {tr(PHRASES[SEND])} (tolti dall'iPhone per "
+                             "ricopiarli, la copia nuova non è partita)" if tracks else "")
+
     def queue_pairs(self, pairs: list, action: str) -> None:
         """Ricopia o Usa i tag da PC a iPhone per coppie (PhoneTrack, Track) scelte nella scheda iPhone (anche con il
         file fuori dalle cartelle aperte)."""

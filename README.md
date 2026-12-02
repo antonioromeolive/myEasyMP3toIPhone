@@ -623,8 +623,19 @@ Tutte vanno **in attesa** e partono con **Applica** (vedi [Le azioni in attesa](
   grafia (accenti, spazi, zeri) sì (⟳), e ogni aggiornamento dal PC la corregge da solo (vedi *La grafia* sotto).
 - **Compilation:** si invia la spunta, con l'artista dell'album ("Artisti Vari" se manca): l'album resta intero
   nell'app Musica.
-- **Ricopia** prima copia la versione del PC, poi toglie quella vecchia, solo se la copia è riuscita. Il brano
-  ricopiato perde il conteggio degli ascolti. Le **playlist messe da un computer** (le ♪ di *Playlist per artista*,
+- **Ricopia** prima toglie il brano vecchio dall'iPhone, poi guarda nel database dell'app Musica che sia sparito
+  davvero (più occhiate, fino a mezzo minuto), e solo allora copia la versione del PC. Un brano che resta non si
+  ricopia (sarebbero due copie): il messaggio lo dice e la Ricopia resta in coda. Se la copia nuova non parte dopo
+  l'eliminazione, il brano torna in coda come *Copia da PC a iPhone* e il prossimo *Applica* lo rimanda. Il brano
+  ricopiato perde il conteggio degli ascolti.
+- **Brani che cambiano album.** Se il resto dell'album è ancora sull'iPhone, il brano ricopiato torna in
+  quell'album e ne prende l'artista dell'album. Quindi ad *Applica*, se dei brani da ricopiare (*Ricopia*, o *Usa
+  i tag* quando serve ricopiare) sul PC hanno un altro album o un altro artista dell'album (non solo un'altra
+  grafia: per esempio il nome del gruppo sul PC e "Artisti Vari" sull'iPhone), un avviso elenca gli album e chiede: **Ricopia
+  gli album interi** (scelta predefinita: si tolgono tutti i brani dell'album, si controlla che l'iPhone li abbia
+  tolti, come per *La grafia* sotto, e si ricopiano dal PC), **Solo i brani scelti** o **Annulla**. Un album con
+  brani senza sorgente associata non si può ricopiare intero. All'uscita (*Applica ed esci*) l'avviso non compare
+  e si ricopiano solo i brani. Le **playlist messe da un computer** (le ♪ di *Playlist per artista*,
   quelle di CopyTrans o iTunes) che lo contenevano **si rifanno da sole**, nello stesso *Applica*: stesso nome, stesso
   ordine, il brano nuovo al posto di quello vecchio (il messaggio alla fine le elenca). Se il brano nuovo non risulta
   ancora sull'iPhone la playlist resta com'è, senza di lui, e il messaggio lo dice. Le **playlist fatte sul
@@ -743,15 +754,17 @@ né *Cambia tag*, né il riavvio lo cambiano), e cancella le righe vuote solo in
 Si prende sempre l'album intero, anche i brani non scelti; se è scritto diversamente l'artista dell'album, tutti gli
 album di quell'artista (sull'iPhone la sua riga è una sola). La finestra di *Applica* lo dice, con quanti brani in
 più. Un album con brani senza sorgente associata non si può reinviare intero: i suoi brani si aggiornano come gli
-altri e restano con la grafia dell'iPhone (la finestra lo dice). Il reinvio si fa sempre, anche se l'iPhone tenesse
-i nomi vecchi (allora lo dice). Come *Ricopia*, i brani reinviati perdono gli ascolti e le playlist fatte sul telefono (quelle di un computer si rifanno da sole). Un brano di servizio
+altri e restano con la grafia dell'iPhone (la finestra lo dice). Prima del reinvio il programma aspetta che il
+database dell'iPhone non mostri più i brani, gli album e gli artisti tolti (più occhiate, fino a mezzo minuto); si
+reinviano i brani spariti, anche se l'iPhone tenesse i nomi vecchi (allora lo dice). Come *Ricopia*, i brani reinviati perdono gli ascolti e le playlist fatte sul telefono (quelle di un computer si rifanno da sole). Un brano di servizio
 rimasto da un'operazione interrotta si toglie alla successiva.
 
 **Un brano che sull'iPhone c'è già nello stesso album si sostituisce.** Ad *Applica*, un brano da copiare (*Copia da
 PC a iPhone*) che sull'iPhone c'è già nello stesso album (stesso artista e titolo, durata entro 5 secondi, l'album
 anche scritto in un altro modo), oppure lo stesso file del PC già mandato, non si aggiunge: diventa una *Ricopia*
-della copia vecchia, quella in più playlist. Prima si copia il nuovo, poi si toglie il vecchio, così se l'invio non
-riesce la copia vecchia resta; le playlist messe da un computer si rifanno con il brano nuovo. Le altre copie dello
+della copia vecchia, quella in più playlist. Come ogni Ricopia, prima si toglie il vecchio e poi si copia il nuovo
+(se la copia non parte, il brano torna in coda come Copia); le playlist messe da un computer si rifanno con il brano
+nuovo. Le altre copie dello
 stesso album si tolgono nella stessa operazione. La finestra di *Applica* lo dice prima. Non si toccano i brani
 dell'iPhone che hanno già un'azione in coda, né quelli acquistati o scaricati sul telefono: un computer non li può
 togliere, e la finestra avvisa che resteranno due copie. Un brano in un altro album (una raccolta) si aggiunge come

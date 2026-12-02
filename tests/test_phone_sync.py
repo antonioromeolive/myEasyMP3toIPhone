@@ -352,6 +352,45 @@ def test_tag_edit_rules():
         ps.update_track(9, {"is_compilation": 1})
 
 
+def test_replace_removes_first_checks_then_copies(monkeypatch):
+    """Ricopia: prima si toglie il brano vecchio, poi si guarda che l'iPhone l'abbia tolto, poi si copia il nuovo.
+    Un brano ancora sull'iPhone non si ricopia; una copia che non parte torna come Copia (lost_tracks)."""
+    import asyncio
+    from types import SimpleNamespace
+    calls = []
+
+    async def delete_batches(sync_ids, _progress, report, _registry=None, _home=None):
+        calls.append(("elimina", list(sync_ids)))
+        report.done_sync_ids += list(sync_ids)
+
+    async def wait_gone(sync_ids, album_keys=frozenset(), artist_keys=frozenset(), progress=None):
+        calls.append(("controlla", list(sync_ids)))
+        return set(), set(), {12}                       # il secondo brano è ancora sull'iPhone
+
+    async def send_batches(pending, _progress, cancel, _report, _registry=None, _overlay=None, _home=None):
+        calls.append(("copia", [item.replaces for item in pending]))
+        assert cancel is None                           # tolto il vecchio, il nuovo parte comunque
+        return []                                       # la copia non parte
+
+    monkeypatch.setattr(phone_actions, "_delete_batches", delete_batches)
+    monkeypatch.setattr(phone_actions, "_wait_gone", wait_gone)
+    monkeypatch.setattr(phone_actions, "_send_batches", send_batches)
+    monkeypatch.setattr(phone_actions, "_in_playlists", lambda _tracks: [])
+    monkeypatch.setattr(phone_actions.iphone, "_run", lambda coroutine: asyncio.run(coroutine))
+
+    def pair(sync_id, title):
+        tags = TrackTags(title=title, artist="Gruppo Finto", album="Disco Finto")
+        phone = SimpleNamespace(from_computer=True, sync_id=sync_id, tags=tags, playlists=(), computer_playlists=())
+        track = SimpleNamespace(error="", path=Path(f"C:/m/{title}.mp3"), tags=tags)
+        return phone, track
+
+    first, second = pair(11, "Uno"), pair(12, "Due")
+    report = phone_actions.replace_tracks([first, second], None)
+    assert calls == [("elimina", [11, 12]), ("controlla", [11, 12]), ("copia", [11])]
+    assert report.lost_tracks == [first[1]]             # tolto e non ricopiato: torna in coda
+    assert len(report.errors) == 1 and "ancora sull'iPhone" in report.errors[0][1]
+
+
 def test_plan_updates_from_pc():
     from myeasymp3toiphone.library import Track
     from myeasymp3toiphone.phone_library import PhoneTrack

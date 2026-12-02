@@ -23,8 +23,8 @@ from ..i18n import tr
 from ..library import Track, album_folder, album_groups, copy_organized, group_name, scan_folder, short_folder
 from ..pending import DELETE, EDIT, REMOVE, REPLACE, RING_ACTIONS, RING_DELETE, RING_SEND, SEND, UPDATE
 from ..phone_library import (
-    DEVICE_ABSENT, DEVICE_SAME, comparison, differences, format_duplicates, pc_matches, playlist_reminder,
-    spelling_differences,
+    DEVICE_ABSENT, DEVICE_SAME, comparison, differences, format_duplicates, goes_to_other_album, pc_matches,
+    playlist_reminder, spelling_differences,
 )
 from .apply_dialog import songs
 from .icons import icon
@@ -856,7 +856,12 @@ class IPhonePanel(QWidget):
         self._compare_with_pc()
         view = self._music_view
         view.setSortingEnabled(False)
+        # senza segnali: le righe sono SortableItem (classe Python) e PySide6 le cancella una per una, con un
+        # itemSelectionChanged per ogni riga selezionata (con 3.800 righe scelte: ore di barra delle azioni rifatta,
+        # 2/12/2026); la barra e il riquadro dei tag si rifanno una volta sola in _apply_search
+        view.blockSignals(True)
         view.clear()
+        view.blockSignals(False)
         rows = []
         for item in self._phone_tracks:
             tags = item.tags
@@ -1179,16 +1184,17 @@ class IPhonePanel(QWidget):
         view.bands = bands
         view.viewport().update()
 
-    def spelling_plan(self, items: list) -> tuple:
+    def spelling_plan(self, items: list, whole_albums: frozenset = frozenset()) -> tuple:
         """Allinea la grafia per i brani scelti: (coppie (PhoneTrack, Track) da togliere e reinviare, album che non si
-        possono allineare). Si prende ogni album intero con un brano scritto diversamente; se è diverso l'artista
-        dell'album, tutti gli album di quell'artista (sull'iPhone la sua riga è una sola). Un album o un artista si
-        allinea solo se tutti i suoi brani hanno la sorgente certa su questo PC."""
+        possono allineare). Si prende ogni album intero con un brano scritto diversamente, o tra whole_albums
+        (album_sync_id da ricopiare interi: l'artista dell'album cambiato, ask_whole_albums); se è scritto
+        diversamente l'artista dell'album, tutti gli album di quell'artista (sull'iPhone la sua riga è una sola). Un
+        album o un artista si allinea solo se tutti i suoi brani hanno la sorgente certa su questo PC."""
         albums = set()
         artists = set()
         for item in items:
             fields = self._spelling.get(item.pid, [])
-            if fields:
+            if fields or item.album_sync_id in whole_albums:
                 albums.add(item.album_sync_id)
             if "album_artist" in fields:
                 artists.add(item.artist_sync_id)
@@ -1400,20 +1406,21 @@ class IPhonePanel(QWidget):
                 result.append(item)
         return result
 
-    def split_for_spelling(self, pairs: list) -> tuple:
+    def split_for_spelling(self, pairs: list, whole_albums: frozenset = frozenset()) -> tuple:
         """Prima di ogni aggiornamento dal PC: (coppie da aggiornare come sempre, coppie degli album interi da togliere e
-        reinviare perché l'iPhone prenda la grafia del PC, album con la grafia diversa che non si possono reinviare
-        interi). Un brano associato con l'album o l'artista dell'album scritto in modo diverso dal PC (_spelling) porta
-        con sé il suo album intero, o tutti gli album dell'artista (spelling_plan): l'iPhone tiene la grafia del suo
-        gruppo finché esiste, e solo togliendolo tutto la cambia (phone_actions.align_spelling)."""
+        reinviare, album che non si possono reinviare interi). Un brano associato con l'album o l'artista dell'album
+        scritto in modo diverso dal PC (_spelling) porta con sé il suo album intero, o tutti gli album dell'artista
+        (spelling_plan): l'iPhone tiene la grafia del suo gruppo finché esiste, e solo togliendolo tutto la cambia
+        (phone_actions.align_spelling). Lo stesso per gli album di whole_albums (album_sync_id: l'utente ha scelto di
+        ricopiarli interi, ask_whole_albums)."""
         items = []
         for phone_track, _track in pairs:
-            if self._spelling.get(phone_track.pid):
+            if self._spelling.get(phone_track.pid) or phone_track.album_sync_id in whole_albums:
                 items.append(phone_track)
         whole = []
         blocked = 0
         if items:
-            whole, blocked = self.spelling_plan(items)
+            whole, blocked = self.spelling_plan(items, whole_albums)
         taken = set()
         for phone_track, _track in whole:
             taken.add(phone_track.pid)
@@ -1988,6 +1995,70 @@ class IPhonePanel(QWidget):
                 result = (False, [])
         return result
 
+    def other_album_pairs(self, updates: list, replaces: list) -> list:
+        """Le coppie (PhoneTrack, Track) che Applica ricopierà (Ricopia, e Usa i tag quando serve il rimpiazzo:
+        plan_updates) e che il PC manderebbe in un altro album (goes_to_other_album), senza quelle già ricopiate con
+        l'album intero per la grafia."""
+        _edits, replacements = phone_actions.plan_updates(updates)
+        result = []
+        for phone_track, track in replaces + replacements:
+            if track is not None and not self._spelling.get(phone_track.pid) and \
+                    goes_to_other_album(track.tags, phone_track.tags):
+                result.append((phone_track, track))
+        return result
+
+    def ask_whole_albums(self, pairs: list) -> tuple:
+        """Brani da ricopiare che sull'iPhone finirebbero in un altro album (other_album_pairs): ricopiando solo il
+        brano, se il resto dell'album è ancora sull'iPhone l'iPhone lo rimette lì, con l'artista dell'album che ha già.
+        Un avviso con gli album: Ricopia gli album interi (la scelta predefinita: si tolgono interi, si controlla che
+        siano spariti e si ricopiano dal PC), Solo i brani scelti, o Annulla. (si va avanti: False solo con Annulla,
+        album_sync_id da ricopiare interi)."""
+        albums = {}
+        for phone_track, track in pairs:
+            if phone_track.album_sync_id and phone_track.album_sync_id not in albums:
+                albums[phone_track.album_sync_id] = (phone_track, track)
+        result = (True, frozenset())
+        if albums:
+            chosen = frozenset(albums)
+            items = []
+            for phone_track, _track in pairs:
+                items.append(phone_track)
+            whole, blocked = self.spelling_plan(items, chosen)
+            lines = []
+            for phone_track, track in list(albums.values())[:10]:
+                phone_artist = phone_track.tags.album_artist or phone_track.tags.artist
+                pc_artist = track.tags.album_artist or track.tags.artist
+                lines.append(f"• {phone_track.tags.album}: sull'iPhone «{phone_artist}», sul PC «{pc_artist}»"
+                             + (f" (album «{track.tags.album}»)" if track.tags.album != phone_track.tags.album else ""))
+            if len(albums) > 10:
+                lines.append(f"… e altri {len(albums) - 10}")
+            text = (f"{songs(len(pairs))} da ricopiare da PC a iPhone finirebbero in un altro album: sul PC l'album o "
+                    "l'artista dell'album è diverso da quello dell'iPhone.\n\n" + "\n".join(lines) +
+                    "\n\nRicopiando solo questi brani, l'iPhone li rimette nell'album che ha già, con il suo artista "
+                    "dell'album. Ricopiando gli album interi, si tolgono tutti i loro brani, si controlla che "
+                    f"l'iPhone li abbia tolti e si ricopiano dal PC ({songs(len(whole))}; perdono il conteggio degli "
+                    "ascolti).")
+            if blocked:
+                text += (f"\n\n{blocked} album hanno brani senza sorgente associata su questo PC: non si possono "
+                         "ricopiare interi, per quelli si ricopiano solo i brani scelti.")
+            box = QMessageBox(QMessageBox.Warning, "Brani che cambiano album", text, QMessageBox.NoButton, self)
+            entire = box.addButton(f"Ricopia gli album interi ({songs(len(whole))})", QMessageBox.AcceptRole)
+            only = box.addButton(f"Solo i brani scelti ({songs(len(pairs))})", QMessageBox.ActionRole)
+            box.addButton("Annulla", QMessageBox.RejectRole)
+            box.setDefaultButton(entire)
+            entire.setEnabled(bool(whole))
+            if not whole:
+                box.setDefaultButton(only)
+            box.exec()
+            clicked = box.clickedButton()
+            if clicked is entire:
+                result = (True, chosen)
+            elif clicked is only:
+                result = (True, frozenset())
+            else:
+                result = (False, frozenset())
+        return result
+
     def jobs_seconds(self, jobs: list) -> float:
         """Il tempo stimato di Applica (estimate.seconds), con gli album da ricopiare interi per la grafia."""
         sends, removes, updates, replaces, edits = self._split_jobs(jobs)
@@ -2061,7 +2132,7 @@ class IPhonePanel(QWidget):
         text = ""
         if plan.replaces:
             text += (f"\n\n{songs(len(plan.replaces))} da copiare ci sono già sull'iPhone nello stesso album: "
-                     "sostituiscono la copia vecchia (prima si copia il nuovo, poi si toglie il vecchio; le playlist "
+                     "sostituiscono la copia vecchia (prima si toglie il vecchio, poi si copia il nuovo; le playlist "
                      "messe da un computer si rifanno da sole)")
             if plan.removes:
                 text += f". Si tolgono anche altre {songs(len(plan.removes))} dello stesso album"
@@ -2128,9 +2199,13 @@ class IPhonePanel(QWidget):
                 self._window.pending_skipped([job.key for job in dropped])
                 jobs = remaining
             sends = kept
+        whole_albums = frozenset()
+        if proceed and not closing:
+            # Ricopia: un brano che cambierebbe album, solo o con tutto l'album (all'uscita: solo il brano)
+            proceed, whole_albums = self.ask_whole_albums(self.other_album_pairs(updates, replaces))
         anything = bool(sends or removes or updates or replaces or edits or ring_jobs)
         if proceed and anything and (self._connected or closing):
-            self._run_jobs(jobs, sends, removes, updates, replaces, edits, closing, then)
+            self._run_jobs(jobs, sends, removes, updates, replaces, edits, closing, then, whole_albums)
         elif proceed and anything:
             QMessageBox.information(self, "Applica", "Connetti l'iPhone per applicare le azioni in attesa.")
         elif proceed:
@@ -2140,10 +2215,11 @@ class IPhonePanel(QWidget):
             then()            # niente da fare davvero: si esce lo stesso
 
     def _run_jobs(self, jobs: list, sends: list, removes: list, updates: list, replaces: list, edits: list,
-                  closing: bool, then) -> None:
+                  closing: bool, then, whole_albums: frozenset = frozenset()) -> None:
         """Le azioni tutte insieme: copia, elimina, cambia i tag, poi Usa i tag e Ricopia (gli album con la grafia
-        diversa si ricopiano interi, split_for_spelling)."""
-        rest, whole, _blocked = self.split_for_spelling(updates + replaces)
+        diversa, e quelli di whole_albums, si ricopiano interi, split_for_spelling). Ricopia toglie prima il brano
+        vecchio e poi copia il nuovo: una copia che non parte torna in coda come Copia (report.lost_tracks)."""
+        rest, whole, _blocked = self.split_for_spelling(updates + replaces, whole_albums)
         taken = set()
         for phone_track, _track in whole:
             taken.add(phone_track.pid)
@@ -2202,6 +2278,8 @@ class IPhonePanel(QWidget):
             for job in outcome["done"]:
                 keys.append(job.key)
             self._window.pending_done(keys, len(jobs) - len(keys))
+            if report.lost_tracks:
+                self._window.queue_lost(report.lost_tracks)
             self._recheck_later(outcome["done"], RECHECK_TRIES)
             if ring_sends or ring_deletes:
                 QTimer.singleShot(0, self._window.ringtones_panel.after_apply)
