@@ -159,8 +159,8 @@ def _pc_value(name: str, value):
 # le voci del tasto destro sui brani dell'iPhone, per gruppi (titolo, chiavi di _phone_entry_map)
 PHONE_MENU_GROUPS = (
     ("Verso il PC (subito)", ("save", "tags_to_pc", "show_pc")),
-    ("Verso l'iPhone (in attesa: partono con Applica)", ("replace", "tags", "edit", "complete", "cover", "keep",
-                                                         "dedupe", "delete")),
+    ("Verso l'iPhone (in attesa: partono con Applica)", ("replace", "whole", "tags", "edit", "complete", "cover",
+                                                         "keep", "dedupe", "delete")),
     ("Sorgente sul PC", ("link", "probable", "proposed", "unlink")),
 )
 PHONE_MENU_ORDER = []
@@ -1447,20 +1447,56 @@ class IPhonePanel(QWidget):
 
     @staticmethod
     def _spelling_text(whole: list, blocked: int) -> str:
-        """Le righe della conferma per gli album da reinviare interi per la grafia."""
+        """Le righe della conferma per gli album da ricopiare interi (grafia diversa, tutti i brani dell'album)."""
         albums = set()
         for phone_track, _track in whole:
             albums.add(phone_track.album_sync_id)
         text = ""
         if whole:
-            text = (f"\n\nGrafia: {len(albums)} album hanno il nome dell'album o dell'artista scritto in modo diverso "
-                    "dal PC (maiuscole, zeri, accenti). L'iPhone tiene il nome che ha già, quindi questi album si "
-                    f"tolgono interi e si reinviano dal PC: {len(whole)} brani, anche quelli dello stesso album non "
-                    "scelti, con qualche brano di servizio di 3 secondi che si toglie subito.")
+            text = (f"\n\nAlbum interi: {len(albums)} album si tolgono interi, si controlla che l'iPhone li abbia "
+                    f"tolti e si ricopiano dal PC ({len(whole)} brani, anche quelli dello stesso album non scelti), "
+                    "con qualche brano di servizio di 3 secondi che si toglie subito. Succede quando si ricopiano "
+                    "tutti i brani di un album, o quando il PC scrive l'album o l'artista in modo diverso "
+                    "(maiuscole, zeri, accenti): così l'iPhone rifà l'album con i nomi del PC.")
         if blocked:
             text += (f"\n\n{blocked} album con la grafia diversa hanno brani senza sorgente associata: non si possono "
                      "reinviare interi e restano con la grafia dell'iPhone.")
         return text
+
+    def full_albums(self, replaces: list) -> frozenset:
+        """Gli album (album_sync_id) di cui si ricopiano tutti i brani che sono sull'iPhone: si ricopiano come album
+        interi (split_for_spelling), così l'iPhone ne toglie la riga e la rifà con i nomi del PC e numeri nuovi."""
+        chosen = set()
+        for phone_track, _track in replaces:
+            chosen.add(phone_track.pid)
+        complete = {}
+        for item in self._phone_tracks:
+            if item.album_sync_id:
+                complete[item.album_sync_id] = complete.get(item.album_sync_id, True) and item.pid in chosen
+        result = set()
+        for album, whole in complete.items():
+            if whole:
+                result.add(album)
+        result = frozenset(result)
+        return result
+
+    def _whole_entry(self, items: list) -> tuple:
+        """La voce Ricopia gli album interi da PC a iPhone per i brani scelti: tutti i brani dei loro album, con la
+        sorgente certa su questo PC, vanno in attesa come Ricopia; ad Applica l'album si toglie intero e si ricopia
+        (full_albums). Un album con brani senza sorgente non si può."""
+        albums = set()
+        for item in items:
+            if item.album_sync_id and item.from_computer:
+                albums.add(item.album_sync_id)
+        pairs, blocked = self.spelling_plan(items, frozenset(albums)) if albums else ([], 0)
+        whole_albums = set()
+        for phone_track, _track in pairs:
+            whole_albums.add(phone_track.album_sync_id)
+        text = f"Ricopia gli album interi da PC a iPhone: {len(whole_albums)} album ({songs(len(pairs))})"
+        if blocked:
+            text += f"; {blocked} con brani senza sorgente sul PC"
+        result = (text, bool(pairs), lambda: self._window.queue_pairs(pairs, REPLACE))
+        return result
 
     def _with_spelling(self, whole: list, action):
         """action(progress, cancel) preceduta dal reinvio degli album interi per la grafia."""
@@ -1623,6 +1659,7 @@ class IPhonePanel(QWidget):
             "tags_to_pc": (f"Usa i tag da iPhone a PC: {stale_text}…", bool(stale) and not busy,
                            lambda: self._align_to_pc(stale)),
             "edit": (f"Cambia i tag: {songs(len(writable))}…", bool(writable), lambda: self._edit_items(writable)),
+            "whole": self._whole_entry(items),
             "complete": self._complete_entry(items),
             "cover": self._cover_entry(items),
             "link": ("Associa al file sul PC…" if len(writable) == 1 else
@@ -2062,7 +2099,7 @@ class IPhonePanel(QWidget):
     def jobs_seconds(self, jobs: list) -> float:
         """Il tempo stimato di Applica (estimate.seconds), con gli album da ricopiare interi per la grafia."""
         sends, removes, updates, replaces, edits = self._split_jobs(jobs)
-        rest, whole, _blocked = self.split_for_spelling(updates + replaces)
+        rest, whole, _blocked = self.split_for_spelling(updates + replaces, self.full_albums(replaces))
         taken = set()
         for phone_track, _track in whole:
             taken.add(phone_track.pid)
@@ -2097,7 +2134,7 @@ class IPhonePanel(QWidget):
         _sends, _removes, updates, replaces, _edits = self._split_jobs(jobs)
         plan = self.send_plan(jobs)
         replaces = replaces + plan.replaces
-        _rest, whole, blocked = self.split_for_spelling(updates + replaces)
+        _rest, whole, blocked = self.split_for_spelling(updates + replaces, self.full_albums(replaces))
         text = self._spelling_text(whole, blocked) + self._send_plan_text(plan)
         replaced = []
         for phone_track, _track in replaces + whole:
@@ -2199,10 +2236,15 @@ class IPhonePanel(QWidget):
                 self._window.pending_skipped([job.key for job in dropped])
                 jobs = remaining
             sends = kept
-        whole_albums = frozenset()
+        whole_albums = self.full_albums(replaces)       # tutti i brani dell'album: si ricopia come album intero
         if proceed and not closing:
             # Ricopia: un brano che cambierebbe album, solo o con tutto l'album (all'uscita: solo il brano)
-            proceed, whole_albums = self.ask_whole_albums(self.other_album_pairs(updates, replaces))
+            moving = []
+            for phone_track, track in self.other_album_pairs(updates, replaces):
+                if phone_track.album_sync_id not in whole_albums:
+                    moving.append((phone_track, track))
+            proceed, chosen = self.ask_whole_albums(moving)
+            whole_albums = whole_albums | chosen
         anything = bool(sends or removes or updates or replaces or edits or ring_jobs)
         if proceed and anything and (self._connected or closing):
             self._run_jobs(jobs, sends, removes, updates, replaces, edits, closing, then, whole_albums)

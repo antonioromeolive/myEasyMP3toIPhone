@@ -111,6 +111,8 @@ CATALOG = {
         "VHS",
     "complete":
         "complete",
+    "whole":
+        "whole",
     "incomplete":
         "incomplete",
     "error":
@@ -2863,8 +2865,8 @@ CATALOG = {
         'Fix the artwork',
     '{0} — {1}\n{2} brani: selezionali in tabella per modificarli':
         '{0} — {1}\n{2} tracks: select them in the table to edit them',
-    "\n\nGrafia: {0} album hanno il nome dell'album o dell'artista scritto in modo diverso dal PC (maiuscole, zeri, accenti). L'iPhone tiene il nome che ha già, quindi questi album si tolgono interi e si reinviano dal PC: {1} brani, anche quelli dello stesso album non scelti, con qualche brano di servizio di 3 secondi che si toglie subito.":
-        '\n\nSpelling: {0} albums have the album or artist name written differently from the PC (capitals, zeros, accents). The iPhone keeps the name it already has, so these albums are removed whole and sent again from the PC: {1} tracks, also the ones of the same album not chosen, with a few 3-second service tracks that are removed right away.',
+    "\n\nAlbum interi: {0} album si tolgono interi, si controlla che l'iPhone li abbia tolti e si ricopiano dal PC ({1} brani, anche quelli dello stesso album non scelti), con qualche brano di servizio di 3 secondi che si toglie subito. Succede quando si ricopiano tutti i brani di un album, o quando il PC scrive l'album o l'artista in modo diverso (maiuscole, zeri, accenti): così l'iPhone rifà l'album con i nomi del PC.":
+        "\n\nWhole albums: {0} albums are removed whole, the program checks that the iPhone removed them, and they are copied again from the PC ({1} tracks, also the ones of the same album not chosen), with a few 3-second service tracks that are removed right away. This happens when all the tracks of an album are copied again, or when the PC writes the album or the artist differently (capitals, zeros, accents): so the iPhone rebuilds the album with the PC's names.",
     "\n\n{0} album con la grafia diversa hanno brani senza sorgente associata: non si possono reinviare interi e restano con la grafia dell'iPhone.":
         "\n\n{0} albums with a different spelling have tracks without a linked source: they cannot be sent again whole and keep the iPhone's spelling.",
     '• {0} brani da reinviare con il loro album intero, per la grafia (perdono ascolti e playlist)':
@@ -4331,4 +4333,8 @@ CATALOG = {
         "waiting for the iPhone Music app to show the removal",
     "ancora sull'iPhone: non ricopiato (riprova più tardi)":
         "still on the iPhone: not copied again (try again later)",
+    "Ricopia gli album interi da PC a iPhone: {0} album ({1})":
+        "Copy the whole albums again from PC to iPhone: {0} albums ({1})",
+    "; {0} con brani senza sorgente sul PC":
+        "; {0} with tracks without a source on the PC",
 }

@@ -1024,6 +1024,11 @@ def test_tracks_that_change_album_and_whole_album_choice(tmp_path):
         rest, whole, blocked = panel.split_for_spelling(replaces, frozenset({700}))
         assert [item.pid for item, _track in rest] == [3]
         assert sorted(item.pid for item, _track in whole) == [1, 2] and blocked == 0   # tutto l'album
+        # tutti i brani dell'album ricopiati: si ricopia come album intero, senza domanda
+        assert panel.full_albums([(phone[0], here[0]), (phone[1], here[1])]) == frozenset({700})
+        assert panel.full_albums(replaces) == frozenset({701})           # "Tre" è tutto il suo album
+        text, enabled, _slot = panel._whole_entry([phone[0]])           # tasto destro: l'album di "Uno", intero
+        assert enabled and text.startswith("Ricopia gli album interi da PC a iPhone: 1 album (2 brani)")
     finally:
         window.close()
         app.processEvents()

@@ -635,7 +635,15 @@ Tutte vanno **in attesa** e partono con **Applica** (vedi [Le azioni in attesa](
   gli album interi** (scelta predefinita: si tolgono tutti i brani dell'album, si controlla che l'iPhone li abbia
   tolti, come per *La grafia* sotto, e si ricopiano dal PC), **Solo i brani scelti** o **Annulla**. Un album con
   brani senza sorgente associata non si può ricopiare intero. All'uscita (*Applica ed esci*) l'avviso non compare
-  e si ricopiano solo i brani. Le **playlist messe da un computer** (le ♪ di *Playlist per artista*,
+  e si ricopiano solo i brani.
+- **Album interi.** Se in un *Applica* si ricopiano tutti i brani che un album ha sull'iPhone, l'album si ricopia
+  intero da solo: brani di servizio, eliminazione, controllo che l'iPhone abbia tolto album e brani, ricopia. Così
+  l'iPhone rifà la riga dell'album (e quella dell'artista dell'album, se resta vuota) con i nomi del PC e numeri
+  nuovi. Per chiederlo apposta: scheda iPhone, tasto destro sui brani (o su un artista o un album) → **Ricopia gli
+  album interi da PC a iPhone**, che mette in attesa tutti i brani dei loro album (solo se tutti hanno la sorgente
+  associata). Serve anche per un artista dell'album con lo stesso numero di un altro (sync_id: un programma di prima
+  ha dato lo stesso numero a più artisti): il programma non riusa mai un numero condiviso, e ricopiando i suoi album
+  interi l'artista rinasce con un numero suo. Le **playlist messe da un computer** (le ♪ di *Playlist per artista*,
   quelle di CopyTrans o iTunes) che lo contenevano **si rifanno da sole**, nello stesso *Applica*: stesso nome, stesso
   ordine, il brano nuovo al posto di quello vecchio (il messaggio alla fine le elenca). Se il brano nuovo non risulta
   ancora sull'iPhone la playlist resta com'è, senza di lui, e il messaggio lo dice. Le **playlist fatte sul
