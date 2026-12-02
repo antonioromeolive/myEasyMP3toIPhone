@@ -268,6 +268,11 @@ class MainWindow(QMainWindow):
                                        "dalla cache dei tag). Con Maiusc premuto rilegge tutti i file da zero.")
         self._reload_button.clicked.connect(self.reload_folder)
         self._reload_button.setIcon(icon("refresh"))
+        self._reload_selected_button = QPushButton("Rileggi selezionati")
+        self._reload_selected_button.setToolTip("Ctrl+F5. Rilegge solo le cartelle dei brani scelti (o degli artisti e "
+                                                "degli album scelti negli elenchi): più svelto di Rileggi dopo aver "
+                                                "cambiato qualche album fuori dal programma (TagScanner)")
+        self._reload_selected_button.clicked.connect(self.reload_selected)
         self._folders_combo = QComboBox()
         self._folders_combo.setToolTip("Quali cartelle mostrare: tutte le cartelle della musica di questo PC "
                                        "(Impostazioni), una sola, o un'altra cartella qualsiasi")
@@ -280,6 +285,7 @@ class MainWindow(QMainWindow):
         top.addWidget(self._format)
         top.addWidget(self._folder_label, 1)
         top.addWidget(self._reload_button)
+        top.addWidget(self._reload_selected_button)
         self._hidden_button = QPushButton()
         self._hidden_button.setToolTip("Le cartelle nascoste con il tasto destro: qui le mostri di nuovo")
         self._hidden_button.clicked.connect(self._show_hidden_folders)
@@ -344,6 +350,9 @@ class MainWindow(QMainWindow):
         # F5, in tutta la finestra: Rileggi della scheda che si vede
         refresh_shortcut = QShortcut(QKeySequence(Qt.Key_F5), self)
         refresh_shortcut.activated.connect(self._refresh_current_tab)
+        # Ctrl+F5: Rileggi selezionati della scheda che si vede (PC e iPhone)
+        selected_shortcut = QShortcut(QKeySequence(Qt.CTRL | Qt.Key_F5), self)
+        selected_shortcut.activated.connect(self._refresh_selected_in_tab)
         editor_scroll = QScrollArea()
         self._editor_scroll = editor_scroll
         editor_scroll.setWidget(self.editor)
@@ -793,6 +802,82 @@ class MainWindow(QMainWindow):
         else:
             force = bool(QApplication.keyboardModifiers() & Qt.ShiftModifier)
             self.load_folders(list(self.root_folders), force)
+
+    def reload_selected(self) -> None:
+        """Rileggi selezionati (scheda PC, Ctrl+F5): solo le cartelle dei brani scelti (in tabella o, senza, degli
+        artisti e degli album scelti negli elenchi)."""
+        tracks = self.selected_tracks()
+        if tracks:
+            paths = []
+            for track in tracks:
+                paths.append(track.path)
+            self.reload_paths(paths)
+        else:
+            self.statusBar().showMessage("Rileggi selezionati: scegli dei brani, o un artista o un album", 8000)
+
+    def reload_paths(self, paths: list, then=None) -> None:
+        """Rilegge solo le cartelle di questi file (con le sottocartelle), se sono dentro quelle aperte: i file nuovi,
+        tolti o cambiati (gli altri dalla cache dei tag); i brani delle altre cartelle restano come sono. Una
+        cartella che non c'è più toglie i suoi brani. then(), se c'è, alla fine (anche senza niente da rileggere)."""
+        folders = []
+        for path in paths:
+            folder = Path(path).parent
+            if self.is_open(folder):
+                folders.append(folder)
+        to_scan = outermost_folders(folders)
+        chosen = set()
+        for track in self._selected_table_tracks():
+            chosen.add(path_key(track.path))
+
+        def inside(path) -> bool:
+            found = False
+            for folder in to_scan:
+                if Path(path).is_relative_to(folder):
+                    found = True
+            return found
+
+        def work(progress, cancel):
+            value = []
+            seen = set()
+            for folder in to_scan:
+                if not cancel.is_set() and folder.is_dir():
+                    for track in scan_folder(folder, progress, cancel, self.tag_cache):
+                        key = path_key(track.path)
+                        if key not in seen:
+                            seen.add(key)
+                            value.append(track)
+            return value
+
+        def done(tracks):
+            kept = []
+            removed = 0
+            for track in self._all_tracks:
+                if inside(track.path):
+                    removed += 1
+                else:
+                    kept.append(track)
+            self.overlay.apply(tracks)
+            self._all_tracks = kept + tracks
+            self.tracks = self.without_hidden(self._all_tracks)
+            keep = set()
+            for track in self.tracks:
+                if path_key(track.path) in chosen:
+                    keep.add(id(track))
+            self._rebuild_views(keep)
+            self.statusBar().showMessage(f"Riletti {songs(len(tracks))} in {len(to_scan)} cartelle (prima "
+                                         f"{removed})", 8000)
+            self.iphone_panel.check_missing_sources()
+            self._start_fingerprints()
+            if then is not None:
+                then()
+
+        if to_scan:
+            self._stop_fingerprints()
+            self.runner.run("Rilettura dei brani scelti", work, done)
+        else:
+            self.statusBar().showMessage("Niente da rileggere: i file scelti non sono nelle cartelle aperte", 8000)
+            if then is not None:
+                then()
 
     def load_folder(self, folder: Path, force: bool = False) -> None:
         self.load_folders([folder], force)
@@ -1737,6 +1822,14 @@ class MainWindow(QMainWindow):
             self.ringtones_panel.reload()
         else:
             self.reload_folder()
+
+    def _refresh_selected_in_tab(self) -> None:
+        """Ctrl+F5: Rileggi selezionati della scheda che si vede (iPhone: i file del PC dei brani scelti; PC: le
+        cartelle dei brani scelti)."""
+        if self._tabs.currentWidget() is self.iphone_panel:
+            self.iphone_panel.reload_selected_sources()
+        elif self._tabs.currentIndex() == 0:
+            self.reload_selected()
 
     def _remove_selected_from_phone(self) -> None:
         """Canc sulla tabella: i brani selezionati (o quello su cui si è) che sono sull'iPhone con la sorgente certa

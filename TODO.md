@@ -1,5 +1,16 @@
 # TODO
 
+
+## Rileggi selezionati e Controlli (fatto il 02/12/2026)
+
+1. **Fatto**: *Applica le correzioni scelte…* è spento mentre il programma rilegge (o fa un'altra operazione).
+2. **Fatto**: *Controlla di nuovo questi album* (pulsante e tasto destro), per gli album del PC, prima rilegge dal
+   disco solo le loro cartelle (`MainWindow.reload_paths`), poi controlla.
+3. **Fatto**: **Rileggi selezionati** (Ctrl+F5) nella scheda PC (le cartelle dei brani, artisti o album scelti) e
+   nella scheda iPhone (i file sorgente sul PC dei brani scelti: la musica dell'iPhone è un database solo, si legge
+   sempre tutta). Nelle Suonerie no: *Rileggi* legge solo la loro cartella, è già svelto.
+   **Da provare sui dati veri**: un album cambiato in TagScanner, poi *Rileggi selezionati*.
+
 ## Le proposte dubbie di "Associa sorgenti"
 
 Sui dati veri restano 44 proposte non spuntate (regole senza un candidato chiaro). Controllare cosa ne dice l'AI

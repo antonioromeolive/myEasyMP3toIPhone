@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 
 from ..check_flow import FIELD_LABELS, OTHER_KEY, SIDE_BOTH, SIDE_LABELS, SIDE_PC, SIDE_PHONE, plan_apply
 from ..i18n import tr
+from ..overlay import path_key
 from ..pending import UPDATE
 from ..scan import ORIGIN_AI, SEVERITY_HIGH, SEVERITY_INFO, SEVERITY_MEDIUM, advice
 from ..tags import OLD_TAG_NAMES
@@ -277,7 +278,9 @@ class CheckResultsView(QWidget):
         self.show_button.setToolTip("Seleziona i brani degli album o dei problemi scelti nella loro scheda")
         self.show_button.clicked.connect(self._show_tracks)
         self.again_button = QPushButton("Controlla di nuovo questi album")
-        self.again_button.setToolTip("Lo stesso controllo, con le scelte di sopra, solo sugli album scelti qui")
+        self.again_button.setToolTip("Rilegge dal disco solo le cartelle degli album scelti qui (i file cambiati fuori "
+                                     "dal programma), poi lo stesso controllo, con le scelte di sopra, solo su questi "
+                                     "album")
         self.again_button.clicked.connect(self._check_again)
         self.online_button = QPushButton("Dettagli della verifica online")
         self.online_button.setToolTip("Le tracce dell'edizione trovata e i tuoi file; un'altra edizione, la copertina")
@@ -307,6 +310,8 @@ class CheckResultsView(QWidget):
         layout.addWidget(self.show_accepted)
         layout.addWidget(splitter, 1)
         layout.addLayout(buttons)
+        # durante Rileggi (o un'altra operazione) Applica è spento: i brani dei risultati stanno cambiando
+        self.window.runner.busy_changed.connect(self._busy_changed)
         self._fill_header()
         self._fill()
         self._show_detail()
@@ -813,9 +818,14 @@ class CheckResultsView(QWidget):
                 result.append(target.pc.path)
         return result
 
+    def _busy_changed(self, _busy: bool) -> None:
+        self._update_buttons()
+
     def _update_buttons(self) -> None:
         chosen = len(self.chosen_rows())
-        self.apply_button.setEnabled(chosen > 0 and not self.live)
+        busy = self.window.runner.is_busy
+        self.apply_button.setEnabled(chosen > 0 and not self.live and not busy)
+        self.apply_button.setToolTip("Aspetta che finisca l'operazione in corso (Rileggi)" if busy and chosen else "")
         text = f"{chosen} correzioni scelte" if chosen else "Nessuna correzione scelta"
         if self._applied:
             text += f" · {len(self._applied)} applicate (tolte dall'elenco)"
@@ -923,11 +933,34 @@ class CheckResultsView(QWidget):
             self.window.iphone_panel.show_pids(pids)
 
     def _check_again(self) -> None:
+        """Controlla di nuovo questi album. Dal lato PC prima si rileggono dal disco solo le loro cartelle
+        (MainWindow.reload_paths), poi il controllo, sugli stessi album e su quelli dei file riletti (un album
+        rinominato fuori dal programma)."""
         keys = set()
+        paths = []
         for entry in self._selected_entries():
             if entry.key != OTHER_KEY:
                 keys.add(entry.key)
-        if keys:
+                for target in entry.targets:
+                    if target.pc is not None:
+                        paths.append(target.pc.path)
+        if keys and self.side == SIDE_PC and paths:
+            launcher = self.launcher
+            window = self.window
+            side = self.side
+            reread = set()
+            for path in paths:
+                reread.add(path_key(path))
+
+            def check() -> None:
+                wanted = set(keys)
+                for track in window.format_tracks():
+                    if path_key(track.path) in reread:
+                        wanted.add(track.album_key)
+                launcher.run_again(wanted, side)
+
+            window.reload_paths(paths, then=check)
+        elif keys:
             self.launcher.run_again(keys, self.side)
 
     def _online_details(self) -> None:

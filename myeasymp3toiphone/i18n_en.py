@@ -4337,4 +4337,24 @@ CATALOG = {
         "Copy the whole albums again from PC to iPhone: {0} albums ({1})",
     "; {0} con brani senza sorgente sul PC":
         "; {0} with tracks without a source on the PC",
+    "Rilegge dal disco solo le cartelle degli album scelti qui (i file cambiati fuori dal programma), poi lo stesso controllo, con le scelte di sopra, solo su questi album":
+        "Reloads from disk only the folders of the albums chosen here (the files changed outside the program), then the same check, with the choices above, only on these albums",
+    "Aspetta che finisca l'operazione in corso (Rileggi)":
+        "Wait for the operation in progress to finish (Reload)",
+    "Rileggi selezionati":
+        "Reload selected",
+    "Ctrl+F5. Rilegge dal PC i file sorgente dei brani scelti (dopo averli cambiati fuori dal programma) e rifà il confronto. La musica dell'iPhone si legge sempre tutta insieme: per quella, Rileggi":
+        "Ctrl+F5. Reloads from the PC the source files of the chosen tracks (after changing them outside the program) and compares again. The iPhone music is always read all at once: for that, Reload",
+    "Rileggi selezionati: scegli dei brani con la sorgente sul PC":
+        "Reload selected: choose some tracks with a source on the PC",
+    "Ctrl+F5. Rilegge solo le cartelle dei brani scelti (o degli artisti e degli album scelti negli elenchi): più svelto di Rileggi dopo aver cambiato qualche album fuori dal programma (TagScanner)":
+        "Ctrl+F5. Reloads only the folders of the chosen tracks (or of the artists and albums chosen in the lists): faster than Reload after changing a few albums outside the program (TagScanner)",
+    "Rileggi selezionati: scegli dei brani, o un artista o un album":
+        "Reload selected: choose some tracks, or an artist or an album",
+    "Riletti {0} in {1} cartelle (prima {2})":
+        "Reloaded {0} in {1} folders (before {2})",
+    "Rilettura dei brani scelti":
+        "Reloading the chosen tracks",
+    "Niente da rileggere: i file scelti non sono nelle cartelle aperte":
+        "Nothing to reload: the chosen files are not in the open folders",
 }

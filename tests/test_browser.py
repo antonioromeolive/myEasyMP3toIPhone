@@ -123,6 +123,39 @@ def test_last_opened_folder_is_reopened(tmp_path):
     assert AppSettings.load().last_opened == mw.MUSIC_MARK      # ora sono aperte le cartelle della musica
 
 
+def test_reload_only_the_folders_of_the_chosen_tracks(tmp_path):
+    """Rileggi selezionati: solo la cartella dei brani scelti; un file nuovo altrove resta fuori finché non si
+    rilegge tutto; una cartella sparita toglie i suoi brani."""
+    import shutil
+    from conftest import write_mp3
+    from myeasymp3toiphone.config import AppSettings
+    from myeasymp3toiphone.gui import main_window as mw
+    app = QApplication.instance() or QApplication([])
+    music = tmp_path / "musica"
+    write_mp3(music / "Gruppo Finto" / "Disco A" / "a.mp3")
+    write_mp3(music / "Gruppo Finto" / "Disco B" / "b.mp3")
+    library = tmp_path / "libreria"
+    library.mkdir()
+    AppSettings(library_dir=str(library), last_opened=str(music)).save()
+    window = mw.MainWindow()
+    _wait(window, app)
+    assert sorted(t.path.name for t in window.tracks) == ["a.mp3", "b.mp3"]
+    write_mp3(music / "Gruppo Finto" / "Disco A" / "a2.mp3")
+    write_mp3(music / "Gruppo Finto" / "Disco B" / "b2.mp3")
+    finished = []
+    window.reload_paths([music / "Gruppo Finto" / "Disco A" / "a.mp3"], then=lambda: finished.append(True))
+    _wait(window, app)
+    assert finished == [True]
+    assert sorted(t.path.name for t in window.tracks) == ["a.mp3", "a2.mp3", "b.mp3"]   # b2 non ancora
+    assert window._model.rowCount() == 3
+    shutil.rmtree(music / "Gruppo Finto" / "Disco A")
+    window.reload_paths([music / "Gruppo Finto" / "Disco A" / "a.mp3"])
+    _wait(window, app)
+    assert sorted(t.path.name for t in window.tracks) == ["b.mp3"]
+    window.reload_paths([tmp_path / "altrove" / "x.mp3"], then=lambda: finished.append(True))   # fuori: niente
+    assert finished == [True, True] and not window.runner.is_busy
+
+
 def test_music_folders_of_this_computer(tmp_path):
     """Più cartelle della musica per questo computer: si aprono insieme, la Libreria è una di loro, l'ordine vale tra
     copie uguali; le cartelle di un altro computer non si usano."""

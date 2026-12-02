@@ -412,6 +412,11 @@ class IPhonePanel(QWidget):
                                         "il confronto con il PC")
         self._refresh_button.clicked.connect(self._refresh_music)
         self._refresh_button.setIcon(icon("refresh", ICON_COLOR))
+        self._reload_sources_button = QPushButton("Rileggi selezionati")
+        self._reload_sources_button.setToolTip("Ctrl+F5. Rilegge dal PC i file sorgente dei brani scelti (dopo averli "
+                                               "cambiati fuori dal programma) e rifà il confronto. La musica "
+                                               "dell'iPhone si legge sempre tutta insieme: per quella, Rileggi")
+        self._reload_sources_button.clicked.connect(self.reload_selected_sources)
         self._connect_button = QPushButton(CONNECT_TEXT)
         self._connect_button.setIcon(icon("phone", "white"))
         self._connect_button.setMinimumWidth(170)
@@ -434,6 +439,7 @@ class IPhonePanel(QWidget):
         top.addWidget(phone_icon)
         top.addLayout(texts, 1)
         top.addWidget(self._refresh_button)
+        top.addWidget(self._reload_sources_button)
         top.addWidget(self._connect_button)
         top.addWidget(self._help_button)
         layout = QVBoxLayout(card)
@@ -765,6 +771,20 @@ class IPhonePanel(QWidget):
         """Gli elenchi Artisti e Album e le tinte degli album, dopo un cambio dei nomi di "Artisti vari"."""
         self._group_albums()
         self._apply_search()
+
+    def reload_selected_sources(self) -> None:
+        """Rileggi selezionati (Ctrl+F5): i file sorgente sul PC dei brani scelti. Quelli nelle cartelle aperte si
+        rileggono con le loro cartelle (MainWindow.reload_paths, che rifà anche il confronto); quelli fuori si
+        rileggono dalla cache dei tag, che vede un file cambiato, rifacendo il confronto."""
+        paths = []
+        for item in self._bar_items():
+            link = self._window.registry.get(item.sync_id) if item.sync_id else None
+            if link is not None and link.here:
+                paths.append(Path(link.path))
+        if paths:
+            self._window.reload_paths(paths, then=self.pc_changed)
+        else:
+            self._window.statusBar().showMessage("Rileggi selezionati: scegli dei brani con la sorgente sul PC", 8000)
 
     def _links(self) -> dict:
         result = self._window.registry.links_here()

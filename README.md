@@ -112,6 +112,10 @@ sull'intestazione:
   all'app Musica.
 - **Rileggi** (F5, in alto a destra): rilegge la cartella aperta, cioè i file nuovi, tolti o cambiati (gli altri dalla
   cache dei tag); con **Maiusc** premuto rilegge tutti i file da zero.
+- **Rileggi selezionati** (Ctrl+F5, accanto): rilegge solo le cartelle dei brani scelti (o, senza brani selezionati,
+  degli artisti e degli album scelti negli elenchi), con le loro sottocartelle; il resto resta com'è. Più svelto di
+  *Rileggi* dopo aver cambiato qualche album fuori dal programma (TagScanner). Una cartella che non c'è più toglie i
+  suoi brani; un file nuovo in un'altra cartella lo trova solo *Rileggi*.
 
 **I filtri a pulsanti**, sotto *Cerca*, con quanti brani ha ognuno (fanno anche da legenda della colonna *iPhone*):
 **Tutti**, **Non sull'iPhone** (anche quelli in attesa di essere copiati), **✔ Uguali**, **⟳ Tag diversi**, **≈ Da
@@ -146,7 +150,8 @@ mentre scrivi in *Cerca* o nell'editor valgono come tasti normali):
   sorgente associata). I file del PC non si cancellano mai;
 - **F5**, in tutta la finestra: **Rileggi** della scheda che vedi (PC: rilegge la cartella; iPhone: rilegge la sua
   musica; Suonerie: solo le suonerie, la cartella del PC e, con l'iPhone connesso, quelle dell'iPhone, come il
-  pulsante *Rileggi (F5)* della scheda). **F6** apre i *Controlli* (dalla scheda iPhone, sull'iPhone), **F7** li apre con la *Verifica online* accesa.
+  pulsante *Rileggi (F5)* della scheda). **Ctrl+F5**: **Rileggi selezionati** (PC: le cartelle dei brani scelti;
+  iPhone: i file sorgente sul PC dei brani scelti). **F6** apre i *Controlli* (dalla scheda iPhone, sull'iPhone), **F7** li apre con la *Verifica online* accesa.
 
 Artisti e album che differiscono solo per maiuscole, accenti o spazi ("Queen" e "queen") sono un gruppo solo, mostrato
 con la grafia più usata (a parità, quella con le maiuscole). Anche "AA.VV.", "Artisti vari", "Various Artists", "VA" e
@@ -406,9 +411,10 @@ così" per **tutto l'album** non nasconde le grafie diverse dello stesso nome: s
 Tutto ciò che va sull'iPhone parte con **Applica** (barra blu). Le correzioni applicate **escono dall'elenco**, e
 con loro i problemi e gli album che non hanno più niente da fare (restano quelli da fare a mano e le informazioni);
 accanto al pulsante, quante sono state applicate. *Controlla di nuovo questi album* rifà il controllo con i tag
-nuovi. Gli altri
-pulsanti: **Mostra i brani** (li seleziona nella loro scheda), **Controlla di nuovo questi album** (lo stesso controllo,
-solo sugli album scelti nei risultati), **Dettagli della verifica online** (per un album del PC verificato online: le
+nuovi. Mentre il programma rilegge (o fa un'altra operazione) *Applica le correzioni scelte* è spento. Gli altri
+pulsanti: **Mostra i brani** (li seleziona nella loro scheda), **Controlla di nuovo questi album** (per gli album del
+PC prima rilegge dal disco solo le loro cartelle, come *Rileggi selezionati*, poi lo stesso controllo, solo sugli
+album scelti nei risultati), **Dettagli della verifica online** (per un album del PC verificato online: le
 tracce dell'edizione e i tuoi file, un'altra edizione, la copertina), **Apri il rapporto**.
 
 **Tasto destro sui risultati**, per gli album scelti: **Controlla con l'AI** e **Controlla online** rifanno l'Analisi AI
@@ -508,7 +514,9 @@ dalla scheda PC (con le azioni in attesa: **iPhone ● · 5 in attesa**). Dopo *
 e riattacchi il cavo. Staccando il cavo l'iPhone risulta disconnesso.
 
 **Il riquadro dell'iPhone**, in cima alla scheda: nome e stato della connessione, quanti brani ci sono e di quando
-è l'elenco, **Rileggi** (F5), **Connetti/Disconnetti iPhone** e **?**, che apre la spiegazione dei segni delle colonne
+è l'elenco, **Rileggi** (F5), **Rileggi selezionati** (Ctrl+F5: rilegge dal PC i file sorgente dei brani scelti,
+dopo averli cambiati fuori dal programma, e rifà il confronto; la musica dell'iPhone si legge sempre tutta insieme,
+un solo database, quindi per quella c'è *Rileggi*), **Connetti/Disconnetti iPhone** e **?**, che apre la spiegazione dei segni delle colonne
 e di dove sono le azioni. Sotto, sempre, l'avviso di non premere *Sincronizza* in iTunes.
 
 **La barra delle azioni** sopra i brani dell'iPhone ha le voci del tasto destro per i brani scelti (o, senza

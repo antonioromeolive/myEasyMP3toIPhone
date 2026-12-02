@@ -181,6 +181,14 @@ def test_checks_tab_scope_results_by_album_and_apply(tmp_path, monkeypatch):
         assert isinstance(view, CheckResultsView)
         assert [entry.title for entry in view.entries] == ["Anna Finta — Dal Vivo (CD 1)", "Anna Finta — Dal Vivo (CD 2)"]
         assert view.chosen_rows() and view.apply_button.isEnabled()
+        import threading
+        gate = threading.Event()
+        window.runner.run("Prova", lambda _progress, _cancel: gate.wait(10), lambda _value: None)
+        app.processEvents()
+        assert not view.apply_button.isEnabled()                        # durante Rileggi (o altro) Applica è spento
+        gate.set()
+        _wait(window, app)
+        assert view.apply_button.isEnabled()
         first_album = view.tree.topLevelItem(0)
         first_album.setCheckState(0, Qt.Unchecked)                    # la casella dell'album spegne le sue righe
         rows = view.chosen_rows()
