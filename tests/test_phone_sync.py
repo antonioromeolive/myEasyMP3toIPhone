@@ -318,6 +318,33 @@ def test_session_refuses_a_different_anchor(monkeypatch):
 
 # --------------------------------------------------------------------------- regole di phone_actions
 
+def test_snapshot_does_not_reuse_a_shared_sync_id(tmp_path):
+    """Tre artisti dell'album con lo stesso sync_id (messi così da un altro programma): il numero non si riusa,
+    l'artista ne avrà uno nuovo; un numero di una riga sola sì."""
+    import sqlite3
+    connection = sqlite3.connect(str(tmp_path / "MediaLibrary.sqlitedb"))
+    connection.executescript("""
+        CREATE TABLE item_store (item_pid INTEGER PRIMARY KEY, sync_id INTEGER);
+        CREATE TABLE album_artist (album_artist_pid INTEGER PRIMARY KEY, album_artist TEXT, sync_id INTEGER);
+        CREATE TABLE album (album_pid INTEGER PRIMARY KEY, album TEXT, album_artist_pid INTEGER, sync_id INTEGER);
+        CREATE TABLE base_location (base_location_id INTEGER PRIMARY KEY, path TEXT);
+        CREATE TABLE item_extra (item_pid INTEGER PRIMARY KEY, location TEXT);
+        CREATE TABLE artwork_token (artwork_token TEXT);
+        CREATE TABLE artwork (artwork_token TEXT);
+        INSERT INTO album_artist VALUES (1, 'Artisti Vari', 2687), (2, 'Cantante Finto', 2687),
+                                        (3, 'Duo Finto', 2687), (4, 'Gruppo Finto', 3000);
+        INSERT INTO album VALUES (10, 'Raccolta Finta', 1, 77), (11, 'Disco Finto', 2, 77), (12, 'Altro Disco', 4, 78);
+    """)
+    connection.commit()
+    connection.close()
+    snapshot = phone_actions._Snapshot(tmp_path, None, None)
+    from myeasymp3toiphone.library import phone_group_key
+    assert snapshot.artists == {phone_group_key("Gruppo Finto"): (3000, "Gruppo Finto")}
+    assert list(snapshot.albums.values()) == [(78, "Altro Disco")]
+    assert 2687 in snapshot.artist_ids                  # un numero nuovo non sarà mai 2687
+    assert snapshot.new_artist_id() not in (2687, 3000)
+
+
 class FakeSnapshot:
     def __init__(self):
         self.albums = {("album esistente", "artista"): (555, "Album Esistente")}

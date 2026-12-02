@@ -1024,7 +1024,8 @@ def drop_repeated(ai_issues: list, found_by_rules: list) -> list:
 def rule_steps(view, check_files: bool, progress: Optional[ProgressFn] = None,
                cancel: Optional[threading.Event] = None, pc: bool = True) -> list:
     """I passi delle regole, nell'ordine dei livelli (checks_requirements.md, sezione 6): [(controllo, si fa,
-    funzione che restituisce i problemi)]. view: scan_rules.RuleView. pc: le regole nuove (R18-R31) solo sul PC."""
+    funzione che restituisce i problemi)]. view: scan_rules.RuleView. pc: le regole nuove (R18-R31) solo sul PC,
+    tranne R26 (D-14)."""
     from . import scan_rules as more
     selected = view.selected_paths() if view.partial else None
     whole = view.all if view.partial else None
@@ -1047,7 +1048,9 @@ def rule_steps(view, check_files: bool, progress: Optional[ProgressFn] = None,
         (CHECK_SPLIT, True, lambda: detect_split_names(view.all, selected)),
         (CHECK_SPLIT, pc, lambda: more.detect_album_name_spellings(view)),
         (CHECK_SPLIT, pc, lambda: more.detect_album_artist_spellings(view)),
-        (CHECK_SPLIT, pc, lambda: more.detect_album_artist_from_artist(view)),
+        # anche sull'iPhone (D-14): "artisti vari" con i brani tutti dello stesso artista è un errore da tutte e due
+        # le parti; per un brano collegato la correzione va con Usa i tag da PC a iPhone
+        (CHECK_SPLIT, True, lambda: more.detect_album_artist_from_artist(view)),
         (CHECK_SPLIT, pc, lambda: more.detect_compilation_flags(view)),
         (CHECK_SPLIT, pc, lambda: more.detect_phone_merges(view)),
         (CHECK_FEW, pc, lambda: more.detect_number_clashes(view)),
@@ -1867,8 +1870,10 @@ ADVICE = {
            "brani, Cambia i tag (tasto E) e scrivi il nome dell'album su tutti i brani.",
     "R25": "Applica la correzione scrive lo stesso artista dell'album su tutti i brani. Per un'altra grafia: Mostra i "
            "brani, seleziona tutti i brani dell'album e in Cambia i tag (tasto E) scrivi l'artista dell'album.",
-    "R26": "Applica la correzione. Se è davvero una compilation di un solo artista: tasto destro sull'album → Va bene "
-           "così.",
+    "R26": "Applica la correzione. Sull'iPhone, per i brani con la sorgente sul PC va in coda Usa i tag da PC a "
+           "iPhone: ad Applica, all'avviso \"Brani che cambiano album\", scegli Ricopia gli album interi. Se è "
+           "davvero una compilation di un solo artista, o sull'iPhone ci sono solo alcuni brani di una raccolta: "
+           "tasto destro sull'album → Va bene così.",
     "R27": f"Applica la correzione. Se l'album è davvero una compilation ma la correzione spegne la spunta, scrivi "
            f"\"{VARIOUS_ARTISTS}\" come artista dell'album (Mostra i brani, Cambia i tag, tasto E) e Controlla di nuovo "
            "questi album.",

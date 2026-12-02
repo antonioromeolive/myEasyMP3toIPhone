@@ -455,6 +455,15 @@ coppia di cartelle (36 avvisi in un album solo), anche tra concerti diversi con 
   brani su CD e su Blu-ray). Lo si dice (le cartelle e i titoli dei brani in comune), ma il programma non propone di
   togliere niente: niente Cestino, niente correzione. Due copie in posti separati restano R33.
 
+**D-14 (02/12/2026) — R26 anche sull'iPhone.** Un album con tutti i brani dello stesso artista e "artisti vari"
+come artista dell'album è un errore sia sul PC sia sull'iPhone (un album messo bene dal PC può essere finito
+sull'iPhone sotto "Artisti Vari": l'iPhone attacca un brano all'album con lo stesso nome che ha già e ne tiene
+l'artista). R26 gira anche sui brani dell'iPhone (`scan.rule_steps`): per un brano collegato la correzione va sul PC
+e con *Usa i tag da PC a iPhone*, che ad *Applica* rimpiazza il brano; l'avviso "Brani che cambiano album" propone
+di ricopiare l'album intero (si toglie, si controlla che l'iPhone l'abbia tolto, si ricopia). Per un brano solo
+sull'iPhone l'artista dell'album non si cambia (non è tra i campi di *Cambia i tag*) e la finestra lo dice. Sull'iPhone
+un album può essere incompleto (pochi brani di una raccolta, tutti dello stesso artista): allora *Va bene così*.
+
 Controllo dell'iPhone (in attesa della fase iPhone): anche I2 (album con meno brani sull'iPhone che sul PC) è
 un'informazione; I1 (tag diversi tra PC e iPhone) è un problema per album, non uno solo per tutta la musica.
 
@@ -473,7 +482,7 @@ Fatto, solo sul PC (sull'iPhone girano le regole di prima, fino a R16, e il conf
 | REQ-15, regole a livelli | `scan.rule_steps`, `scan_rules.RuleView` | ogni passo vede le correzioni di prima |
 | REQ-16, una riga per brano e campo | `check_flow.plan_apply` (vince il passo dopo; stesso passo: `conflicts`, detto nella finestra di Applica) | — |
 | REQ-1, REQ-2, D-1, D-2, D-3 | `scan_rules.detect_spelling_variants`, `detect_album_name_spellings`, `detect_album_artist_spellings` | R23, R24, R25 |
-| D-9 (artista unico) | `scan_rules.detect_album_artist_from_artist` | R26 |
+| D-9 (artista unico), D-14 (anche sull'iPhone) | `scan_rules.detect_album_artist_from_artist` | R26 |
 | REQ-3, D-3 | `scan_rules.detect_spaces` | R21 |
 | REQ-4, REQ-5 | `scan_rules.detect_compilation_flags` | R27 |
 | REQ-6 | R25 (dentro l'album del PC) | R25 |

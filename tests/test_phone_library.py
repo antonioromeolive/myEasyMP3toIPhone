@@ -247,6 +247,19 @@ def test_compare_with_library_and_scan(tmp_path):
     assert scan.KIND_DUPLICATE in kinds and scan.KIND_ONLY_ON_DEVICE in kinds
 
 
+def test_various_artists_album_of_one_artist_is_flagged_on_the_iphone():
+    """D-14: R26 anche sull'iPhone: "Artisti Vari" con i brani tutti dello stesso artista è un errore."""
+    phone = [_phone(1, "Uno", "Gruppo Finto", "Disco Vivo", album_artist="Artisti Vari", track_number=1),
+             _phone(2, "Due", "Gruppo Finto", "Disco Vivo", album_artist="Artisti Vari", track_number=2),
+             _phone(3, "Tre", "Cantante Finto", "Raccolta Finta", album_artist="Artisti Vari", track_number=1),
+             _phone(4, "Quattro", "Duo Finto", "Raccolta Finta", album_artist="Artisti Vari", track_number=2)]
+    tracks = phone_library.tracks_for_scan(phone)
+    report = scan.scan_tracks(tracks, "iPhone", check_files=False, phone_tracks=phone, keep_phone_fixes=True)
+    flagged = [issue for issue in report.issues if issue.rule_id.startswith("R26")]
+    assert len(flagged) == 1 and "Gruppo Finto" in flagged[0].title         # la raccolta vera no
+    assert flagged[0].fix is not None
+
+
 def test_iphone_tab_shows_music_and_pc_status(tmp_path):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication

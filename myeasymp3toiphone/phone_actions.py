@@ -107,15 +107,21 @@ class _Snapshot:
             self.track_ids = self._ids(connection, "SELECT sync_id FROM item_store")
             self.album_ids = self._ids(connection, "SELECT sync_id FROM album")
             self.artist_ids = self._ids(connection, "SELECT sync_id FROM album_artist")
+            # un sync_id che sull'iPhone hanno più righe (messo così da un altro programma: "Artisti Vari", e due
+            # artisti con lo stesso numero, 2/12/2026) non si riusa: l'iPhone potrebbe attaccare il brano a una
+            # qualsiasi di quelle righe. Senza, l'album o l'artista prende un numero nuovo (new_album_id,
+            # new_artist_id)
+            shared_artists = self._shared(connection, "SELECT sync_id FROM album_artist")
+            shared_albums = self._shared(connection, "SELECT sync_id FROM album")
             self.artists = {}
             for name, sync_id in connection.execute("SELECT album_artist, sync_id FROM album_artist"):
-                if name and sync_id:
+                if name and sync_id and _unsigned(sync_id) not in shared_artists:
                     self.artists.setdefault(phone_group_key(str(name)), (_unsigned(sync_id), str(name)))
             self.albums = {}
             for album, artist, sync_id in connection.execute(
                     "SELECT a.album, aa.album_artist, a.sync_id FROM album a "
                     "LEFT JOIN album_artist aa ON aa.album_artist_pid = a.album_artist_pid"):
-                if album and sync_id:
+                if album and sync_id and _unsigned(sync_id) not in shared_albums:
                     key = (phone_group_key(str(album)), phone_group_key(str(artist or "")))
                     self.albums.setdefault(key, (_unsigned(sync_id), str(album)))
             self.folders = []
@@ -145,6 +151,19 @@ class _Snapshot:
         result = set()
         for (value,) in connection.execute(query):
             result.add(_unsigned(value))
+        return result
+
+    @staticmethod
+    def _shared(connection, query: str) -> set:
+        """I sync_id (diversi da 0) che la query trova su più righe."""
+        seen = set()
+        result = set()
+        for (value,) in connection.execute(query):
+            if value:
+                number = _unsigned(value)
+                if number in seen:
+                    result.add(number)
+                seen.add(number)
         return result
 
     @staticmethod
