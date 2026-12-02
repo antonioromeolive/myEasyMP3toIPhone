@@ -1091,27 +1091,46 @@ class IPhonePanel(QWidget):
         self._apply_search()
 
     def show_pids(self, pids: set) -> None:
-        """Dai risultati dei Controlli: la scheda iPhone con tutti i brani e selezionati quelli indicati."""
+        """Dai risultati dei Controlli (Mostra i brani): la scheda iPhone con solo gli album dei brani indicati
+        (scelti nell'elenco Album, senza Cerca e filtri), quei brani selezionati e la tabella con il fuoco. Se nessuno
+        c'è più (l'elenco riletto) lo dice."""
         self._window.show_side_tab(SIDE_PHONE)
         self._search.blockSignals(True)
         self._search.clear()
         self._search.blockSignals(False)
+        albums = set()
+        for pid in pids:
+            key = self._album_of.get(pid)
+            if key is not None:
+                albums.add(key)
         self._browser.blockSignals(True)
-        self._browser.clear_selection()
+        if albums:
+            self._browser.choose_albums(albums)
+        else:
+            self._browser.clear_selection()
         self._browser.blockSignals(False)
+        self._show.blockSignals(True)
         self._show.setCurrentIndex(0)
+        self._show.blockSignals(False)
         self._apply_search()
         view = self._music_view
         view.clearSelection()
         first = None
         for index in range(view.topLevelItemCount()):
             row = view.topLevelItem(index)
-            if row.data(COL_TITLE, PID_ROLE) in pids:
+            if row.data(COL_TITLE, PID_ROLE) in pids and not row.isHidden():
                 row.setSelected(True)
                 if first is None:
                     first = row
         if first is not None:
             view.scrollToItem(first)
+            view.setFocus()
+            self._window.statusBar().showMessage(
+                f"{songs(len(view.selectedItems()))} selezionati, negli album del problema (elenco Album: scegli "
+                "\"(Tutti gli album)\" per tornare a tutta la musica)", 10000)
+        else:
+            self._window.statusBar().showMessage("I brani del problema non ci sono più nell'elenco dell'iPhone "
+                                                 "(riletto dopo il controllo)", 10000)
 
     def _apply_search(self) -> None:
         words = self._search.text().casefold().split()

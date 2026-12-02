@@ -388,6 +388,22 @@ class LibraryBrowser(QWidget):
             result = (artists, albums)
         return result
 
+    def choose_albums(self, keys: set) -> None:
+        """Sceglie questi album (chiavi (artista, album)) nell'elenco Album, senza artisti scelti, e scorre fino al
+        primo: la tabella mostrerà solo i loro brani (Mostra i brani dei Controlli). Senza segnali: chi chiama rifà la
+        tabella."""
+        self.artists.blockSignals(True)
+        self.artists.clearSelection()
+        self.artists.blockSignals(False)
+        self._fill_albums(set(keys))
+        first = None
+        for index in range(self.albums.topLevelItemCount()):
+            item = self.albums.topLevelItem(index)
+            if first is None and item.isSelected():
+                first = item
+        if first is not None:
+            self.albums.scrollToItem(first)
+
     def clear_selection(self) -> None:
         self.artists.blockSignals(True)
         self.artists.clearSelection()

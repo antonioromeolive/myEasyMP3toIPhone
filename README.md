@@ -412,7 +412,8 @@ Tutto ciò che va sull'iPhone parte con **Applica** (barra blu). Le correzioni a
 con loro i problemi e gli album che non hanno più niente da fare (restano quelli da fare a mano e le informazioni);
 accanto al pulsante, quante sono state applicate. *Controlla di nuovo questi album* rifà il controllo con i tag
 nuovi. Mentre il programma rilegge (o fa un'altra operazione) *Applica le correzioni scelte* è spento. Gli altri
-pulsanti: **Mostra i brani** (li seleziona nella loro scheda), **Controlla di nuovo questi album** (per gli album del
+pulsanti: **Mostra i brani** (passa alla loro scheda con solo i loro album, scelti nell'elenco Album senza Cerca e
+filtri, e i brani del problema selezionati; per tornare a tutta la musica, "(Tutti gli album)"), **Controlla di nuovo questi album** (per gli album del
 PC prima rilegge dal disco solo le loro cartelle, come *Rileggi selezionati*, poi lo stesso controllo, solo sugli
 album scelti nei risultati), **Dettagli della verifica online** (per un album del PC verificato online: le
 tracce dell'edizione e i tuoi file, un'altra edizione, la copertina), **Apri il rapporto**.

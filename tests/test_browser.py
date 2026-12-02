@@ -91,6 +91,28 @@ def test_format_filter_in_main_window(tmp_path, monkeypatch):
     assert window._model.rowCount() == 1
 
 
+def test_show_tracks_chooses_their_albums(tmp_path):
+    """Mostra i brani (Controlli): solo gli album dei brani, quei brani selezionati, anche con un filtro acceso."""
+    from myeasymp3toiphone.gui import main_window as mw
+    _app = QApplication.instance() or QApplication([])
+    window = mw.MainWindow()
+    try:
+        window.tracks = _tracks()
+        window._rebuild_views()
+        window._search.setText("arrival")                               # una ricerca e un filtro rimasti accesi
+        window._chips.setCurrentIndex(len(mw.PC_CHIPS) - 1)
+        wanted = [track for track in window.tracks if track.tags.album == "Innuendo"][1]
+        window.show_tracks({str(wanted.path)})
+        assert window._search.text() == "" and window._chips.currentIndex() == 0
+        assert window.browser.track_filter() == (set(), {wanted.album_key})
+        assert window._model.rowCount() == 3                            # l'album, non tutta la musica
+        assert window._selected_table_tracks() == [wanted]
+        window.show_tracks({"C:/altrove/sparito.mp3"})                  # non c'è: lo dice
+        assert "non sono nella scheda PC" in window.statusBar().currentMessage()
+    finally:
+        window.close()
+
+
 def _wait(window, app, seconds=20):
     import time
     end = time.time() + seconds

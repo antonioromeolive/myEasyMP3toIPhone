@@ -1791,26 +1791,45 @@ class MainWindow(QMainWindow):
         self.pending_changed(f"Appena aggiunti: {songs(count)} {tr(PHRASES[EDIT])}" if count else "")
 
     def show_tracks(self, paths: set) -> None:
-        """Mostra tutti i brani e seleziona quelli indicati (dalla finestra della scansione)."""
+        """Mostra i brani indicati (Mostra i brani dei Controlli): la scheda PC con solo i loro album (scelti
+        nell'elenco Album, senza Cerca, Formato e filtro a pulsanti), quei brani selezionati e la tabella con il fuoco,
+        così la selezione si vede. Se nessuno è nella scheda (cartella nascosta, file spostato) lo dice."""
+        wanted = set()
+        for path in paths:
+            wanted.add(path_key(path))
         self._tabs.setCurrentIndex(0)
         self._search.blockSignals(True)
         self._search.clear()
         self._search.blockSignals(False)
-        self.browser.blockSignals(True)
-        self.browser.clear_selection()
-        self.browser.blockSignals(False)
         self._format.blockSignals(True)
         self._format.setCurrentIndex(0)
         self._format.blockSignals(False)
+        self._chips.blockSignals(True)
+        self._chips.setCurrentIndex(0)
+        self._chips.blockSignals(False)
         self._rebuild_views()
         keep = set()
+        albums = set()
         for track in self.tracks:
-            if str(track.path) in paths:
+            if path_key(track.path) in wanted:
                 keep.add(id(track))
+                albums.add(track.album_key)
+        self.browser.blockSignals(True)
+        if albums:
+            self.browser.choose_albums(albums)
+        else:
+            self.browser.clear_selection()
+        self.browser.blockSignals(False)
         self._fill_table(keep)
         rows = self._selected_rows()
         if rows:
             self._table.scrollTo(self._model.index(rows[0], COL_TITLE))
+            self._table.setFocus()
+            self.statusBar().showMessage(f"{songs(len(rows))} selezionati, negli album del problema (elenco Album: "
+                                         "scegli \"(Tutti gli album)\" per tornare a tutta la musica)", 10000)
+        else:
+            self.statusBar().showMessage("I brani del problema non sono nella scheda PC (cartella nascosta, file "
+                                         "spostato o cancellato): Rileggi", 10000)
         self.activateWindow()
 
     def _refresh_current_tab(self) -> None:

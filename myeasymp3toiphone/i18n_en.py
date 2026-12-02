@@ -4357,4 +4357,10 @@ CATALOG = {
         "Reloading the chosen tracks",
     "Niente da rileggere: i file scelti non sono nelle cartelle aperte":
         "Nothing to reload: the chosen files are not in the open folders",
+    '{0} selezionati, negli album del problema (elenco Album: scegli "(Tutti gli album)" per tornare a tutta la musica)':
+        '{0} selected, in the albums of the problem (Albums list: choose "(All albums)" to go back to all the music)',
+    "I brani del problema non ci sono più nell'elenco dell'iPhone (riletto dopo il controllo)":
+        "The tracks of the problem are no longer in the iPhone list (read again after the check)",
+    "I brani del problema non sono nella scheda PC (cartella nascosta, file spostato o cancellato): Rileggi":
+        "The tracks of the problem are not in the PC tab (hidden folder, file moved or deleted): Reload",
 }
