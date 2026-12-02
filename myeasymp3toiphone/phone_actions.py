@@ -168,6 +168,10 @@ class _Snapshot:
 
     @staticmethod
     def _fresh(used: set) -> int:
+        """Un sync_id nuovo, che non è in used. 63 bit e non 64: SQLite (il database dell'app Musica) e il plist delle
+        operazioni tengono gli identificativi con il segno, e un numero con il bit alto acceso è negativo lì e positivo
+        enorme qui (_signed, _unsigned, il registro in esadecimale): sempre positivo, è uguale dappertutto e un
+        confronto non può sbagliare per il segno. "| 1": mai 0, che vuol dire "non messo da un computer"."""
         value = 0
         while value == 0 or value in used:
             value = secrets.randbits(63) | 1
