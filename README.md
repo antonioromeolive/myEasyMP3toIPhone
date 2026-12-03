@@ -304,7 +304,8 @@ dimensione non basterebbe: cambiare i tag spesso non la cambia.
 cartella dati, e le volte successive si rileggono solo i file cambiati (dimensione o data diverse). Dimensione e data
 vengono dall'elenco della cartella, senza aprire i file uno per uno: riaprire una cartella già letta è veloce anche su
 un disco esterno o di rete. Con la lettura di tutti i tipi di tag, gli MP3 della cache con un campo vuoto (titolo,
-artista, album, anno, genere o numero) si rileggono una volta. Durante la lettura
+artista, album, anno, genere o numero) si rileggono una volta. Le voci dei file spariti si tolgono da sole ogni 30
+giorni ([La pulizia della cache dei tag](#la-pulizia-della-cache-dei-tag)). Durante la lettura
 gli elenchi sono vuoti: la barra di stato mostra l'avanzamento. Il programma si apre **una volta sola**: una seconda
 copia lo dice e si chiude.
 
@@ -1311,6 +1312,19 @@ Le colonne dei file mostrano sempre il solo nome; il suggerimento delle celle mo
 in *File della sorgente* della scheda iPhone) apre TagScanner sulla cartella dei brani scelti; con brani in più
 cartelle, sulla cartella che le contiene tutte (un album con CD1 e CD2: la cartella dell'album). TagScanner cambia i
 file direttamente, fuori da questo programma: quando hai finito, *Rileggi* (F5) mostra i tag nuovi.
+
+### La pulizia della cache dei tag
+
+1. *Impostazioni → Generale → Ripulisci la cache dei tag ogni* (`cache_clean_days` in `settings.json`): ogni quanti
+   giorni, all'avvio, la cache perde le voci dei file che non esistono più; 0 (*mai*) = nessuna pulizia periodica.
+2. Senza: ogni 30 giorni.
+
+La data dell'ultima pulizia sta in `cache_tag.json` (`cleaned`; senza, la pulizia si fa al primo avvio). La pulizia
+periodica si fa in sottofondo, con i dischi che ci sono: le voci di un disco non collegato (che non risponde, per
+esempio un disco esterno staccato) non si guardano e restano, e si guardano alla prima pulizia con il disco collegato.
+*Ripulisci la cache ora*, accanto, la fa subito; con *Anche le voci dei dischi non collegati* toglie anche quelle
+(ricollegato il disco, i tag si rileggono dai file, una volta sola). Le impronte dell'audio dei file che ci sono
+restano, e le associazioni con l'iPhone stanno nel registro: la pulizia non le cambia.
 
 ### La cartella aperta all'avvio
 

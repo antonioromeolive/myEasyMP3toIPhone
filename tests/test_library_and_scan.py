@@ -269,6 +269,35 @@ def test_tag_cache_reuses_unchanged_files(tmp_path):
     assert [t.title for t in scan_folder(tmp_path / "m", cache=again)] == ["Uno bis", "Due"]
 
 
+def test_tag_cache_cleaning_removes_only_missing_files_of_connected_drives(tmp_path, monkeypatch):
+    from datetime import date
+
+    from myeasymp3toiphone import tag_cache
+    from myeasymp3toiphone.overlay import path_key
+    from myeasymp3toiphone.tag_cache import TagCache
+    _tagged(tmp_path / "m" / "a.mp3", title="Uno", artist="A", album="B", track_number=1)
+    _tagged(tmp_path / "m" / "b.mp3", frames=45, title="Due", artist="A", album="B", track_number=2)
+    cache = TagCache(tmp_path / "home")
+    scan_folder(tmp_path / "m", cache=cache)
+    cache.store_fingerprint(tmp_path / "m" / "a.mp3", "mp3:impronta")
+    offline = "x:\\musica\\staccata\\c.mp3"
+    cache._entries[offline] = {"s": 1, "m": 1.0, "t": {}, "l": 0.0, "e": ""}
+    (tmp_path / "m" / "b.mp3").unlink()                      # cancellato: la voce non serve più
+    real = tag_cache.drive_connected
+    monkeypatch.setattr(tag_cache, "drive_connected", lambda key, known: key != offline and real(key, known))
+
+    assert cache.clean_due(30)                               # mai pulita
+    assert cache.clean() == (1, 1)                           # tolto b.mp3; il disco staccato resta
+    assert path_key(tmp_path / "m" / "b.mp3") not in cache._entries and offline in cache._entries
+    assert cache.fingerprint(tmp_path / "m" / "a.mp3") == "mp3:impronta"   # l'impronta del file che c'è resta
+    assert cache.cleaned == date.today().isoformat() and not cache.clean_due(30) and not cache.clean_due(0)
+    cache.save()
+    again = TagCache(tmp_path / "home")
+    assert again.cleaned == cache.cleaned and len(again) == 2
+    assert again.clean_due(30, date.fromordinal(date.today().toordinal() + 30))
+    assert again.clean(disconnected=True) == (1, 0) and len(again) == 1    # anche le voci dei dischi staccati
+
+
 def test_reopening_uses_the_folder_listing_not_one_stat_per_file(tmp_path, monkeypatch):
     """Riaprire una cartella grande: dimensione e data vengono dall'elenco della cartella, non da un stat() per
     file (lento su dischi esterni e di rete); i valori sono gli stessi che la cache ha salvato."""

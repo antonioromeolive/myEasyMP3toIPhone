@@ -4363,4 +4363,35 @@ CATALOG = {
         "The tracks of the problem are no longer in the iPhone list (read again after the check)",
     "I brani del problema non sono nella scheda PC (cartella nascosta, file spostato o cancellato): Rileggi":
         "The tracks of the problem are not in the PC tab (hidden folder, file moved or deleted): Reload",
+    "Cache dei tag ripulita: tolte {0} voci di file che non esistono più":
+        "Tag cache cleaned: removed {0} entries of files that no longer exist",
+    "La cache dei tag (cache_tag.json nella cartella dati) ricorda i tag già letti, così una cartella grande si riapre "
+    "in fretta. Le voci dei file cancellati, spostati o rinominati non servono più: la pulizia le toglie. Si fa "
+    "all'avvio, in sottofondo; le voci dei dischi non collegati non si guardano e restano. Le impronte dell'audio dei "
+    "file che ci sono restano: le associazioni con l'iPhone non cambiano.":
+        "The tag cache (cache_tag.json in the data folder) remembers the tags already read, so a large folder opens "
+        "again quickly. The entries of deleted, moved or renamed files are no longer needed: the cleaning removes "
+        "them. It runs at startup, in the background; the entries of disconnected drives are not checked and stay. "
+        "The audio fingerprints of the files that exist stay: the links with the iPhone do "
+        "not change.",
+    " giorni":
+        " days",
+    "Ripulisci la cache ora":
+        "Clean the cache now",
+    "Anche le voci dei dischi non collegati":
+        "Also the entries of disconnected drives",
+    "Toglie anche le voci dei file su dischi che ora non rispondono (un disco esterno staccato, una cartella di rete): "
+    "quando li ricolleghi, i loro tag si rileggono dai file, una volta sola.":
+        "Also removes the entries of files on drives that do not answer now (an unplugged external drive, a network "
+        "folder): when you connect them again, their tags are read again from the files, once.",
+    "Ripulisci la cache dei tag ogni":
+        "Clean the tag cache every",
+    "Tolte {0} voci di file che non esistono più. Restano {1} voci.":
+        "Removed {0} entries of files that no longer exist. {1} entries remain.",
+    '\n\n{0} voci sono di dischi non collegati e restano: per toglierle spunta "Anche le voci dei dischi non '
+    'collegati".':
+        '\n\n{0} entries are of disconnected drives and stay: to remove them tick "Also the entries of disconnected '
+        'drives".',
+    "Cache dei tag":
+        "Tag cache",
 }

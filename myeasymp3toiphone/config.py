@@ -554,6 +554,7 @@ class AppSettings:
     ringtone_folder: str = ""       # la cartella delle suonerie (.m4r); "" = non ancora scelta
     ffmpeg_path: str = ""           # ffmpeg.exe (o la sua cartella) per Crea una suoneria; "" = quello nel PATH
     tagscan_path: str = ""          # Tagscan.exe (o la sua cartella) per Apri in TagScanner; "" = i posti soliti
+    cache_clean_days: int = 30      # ogni quanti giorni la cache dei tag perde le voci dei file spariti; 0 = mai
     # le cartelle della musica di ogni computer: {nome del computer: {"folders": [cartelle], "library": cartella}}
     music_folders: dict = field(default_factory=dict)
     extra: dict = field(default_factory=dict)

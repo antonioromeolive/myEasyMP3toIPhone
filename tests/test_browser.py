@@ -91,6 +91,38 @@ def test_format_filter_in_main_window(tmp_path, monkeypatch):
     assert window._model.rowCount() == 1
 
 
+def test_tag_cache_cleaning_starts_even_with_a_drive_missing(tmp_path, monkeypatch):
+    """La pulizia periodica all'avvio: anche con una cartella della musica che non c'è (le sue voci restano: lo
+    controlla il test della cache), solo quando è ora."""
+    from myeasymp3toiphone.gui import main_window as mw
+    _app = QApplication.instance() or QApplication([])
+    started = []
+
+    class FakeJob:
+        def __init__(self, fn):
+            self.item = self.finished = type("S", (), {"connect": lambda self, slot: None})()
+            started.append(fn)
+            self.running = False
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(mw, "BackgroundJob", FakeJob)
+    window = mw.MainWindow()
+    try:
+        present = tmp_path / "m"
+        present.mkdir()
+        window.app_settings.set_music_dirs([present, tmp_path / "staccata"], present)
+        window.app_settings.cache_clean_days = 0
+        window._start_cache_cleaning()
+        assert started == []                                 # 0 = mai
+        window.app_settings.cache_clean_days = 30
+        window._start_cache_cleaning()
+        assert len(started) == 1                             # mai pulita: è ora, anche senza una cartella
+    finally:
+        window.close()
+
+
 def test_show_tracks_chooses_their_albums(tmp_path):
     """Mostra i brani (Controlli): solo gli album dei brani, quei brani selezionati, anche con un filtro acceso."""
     from myeasymp3toiphone.gui import main_window as mw

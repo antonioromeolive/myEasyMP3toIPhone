@@ -160,6 +160,7 @@ class MainWindow(QMainWindow):
         self.check_results = {}
         self._exit_checked = False     # le modifiche in attesa sono già state applicate (o lasciate) per uscire
         self._fingerprint_job = None   # le impronte in sottofondo (_start_fingerprints)
+        self._cache_job = None         # la pulizia della cache dei tag in sottofondo (_start_cache_cleaning)
         self._by_path = {}             # overlay.path_key -> Track dei brani aperti (le azioni in attesa per file)
         self._strays = {}              # id(Track) -> cartella principale del suo album (library.album_strays)
         self._last_pending = ""        # l'ultima cosa messa in attesa, sotto il totale nella barra blu
@@ -503,6 +504,7 @@ class MainWindow(QMainWindow):
         computer (anche la prima volta) o una cartella aperta con Apri cartella, se c'è ancora; altrimenti le cartelle
         della musica."""
         self._load_device_listing()
+        self._start_cache_cleaning()
         last = self.app_settings.last_opened
         music = self._existing_music_dirs()
         if self.open_on_start is not None:
@@ -601,7 +603,7 @@ class MainWindow(QMainWindow):
         before = (self.library_dir(), self.music_dirs())
         showing = self.showing_music()
         various = list(self.app_settings.various_artists)
-        dialog = SettingsDialog(self.app_settings, self)
+        dialog = SettingsDialog(self.app_settings, self, self.tag_cache)
         if dialog.exec():
             self._model.refresh()                  # il percorso completo delle cartelle, se è cambiato
             self.iphone_panel.pc_changed()
@@ -980,6 +982,35 @@ class MainWindow(QMainWindow):
     def _stop_fingerprints(self) -> None:
         if self._fingerprint_job is not None and self._fingerprint_job.running:
             self._fingerprint_job.cancel()
+
+    # ================================================================== pulizia della cache dei tag
+
+    def _start_cache_cleaning(self) -> None:
+        """All'avvio, ogni cache_clean_days giorni (Impostazioni): in sottofondo, la cache dei tag perde le voci dei
+        file che non esistono più. Le voci dei dischi non collegati (un disco esterno staccato) non si guardano e
+        restano: le toglie solo Ripulisci la cache ora con la sua spunta (Impostazioni)."""
+        days = self.app_settings.cache_clean_days
+        if isinstance(days, int) and self.tag_cache.clean_due(days):
+            cache = self.tag_cache
+
+            def work(progress, cancel, emit):
+                emit(cache.clean(False, cancel))
+
+            job = BackgroundJob(work)
+            job.item.connect(self._cache_cleaned)
+            job.finished.connect(self.tag_cache.save)
+            self._cache_job = job
+            job.start()
+
+    def _cache_cleaned(self, value) -> None:
+        removed, _kept = value
+        if removed:
+            self.statusBar().showMessage(f"Cache dei tag ripulita: tolte {removed} voci di file che non esistono "
+                                         "più", 10000)
+
+    def _stop_cache_cleaning(self) -> None:
+        if self._cache_job is not None and self._cache_job.running:
+            self._cache_job.cancel()
 
     # ================================================================== navigatore e tabella
 
@@ -2065,6 +2096,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:
         self._stop_fingerprints()
+        self._stop_cache_cleaning()
         self.scan_launcher.stop_background()          # l'Analisi AI in background
         self.app_settings.window_geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
         self.save_settings()

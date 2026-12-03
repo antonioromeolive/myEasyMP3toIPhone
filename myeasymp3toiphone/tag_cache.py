@@ -3,13 +3,18 @@
 # SPDX-License-Identifier: MIT (see the LICENSE file for the full terms)
 
 """I tag già letti, conservati nella cartella dati (cache_tag.json): riaprire una cartella grande rilegge solo i file
-cambiati. Una voce vale finché il file ha la stessa dimensione e la stessa data di modifica. I file non si toccano."""
+cambiati. Una voce vale finché il file ha la stessa dimensione e la stessa data di modifica. I file non si toccano.
+
+Le voci dei file spariti (cancellati, spostati, rinominati) non servono più: clean le toglie, all'avvio ogni tanti
+giorni (Impostazioni, cache_clean_days) o con Ripulisci la cache ora. Quelle di un disco non collegato restano."""
 
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from dataclasses import asdict, fields
+from datetime import date
 from pathlib import Path
 from typing import Optional
 
@@ -25,6 +30,18 @@ TAG_FIELD_NAMES = {field.name for field in fields(TrackTags)}
 # Dalla versione 2: un MP3 con uno di questi campi vuoti si rilegge (APEv2 o ID3v1 potrebbero riempirlo); le altre
 # voci valgono ancora, così una cartella grande non si rilegge tutta.
 REREAD_IF_EMPTY = ("title", "artist", "album", "year", "genre", "track_number")
+# la data dell'ultima pulizia (AAAA-MM-GG), accanto a "files": le versioni precedenti del programma la ignorano
+CLEANED_NAME = "cleaned"
+
+
+def drive_connected(key: str, known: dict) -> bool:
+    """Il disco (o la condivisione di rete) del file risponde. known: {radice: risposta} già viste, così ogni disco
+    si chiede una volta sola."""
+    anchor = Path(key).anchor
+    if anchor not in known:
+        known[anchor] = bool(anchor) and os.path.exists(anchor)
+    result = known[anchor]
+    return result
 
 
 def _still_valid_v2(key: str, entry) -> bool:
@@ -43,9 +60,12 @@ class TagCache:
         self._lock = threading.Lock()
         self._dirty = False
         self._entries = {}
+        self.cleaned = ""            # la data dell'ultima pulizia; "" = mai
         data = read_json(home / CACHE_FILE)
         if isinstance(data, dict) and data.get("version") == CACHE_VERSION and isinstance(data.get("files"), dict):
             self._entries = data["files"]
+            if isinstance(data.get(CLEANED_NAME), str):
+                self.cleaned = data[CLEANED_NAME]
         elif isinstance(data, dict) and data.get("version") == 2 and isinstance(data.get("files"), dict):
             for key, entry in data["files"].items():
                 if _still_valid_v2(key, entry):
@@ -114,10 +134,55 @@ class TagCache:
                 entry["f"] = value
                 self._dirty = True
 
+    def clean_due(self, days: int, today: Optional[date] = None) -> bool:
+        """È ora della pulizia periodica: passati almeno days giorni dall'ultima (o mai fatta). days 0 = mai."""
+        if today is None:
+            today = date.today()
+        result = False
+        if days > 0:
+            try:
+                result = (today - date.fromisoformat(self.cleaned)).days >= days
+            except ValueError:
+                result = True            # mai pulita (o una data che non si legge)
+        return result
+
+    def clean(self, disconnected: bool = False, cancel: Optional[threading.Event] = None) -> tuple:
+        """Toglie le voci dei file che non esistono più. Quelle di un disco non collegato (un disco esterno staccato)
+        restano, perché il file potrebbe esserci ancora; con disconnected=True si tolgono anche loro. Si salva con
+        save(). (voci tolte, voci rimaste perché il loro disco non è collegato). Una pulizia arrivata in fondo segna
+        la data in cleaned; interrotta (cancel), toglie solo le voci già guardate."""
+        with self._lock:
+            keys = list(self._entries)
+        known = {}
+        gone = []
+        kept = 0
+        index = 0
+        while index < len(keys) and not (cancel is not None and cancel.is_set()):
+            key = keys[index]
+            if not drive_connected(key, known):
+                if disconnected:
+                    gone.append(key)
+                else:
+                    kept += 1
+            elif not os.path.exists(key):
+                gone.append(key)
+            index += 1
+        with self._lock:
+            for key in gone:
+                self._entries.pop(key, None)
+            if index == len(keys):
+                self.cleaned = date.today().isoformat()
+                self._dirty = True
+            elif gone:
+                self._dirty = True
+        log.info("Cache dei tag ripulita: %d voci tolte, %d di dischi non collegati restano", len(gone), kept)
+        result = (len(gone), kept)
+        return result
+
     def save(self) -> None:
         if self._dirty:
             with self._lock:
-                data = {"version": CACHE_VERSION, "files": dict(self._entries)}
+                data = {"version": CACHE_VERSION, CLEANED_NAME: self.cleaned, "files": dict(self._entries)}
                 self._dirty = False
             try:
                 self.home.mkdir(parents=True, exist_ok=True)

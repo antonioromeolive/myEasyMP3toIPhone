@@ -38,11 +38,12 @@ VARIABLE_TIP = ("$NOME legge il valore dalla variabile d'ambiente NOME: si salva
 
 
 class SettingsDialog(QDialog):
-    def __init__(self, settings: AppSettings, parent=None) -> None:
+    def __init__(self, settings: AppSettings, parent=None, tag_cache=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Impostazioni")
         self.resize(900, 600)
         self.settings = settings
+        self.tag_cache = tag_cache       # per Ripulisci la cache ora (None: il pulsante è spento)
         self.profiles = load_profiles()
         self.keys = {}
         for profile in self.profiles:
@@ -379,6 +380,31 @@ class SettingsDialog(QDialog):
         tagscan_row.addWidget(tagscan_button)
         self.g_tagscan_state = QLabel()
         self.g_tagscan_state.setWordWrap(True)
+        cache_tip = ("La cache dei tag (cache_tag.json nella cartella dati) ricorda i tag già letti, così una cartella "
+                     "grande si riapre in fretta. Le voci dei file cancellati, spostati o rinominati non servono più: "
+                     "la pulizia le toglie. Si fa all'avvio, in sottofondo; le voci dei dischi non collegati non si "
+                     "guardano e restano. Le impronte dell'audio dei file che "
+                     "ci sono restano: le associazioni con l'iPhone non cambiano.")
+        self.g_cache_days = QSpinBox()
+        self.g_cache_days.setRange(0, 3650)
+        self.g_cache_days.setSuffix(tr(" giorni"))
+        self.g_cache_days.setSpecialValueText(tr("mai"))
+        days = self.settings.cache_clean_days
+        self.g_cache_days.setValue(days if isinstance(days, int) else 30)
+        self.g_cache_days.setToolTip(cache_tip)
+        self.g_cache_now = QPushButton("Ripulisci la cache ora")
+        self.g_cache_now.setToolTip(cache_tip)
+        self.g_cache_now.setEnabled(self.tag_cache is not None)
+        self.g_cache_now.clicked.connect(self._clean_cache_now)
+        self.g_cache_disconnected = QCheckBox("Anche le voci dei dischi non collegati")
+        self.g_cache_disconnected.setToolTip("Toglie anche le voci dei file su dischi che ora non rispondono (un disco "
+                                             "esterno staccato, una cartella di rete): quando li ricolleghi, i loro "
+                                             "tag si rileggono dai file, una volta sola.")
+        cache_row = QHBoxLayout()
+        cache_row.addWidget(self.g_cache_days)
+        cache_row.addWidget(self.g_cache_now)
+        cache_row.addWidget(self.g_cache_disconnected)
+        cache_row.addStretch(1)
         note = QLabel("La scansione usa sempre le regole locali (gratuite). Con un profilo AI, l'AI riceve una tabella "
                       "degli album (artisti, titoli, numeri di traccia, nomi delle cartelle) e propone altri problemi e "
                       "le correzioni. Con un'AI nel cloud questi dati escono dal computer; con Ollama restano qui.")
@@ -392,11 +418,28 @@ class SettingsDialog(QDialog):
         form.addRow("Altri nomi per \"Artisti vari\"", self.g_various)
         form.addRow("TagScanner", tagscan_row)
         form.addRow("", self.g_tagscan_state)
+        form.addRow("Ripulisci la cache dei tag ogni", cache_row)
         form.addRow(note)
         widget = QWidget()
         widget.setLayout(form)
         self._show_tagscan()
         return widget
+
+    def _clean_cache_now(self) -> None:
+        """Pulisce subito la cache dei tag (vale anche senza OK: sono solo voci della cache, i file non cambiano)."""
+        disconnected = self.g_cache_disconnected.isChecked()
+        self.setCursor(Qt.WaitCursor)
+        QApplication.processEvents()
+        try:
+            removed, kept = self.tag_cache.clean(disconnected)
+            self.tag_cache.save()
+        finally:
+            self.unsetCursor()
+        text = f"Tolte {removed} voci di file che non esistono più. Restano {len(self.tag_cache)} voci."
+        if kept:
+            text += (f"\n\n{kept} voci sono di dischi non collegati e restano: per toglierle spunta \"Anche le voci "
+                     "dei dischi non collegati\".")
+        QMessageBox.information(self, "Cache dei tag", text)
 
     def _choose_tagscan(self) -> None:
         chosen, _filter = QFileDialog.getOpenFileName(self, "Tagscan.exe", self.g_tagscan.text(),
@@ -867,6 +910,7 @@ class SettingsDialog(QDialog):
         self.settings.ringtone_folder = self.r_folder.text().strip()
         self.settings.ffmpeg_path = self.r_ffmpeg.text().strip()
         self.settings.tagscan_path = self.g_tagscan.text().strip()
+        self.settings.cache_clean_days = self.g_cache_days.value()
         chosen =self.g_scan_profile.currentText()
         if chosen == tr(NO_AI):
             self.settings.scan_profile = ""

@@ -14,3 +14,5 @@ dist/
 secrets.json
 myeasymp3toiphone/_version.txt
 myeasymp3toiphone/_version_*.tmp
+# appunti locali con i brani e le cartelle vere della musica: mai su GitHub
+thingstocheck.txt
