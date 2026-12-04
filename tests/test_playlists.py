@@ -319,3 +319,26 @@ def test_empty_playlists_through_the_window():
     finally:
         window._exit_checked = True
         window.close()
+
+
+def test_rebuild_album_skips_tracks_not_from_a_computer(monkeypatch):
+    from myeasymp3toiphone import phone_actions
+    from myeasymp3toiphone.library import Track
+    from pathlib import Path
+    seen = {}
+
+    def fake_align(pairs, overlay, progress, cancel, home, leftovers, extra):
+        seen["pairs"] = [(a.tags.title, b.tags.title if b else None) for a, b in pairs]
+        seen["extra"] = [t.tags.title for t in extra]
+        report = phone_actions.ActionReport()
+        report.sent_tracks = [object()]
+        return report
+
+    monkeypatch.setattr(phone_actions, "align_spelling", fake_align)
+    phone = [_track("Uno", "Anna", "Disco"), _track("Comprata", "Anna", "Disco", 2, sync=False)]
+    pc = [Track(path=Path("C:/musica/Anna/Disco/01.mp3"), tags=TrackTags(title="Uno", track_number=1)),
+          Track(path=Path("C:/musica/Anna/Disco/02.mp3"), tags=TrackTags(title="Comprata", track_number=2))]
+    report = phone_actions.rebuild_album("album_intero:x", phone, pc, None)
+    assert seen == {"pairs": [("Uno", "Uno")], "extra": ["Comprata"]}
+    assert report.done_keys == ["album_intero:x"]
+    assert report.skipped and report.skipped[0][0].endswith("Comprata")

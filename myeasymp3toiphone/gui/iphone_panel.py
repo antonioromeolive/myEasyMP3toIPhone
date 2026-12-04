@@ -22,7 +22,7 @@ from ..config import config_dir
 from ..i18n import tr
 from ..library import Track, album_folder, album_groups, copy_organized, group_name, scan_folder, short_folder
 from ..pending import (
-    DELETE, EDIT, PLAYLIST_DELETE, REMOVE, REPLACE, RING_ACTIONS, RING_DELETE, RING_SEND, SEND, UPDATE,
+    ALBUM, DELETE, EDIT, PLAYLIST_DELETE, REMOVE, REPLACE, RING_ACTIONS, RING_DELETE, RING_SEND, SEND, UPDATE,
 )
 from ..phone_library import (
     DEVICE_ABSENT, DEVICE_SAME, comparison, differences, format_duplicates, goes_to_other_album, pc_matches,
@@ -222,7 +222,7 @@ def done_jobs(jobs: list, report) -> list:
     for job in jobs:
         by_track = job.track is not None and id(job.track) in sent
         by_phone = job.phone is not None and getattr(job.phone, "sync_id", 0) in changed
-        if job.action in RING_ACTIONS or job.action == PLAYLIST_DELETE:
+        if job.action in RING_ACTIONS or job.action in (PLAYLIST_DELETE, ALBUM):
             done = job.key in keys
         elif job.action in (SEND, REPLACE):
             done = by_track
@@ -243,7 +243,8 @@ DONE_TEXT = ((SEND, "brano copiato da PC a iPhone", "brani copiati da PC a iPhon
              (DELETE, "brano eliminato dall'iPhone", "brani eliminati dall'iPhone"),
              (RING_SEND, "suoneria inviata da PC a iPhone", "suonerie inviate da PC a iPhone"),
              (RING_DELETE, "suoneria eliminata dall'iPhone", "suonerie eliminate dall'iPhone"),
-             (PLAYLIST_DELETE, "playlist vuota eliminata dall'iPhone", "playlist vuote eliminate dall'iPhone"))
+             (PLAYLIST_DELETE, "playlist vuota eliminata dall'iPhone", "playlist vuote eliminate dall'iPhone"),
+             (ALBUM, "album ricopiato intero da PC a iPhone", "album ricopiati interi da PC a iPhone"))
 
 
 def apply_report_text(report, done: list, total: int) -> str:
@@ -2257,9 +2258,9 @@ class IPhonePanel(QWidget):
         sends = plan.sends
         replaces = replaces + plan.replaces
         removes = removes + plan.removes
-        ring_jobs = []                    # suonerie e playlist vuote: non toccano i brani
+        ring_jobs = []                    # suonerie, playlist vuote, album interi: fuori dalle liste per brano
         for job in jobs:
-            if job.action in RING_ACTIONS or job.action == PLAYLIST_DELETE:
+            if job.action in RING_ACTIONS or job.action in (PLAYLIST_DELETE, ALBUM):
                 ring_jobs.append(job)
         proceed = True
         if sends and not closing:
@@ -2304,8 +2305,20 @@ class IPhonePanel(QWidget):
                   closing: bool, then, whole_albums: frozenset = frozenset()) -> None:
         """Le azioni tutte insieme: copia, elimina, cambia i tag, poi Usa i tag e Ricopia (gli album con la grafia
         diversa, e quelli di whole_albums, si ricopiano interi, split_for_spelling). Ricopia toglie prima il brano
-        vecchio e poi copia il nuovo: una copia che non parte torna in coda come Copia (report.lost_tracks)."""
+        vecchio e poi copia il nuovo: una copia che non parte torna in coda come Copia (report.lost_tracks).
+        Le Copie dei brani di un album che si rifà intero (Ricopia l'album intero) partono dopo il suo reinvio: prima
+        entrerebbero nella riga vecchia dell'album, che allora l'iPhone non toglierebbe (e terrebbe i nomi vecchi)."""
         rest, whole, _blocked = self.split_for_spelling(updates + replaces, whole_albums)
+        rebuilt = set()
+        for _phone_track, track in whole:
+            rebuilt.add(track.album_key)
+        early_sends = []
+        late_sends = []
+        for track in sends:
+            if track.album_key in rebuilt:
+                late_sends.append(track)
+            else:
+                early_sends.append(track)
         taken = set()
         for phone_track, _track in whole:
             taken.add(phone_track.pid)
@@ -2328,9 +2341,14 @@ class IPhonePanel(QWidget):
             elif job.action == RING_DELETE:
                 ring_deletes.append(phone_ringtones.RingtoneDelete(job.key, job.phone))
         empty_playlists = []
+        album_jobs = []
         for job in jobs:
             if job.action == PLAYLIST_DELETE:
                 empty_playlists.append((job.key, job.phone))
+            elif job.action == ALBUM:
+                album_jobs.append(job)
+        # i brani di servizio rimasti: li toglie il primo album intero, se non lo fa già l'allineamento della grafia
+        leftovers = tuple(self._service_leftovers()) if album_jobs and not whole else ()
         replaced = []
         for phone_track, _track in replacements + whole:
             replaced.append(phone_track)
@@ -2348,14 +2366,22 @@ class IPhonePanel(QWidget):
 
         def action(progress, cancel):
             report = phone_actions.ActionReport()
-            if sends:
-                report.add(phone_actions.send_tracks(sends, overlay, progress, cancel, config_dir()))
+            if early_sends:
+                report.add(phone_actions.send_tracks(early_sends, overlay, progress, cancel, config_dir()))
             if removes and not cancel.is_set():
                 report.add(phone_actions.delete_tracks(removes, progress, config_dir()))
             if (edit_entries or replacements or whole) and not cancel.is_set():
                 report.add(spelling_and_updates(progress, cancel))
+            if late_sends and not cancel.is_set():      # nell'album appena rifatto
+                report.add(phone_actions.send_tracks(late_sends, overlay, progress, cancel, config_dir()))
             if (ring_sends or ring_deletes) and not cancel.is_set():
                 report.add(phone_ringtones.apply_ringtones(ring_sends, ring_deletes, progress, cancel))
+            index = 0
+            while index < len(album_jobs) and not cancel.is_set():    # tolto tutto, poi reinviato tutto
+                job = album_jobs[index]
+                report.add(phone_actions.rebuild_album(job.key, job.phone, job.track, overlay, progress, cancel,
+                                                       config_dir(), leftovers if index == 0 else ()))
+                index += 1
             if empty_playlists and not cancel.is_set():
                 report.add(phone_actions.delete_empty_playlists(empty_playlists, progress, cancel))
             return report

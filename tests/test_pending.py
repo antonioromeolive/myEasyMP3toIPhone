@@ -153,3 +153,27 @@ def test_replace_leaves_the_queue_once_the_file_was_sent(tmp_path):
     sent[path_key(song)] = queued_at                                     # mandata dopo: fatta
     assert pending.reconcile_sent(lambda key, since: key in sent and sent[key] >= since) == 1
     assert pending.total() == 0
+
+
+def test_whole_album_entry(tmp_path):
+    """Ricopia l'album intero: una voce per la copia dell'album; i suoi file contano come in attesa, una voce nuova
+    per uno dei file la toglie, si rilegge uguale e se un file non c'è più esce dalla coda."""
+    from myeasymp3toiphone.pending import ALBUM, album_key
+    files = [tmp_path / "Disco" / "01.mp3", tmp_path / "Disco" / "02.mp3"]
+    files[0].parent.mkdir()
+    for path in files:
+        path.write_bytes(b"x")
+    pending = Pending(tmp_path)
+    pending.set(files[0], REPLACE)
+    key = album_key(files[0].parent, ".MP3")
+    pending.set_album(key, files, [7, 7, 0], "Gruppo — Disco", [99])
+    assert pending.total() == 1 and pending.get(files[0]) == ALBUM and pending.get(files[1]) == ALBUM
+    assert pending.items[key]["albums"] == [7] and pending.items[key]["tracks"] == [99]
+    pending.save()
+    again = Pending(tmp_path)
+    assert again.items == pending.items and again.counts()[ALBUM] == 1
+    assert again.drop_missing_files() == 0
+    files[1].unlink()
+    assert again.drop_missing_files() == 1 and again.total() == 0
+    pending.set(files[0], SEND)                                          # un file solo: l'album esce
+    assert pending.get(files[0]) == SEND and key not in pending.items

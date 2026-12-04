@@ -748,7 +748,7 @@ async def _wait_gone(sync_ids: list, album_keys: frozenset = frozenset(), artist
 
 def align_spelling(pairs: list, overlay, progress: Optional[ProgressFn] = None,
                    cancel: Optional[threading.Event] = None, home: Optional[Path] = None,
-                   leftovers: tuple = ()) -> ActionReport:
+                   leftovers: tuple = (), extra: tuple = ()) -> ActionReport:
     """Gli album interi da togliere e reinviare dal PC: quelli che il PC scrive in modo diverso (prendono la grafia
     del PC) e quelli che una Ricopia manderebbe in un altro album (l'artista dell'album cambiato: goes_to_other_album,
     se l'utente sceglie l'album intero); pairs (PhoneTrack, Track del PC). L'iPhone tiene il nome e l'artista di un
@@ -757,7 +757,8 @@ def align_spelling(pairs: list, overlay, progress: Optional[ProgressFn] = None,
     servizio, l'attesa che brani, album e artisti vecchi spariscano dal database (_wait_gone), il reinvio dal PC dei
     brani spariti. Il reinvio si fa anche se le righe degli album sono rimaste (non si annulla: i brani sono già stati
     tolti): allora tornano con i nomi vecchi, e l'errore lo dice. Una copia che non parte va in report.lost_tracks.
-    leftovers: brani di servizio rimasti, da togliere."""
+    leftovers: brani di servizio rimasti, da togliere. Ricopia l'album intero (rebuild_album): in pairs il brano del
+    PC può mancare (None: il brano si toglie e basta) ed extra sono i brani del PC da inviare in più, dopo."""
     report = ActionReport()
     registry = provenance.Registry.load(home) if home is not None else None
     album_keys = set()
@@ -765,7 +766,7 @@ def align_spelling(pairs: list, overlay, progress: Optional[ProgressFn] = None,
     for phone_track, track in pairs:
         artist = phone_track.tags.album_artist or phone_track.tags.artist or ""
         album_keys.add((phone_group_key(phone_track.tags.album or ""), phone_group_key(artist)))
-        if "album_artist" in spelling_differences(track.tags, phone_track.tags):
+        if track is not None and "album_artist" in spelling_differences(track.tags, phone_track.tags):
             artist_keys.add(phone_group_key(artist))     # solo gli artisti da riscrivere: gli altri restano
 
     phone_tracks = []
@@ -815,12 +816,15 @@ def align_spelling(pairs: list, overlay, progress: Optional[ProgressFn] = None,
                                                                       frozenset(artist_keys), progress)
                 pending = []
                 for phone_track, track in pairs:
-                    if phone_track.sync_id not in present:      # tolto davvero: si reinvia
+                    if phone_track.sync_id in present:
+                        report.errors.append((_label(phone_track.tags, ""),
+                                              "ancora sull'iPhone: non ricopiato (riprova più tardi)"))
+                    elif track is not None:                     # tolto davvero: si reinvia
                         cover = overlay.cover_for(track.path) if overlay is not None else None
                         pending.append(_Pending(track, cover, phone_track.sync_id))
-                    else:
-                        report.errors.append((_label(track.tags, track.path.stem),
-                                              "ancora sull'iPhone: non ricopiato (riprova più tardi)"))
+                for track in extra:                             # i brani che sull'iPhone non c'erano
+                    cover = overlay.cover_for(track.path) if overlay is not None else None
+                    pending.append(_Pending(track, cover, 0))
                 resent = await _send_batches(pending, progress, None, report, registry, overlay, home)
                 _lost(pending, resent, report)
                 if before:
@@ -833,6 +837,65 @@ def align_spelling(pairs: list, overlay, progress: Optional[ProgressFn] = None,
             shutil.rmtree(folder, ignore_errors=True)
 
     iphone._run(work())
+    return report
+
+
+def _song_key(tags) -> tuple:
+    """Lo stesso brano in due copie dell'album: disco, numero e titolo (come li raggruppa l'iPhone)."""
+    result = (tags.disc_number or 1, tags.track_number or 0, phone_group_key(tags.title or ""))
+    return result
+
+
+def album_pairs(phone_tracks: list, tracks: list) -> tuple:
+    """Ricopia l'album intero: ogni brano dell'album sull'iPhone con il suo brano del PC, se c'è (stesso disco, numero
+    e titolo, o almeno lo stesso titolo), così le playlist messe da un computer si rifanno con il brano nuovo.
+    (coppie (PhoneTrack, Track o None), brani del PC senza un brano sull'iPhone)."""
+    by_song = {}
+    by_title = {}
+    for track in tracks:
+        by_song.setdefault(_song_key(track.tags), track)
+        by_title.setdefault(phone_group_key(track.tags.title or ""), track)
+    used = set()
+    pairs = []
+    for phone_track in phone_tracks:
+        match = by_song.get(_song_key(phone_track.tags))
+        if match is None or id(match) in used:
+            match = by_title.get(phone_group_key(phone_track.tags.title or ""))
+        if match is not None and id(match) in used:
+            match = None
+        if match is not None:
+            used.add(id(match))
+        pairs.append((phone_track, match))
+    extra = []
+    for track in tracks:
+        if id(track) not in used:
+            extra.append(track)
+    result = (pairs, extra)
+    return result
+
+
+def rebuild_album(key: str, phone_tracks: list, tracks: list, overlay, progress: Optional[ProgressFn] = None,
+                  cancel: Optional[threading.Event] = None, home: Optional[Path] = None,
+                  leftovers: tuple = ()) -> ActionReport:
+    """Ricopia l'album intero da PC a iPhone (voce key della coda): toglie tutti i brani dell'album sull'iPhone
+    (phone_tracks, che siano associati o no), aspetta che l'album sparisca, poi invia tutti i brani del PC (tracks),
+    con align_spelling. I brani non messi da un computer non si possono togliere: restano, e con loro la riga
+    dell'album (l'errore lo dice). report.done_keys: key, se l'album è stato tolto o inviato."""
+    removable = []
+    report = ActionReport()
+    for item in phone_tracks:
+        if item.from_computer:
+            removable.append(item)
+        else:
+            report.skipped.append((_label(item.tags, ""), "non è stato messo da un computer: l'iPhone non lo "
+                                                          "lascia togliere (l'album resta con il nome vecchio)"))
+    pairs, extra = album_pairs(removable, tracks)
+    if pairs:
+        report.add(align_spelling(pairs, overlay, progress, cancel, home, leftovers, tuple(extra)))
+    else:
+        report.add(send_tracks(list(tracks), overlay, progress, cancel, home))   # sull'iPhone non c'era
+    if report.sent_tracks or report.lost_tracks:
+        report.done_keys.append(key)                   # i non partiti tornano in coda come Copia (lost_tracks)
     return report
 
 

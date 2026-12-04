@@ -4436,6 +4436,36 @@ CATALOG = {
         "Playlists put by a computer (Playlists by artist of this program, CopyTrans, iTunes) that no longer contain "
         "any track: usually their tracks were deleted or copied again. In the Music app they stay as empty entries. "
         "Playlists made on the phone are not counted: the computer cannot delete them.",
+    "Ricopia l'album intero da PC a iPhone":
+        "Copy the whole album again from PC to iPhone",
+    "Ricopia l'album intero da PC a iPhone: niente da ricopiare":
+        "Copy the whole album again from PC to iPhone: nothing to copy",
+    "Ricopia l'album intero da PC a iPhone ({0})":
+        "Copy the whole album again from PC to iPhone ({0})",
+    "Ricopia l'album intero: {0} dell'album sull'iPhone non messi da un computer non si possono togliere (l'album "
+    "resta con il nome vecchio)":
+        "Copy the whole album again: {0} of the album on the iPhone not put by a computer cannot be removed (the "
+        "album keeps its old name)",
+    "Appena aggiunti: {0} ({1}) da ricopiare interi da PC a iPhone":
+        "Just added: {0} ({1}) to copy again whole from PC to iPhone",
+    "si tolgono dall'iPhone tutti i brani dell'album, poi si inviano tutti quelli del PC":
+        "all the album tracks are removed from the iPhone, then all those of the PC are sent",
+    "da ricopiare interi da PC a iPhone":
+        "to copy again whole from PC to iPhone",
+    "{0} album":
+        "{0} albums",
+    "1 album":
+        "1 album",
+    "via dall'iPhone: {0}; da PC a iPhone: {1}":
+        "off the iPhone: {0}; from PC to iPhone: {1}",
+    "album ricopiato intero da PC a iPhone":
+        "album copied again whole from PC to iPhone",
+    "album ricopiati interi da PC a iPhone":
+        "albums copied again whole from PC to iPhone",
+    "In attesa: l'album si ricopia intero da PC a iPhone (Applica)":
+        "Pending: the album is copied again whole from PC to iPhone (Apply)",
+    "non è stato messo da un computer: l'iPhone non lo lascia togliere (l'album resta con il nome vecchio)":
+        "it was not put by a computer: the iPhone does not let it be removed (the album keeps its old name)",
     "Elimina dall'iPhone le playlist vuote (in attesa, parte con Applica)":
         "Delete the empty playlists from the iPhone (pending, starts with Apply)",
     "Tasto destro sul problema → Elimina dall'iPhone le playlist vuote: vanno in attesa (barra blu in alto) e "

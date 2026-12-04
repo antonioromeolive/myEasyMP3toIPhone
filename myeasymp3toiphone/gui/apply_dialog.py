@@ -16,11 +16,16 @@ from PySide6.QtWidgets import (
 
 from .. import estimate
 from ..i18n import tr
-from ..pending import DELETE, EDIT, PLAYLIST_DELETE, REPLACE, RING_ACTIONS, RING_DELETE, RING_SEND, SEND, UPDATE
+from ..pending import (
+    ALBUM, DELETE, EDIT, PLAYLIST_DELETE, REPLACE, RING_ACTIONS, RING_DELETE, RING_SEND, SEND, UPDATE,
+)
 
 # (azione, nome del gruppo, cosa fa, la frase della barra "in attesa")
 GROUPS = (
     (SEND, "Copia da PC a iPhone", "brani che sull'iPhone non ci sono", "da copiare da PC a iPhone"),
+    (ALBUM, "Ricopia l'album intero da PC a iPhone",
+     "si tolgono dall'iPhone tutti i brani dell'album, poi si inviano tutti quelli del PC",
+     "da ricopiare interi da PC a iPhone"),
     (REPLACE, "Ricopia da PC a iPhone",
      "il file sull'iPhone è sostituito da quello del PC: perde ascolti e playlist", "da ricopiare da PC a iPhone"),
     (UPDATE, "Usa i tag da PC a iPhone", "solo i tag: sull'iPhone diventano quelli del PC",
@@ -58,6 +63,8 @@ def counted(action: str, count: int) -> str:
         result = ringtones_text(count)
     elif action == PLAYLIST_DELETE:
         result = "1 playlist vuota" if count == 1 else f"{count} playlist vuote"
+    elif action == ALBUM:
+        result = f"{count} album"
     else:
         result = songs(count)
     return result
@@ -87,6 +94,9 @@ def describe(job) -> tuple:
         result = (f"♪ {job.phone.name}", job.phone.file_name)
     elif job.action == PLAYLIST_DELETE:
         result = (job.phone.name, tr("playlist vuota, messa da un computer"))
+    elif job.action == ALBUM:
+        result = (job.values.get("name", ""),
+                  tr(f"via dall'iPhone: {songs(len(job.phone))}; da PC a iPhone: {songs(len(job.track))}"))
     else:
         result = _describe_track(job, COMPARED_FIELDS, changed_fields)
     return result

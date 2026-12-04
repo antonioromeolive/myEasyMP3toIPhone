@@ -793,6 +793,80 @@ def test_various_artists_are_one_artist_with_extra_names():
         set_various_artist_names([])
 
 
+def test_recopy_whole_album_from_pc(monkeypatch):
+    """Ricopia l'album intero da PC a iPhone: una voce sola per la copia dell'album (non l'MP3 accanto al FLAC), con
+    tutti i file del PC; ad Applica si tolgono dall'iPhone tutti i brani della riga dell'album, anche quelli abbinati
+    solo per i tag (≈) e quelli che sul PC non ci sono, poi si inviano tutti i file. Un brano in un'altra riga (un
+    altro album) si toglie da solo, non con la sua riga."""
+    import threading
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    from myeasymp3toiphone import phone_actions, provenance
+    from myeasymp3toiphone.gui.apply_dialog import describe, summary
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    from myeasymp3toiphone.pending import ALBUM, Pending
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    try:
+        here = [_pc("Uno", "Gruppo Finto", "Disco"), _pc("Due", "Gruppo Finto", "Disco"),
+                _pc("Tre", "Gruppo Finto", "Disco"), _pc("Quattro", "Gruppo Finto", "Disco")]
+        flac = Track(path=here[0].path.with_suffix(".flac"), tags=here[0].tags.copy())     # l'altra copia
+        window.tracks = here + [flac]
+        phone = [_phone(1, "Uno", "Gruppo Finto", "Disco"), _phone(2, "Due", "Gruppo Finto", "Disco"),
+                 _phone(4, "Quattro", "Gruppo Finto", "Disco"),                     # ≈: solo per i tag
+                 _phone(5, "Bonus", "Gruppo Finto", "Disco"),                       # solo sull'iPhone
+                 _phone(6, "Altro", "Altro Gruppo", "Altro Disco")]                 # un altro album: resta
+        for item, sync_id, album in zip(phone, (11, 12, 14, 15, 16), (7, 7, 7, 7, 8)):
+            item.sync_id = sync_id
+            item.album_sync_id = album
+        registry = provenance.Registry()
+        for item, track in zip(phone[:2], here[:2]):
+            registry.record(provenance.Link(sync_id=item.sync_id, pc=provenance.computer_name(), path=str(track.path)))
+        window.registry = registry
+        window.set_phone_tracks(phone, "iPhone di prova")
+        window._rebuild_views()
+        plans, foreign = window.whole_album_plan([here[2]])                       # un brano solo basta
+        assert len(plans) == 1 and foreign == 0
+        plan = plans[0]
+        assert [t.title for t in plan.tracks] == ["Uno", "Due", "Tre", "Quattro"]   # non il FLAC
+        assert plan.rows == [7] and plan.singles == [] and plan.removed == 4
+        texts = [text for text, _enabled, _slot in window.pc_entries([here[2]])]
+        assert texts[2] == "Ricopia l'album intero da PC a iPhone (4 brani)"
+        window.queue_whole_albums(plans)
+        assert [window.pending.get(t.path) for t in here] == [ALBUM] * 4 and window.pending.get(flac.path) == ""
+        window.pending.save()
+        assert Pending(window.pending.home).items == window.pending.items         # si rilegge uguale
+        jobs = window.pending_jobs()
+        assert len(jobs) == 1 and jobs[0].action == ALBUM
+        assert sorted(item.pid for item in jobs[0].phone) == [1, 2, 4, 5]
+        assert summary(jobs) == "1 album da ricopiare interi da PC a iPhone"
+        assert describe(jobs[0]) == ("Gruppo Finto — Disco", "via dall'iPhone: 4 brani; da PC a iPhone: 4 brani")
+
+        pairs, extra = phone_actions.album_pairs(jobs[0].phone, jobs[0].track)
+        assert [(a.tags.title, b.title if b else None) for a, b in pairs] ==             [("Uno", "Uno"), ("Due", "Due"), ("Quattro", "Quattro"), ("Bonus", None)]
+        assert [t.title for t in extra] == ["Tre"]
+
+        panel = window.iphone_panel
+        calls = []
+
+        def fake_align(pairs, overlay, progress, cancel, home, leftovers, extra):
+            calls.append(([a.pid for a, _b in pairs], [t.title for t in extra]))
+            report = phone_actions.ActionReport()
+            report.sent_tracks = [b for _a, b in pairs if b is not None] + list(extra)
+            return report
+
+        monkeypatch.setattr(phone_actions, "align_spelling", fake_align)
+        monkeypatch.setattr(panel, "_write", lambda title, verb, action, *args, after=None, **kwargs:
+                            after(action(lambda *a: None, threading.Event())))
+        panel._run_jobs(jobs, [], [], [], [], [], False, None)
+        assert calls == [([1, 2, 4, 5], ["Tre"])]
+        assert window.pending.total() == 0                                        # fatta: esce dalla coda
+    finally:
+        window._exit_checked = True
+        window.close()
+        app.processEvents()
+
+
 def test_right_click_menus_on_artists_and_albums(monkeypatch):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import QPoint
@@ -834,8 +908,9 @@ def test_right_click_menus_on_artists_and_albums(monkeypatch):
             texts.append((text, enabled))
         assert texts[0] == ("Copia 1 brano da PC a iPhone", True)     # "Tre": in attesa anche senza iPhone
         assert texts[1] == ("Ricopia da PC a iPhone: 1 brano", True)  # "Due": anno diverso
-        assert texts[2] == ("Usa i tag da PC a iPhone: 1 brano", True)
-        assert texts[3] == ("Elimina 2 brani dall'iPhone", True)      # i due con la sorgente certa
+        assert texts[2] == ("Ricopia l'album intero da PC a iPhone (3 brani)", True)   # che ci siano o no
+        assert texts[3] == ("Usa i tag da PC a iPhone: 1 brano", True)
+        assert texts[4] == ("Elimina 2 brani dall'iPhone", True)      # i due con la sorgente certa
 
         panel = window.iphone_panel
         phone_browser = panel._browser

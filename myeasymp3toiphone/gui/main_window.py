@@ -6,6 +6,7 @@
 sospeso (overlay) e vanno solo sulle copie inviate all'iPhone, esportate o importate."""
 
 import os
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
@@ -32,8 +33,8 @@ from ..phone_library import (
 )
 from ..overlay import TagOverlay, path_key
 from ..pending import (
-    DELETE, EDIT, FILE_PREFIX, PLAYLIST_DELETE, PLAYLIST_PREFIX, REMOVE, REPLACE, RING_DELETE, RING_PHONE_PREFIX,
-    RING_PREFIX, RING_SEND, SEND, UPDATE, Job, Pending, key_pid, toggled, wanted,
+    ALBUM, ALBUM_PREFIX, DELETE, EDIT, FILE_PREFIX, PLAYLIST_DELETE, PLAYLIST_PREFIX, REMOVE, REPLACE, RING_DELETE,
+    RING_PHONE_PREFIX, RING_PREFIX, RING_SEND, SEND, UPDATE, Job, Pending, album_key, key_pid, toggled, wanted,
 )
 from .. import ringtones
 from ..phone_ringtones import ORIGIN_COMPUTER, PhoneRingtone
@@ -78,12 +79,14 @@ PENDING_LOOK = {SEND: ("＋", QColor(40, 110, 230), QColor(40, 110, 230, 40)),
                 REMOVE: ("－", QColor(210, 50, 50), QColor(230, 60, 90, 40)),
                 DELETE: ("－", QColor(210, 50, 50), QColor(230, 60, 90, 40)),
                 UPDATE: ("⟳", QColor(40, 110, 230), QColor(40, 110, 230, 40)),
-                REPLACE: ("⟳", QColor(40, 110, 230), QColor(40, 110, 230, 40))}
+                REPLACE: ("⟳", QColor(40, 110, 230), QColor(40, 110, 230, 40)),
+                ALBUM: ("⟳", QColor(40, 110, 230), QColor(40, 110, 230, 40))}
 PENDING_TIP = {SEND: "In attesa: da copiare da PC a iPhone (Applica)",
                REMOVE: "In attesa: da eliminare dall'iPhone (Applica)",
                DELETE: "In attesa: da eliminare dall'iPhone (Applica)",
                UPDATE: "In attesa: i tag da portare da PC a iPhone (Applica)",
-               REPLACE: "In attesa: da ricopiare da PC a iPhone (Applica)"}
+               REPLACE: "In attesa: da ricopiare da PC a iPhone (Applica)",
+               ALBUM: "In attesa: l'album si ricopia intero da PC a iPhone (Applica)"}
 # i filtri a pulsanti della scheda PC: (chiave, testo, suggerimento); la chiave è una categoria di _categories
 PC_CHIPS = [
     ("all", "Tutti", "Tutti i brani della cartella aperta (del formato scelto)"),
@@ -102,8 +105,21 @@ PC_CHIPS = [
 PHRASES = {SEND: "da copiare da PC a iPhone", REMOVE: "da eliminare dall'iPhone", DELETE: "da eliminare dall'iPhone",
            UPDATE: "con i tag da portare da PC a iPhone", REPLACE: "da ricopiare da PC a iPhone",
            EDIT: "con i tag da cambiare sull'iPhone", RING_SEND: "da inviare da PC a iPhone",
-           RING_DELETE: "da eliminare dall'iPhone"}
+           RING_DELETE: "da eliminare dall'iPhone", ALBUM: "da ricopiare interi da PC a iPhone"}
 
+
+
+@dataclass
+class WholeAlbum:
+    """Ricopia l'album intero da PC a iPhone, per una copia dell'album: la chiave della coda, i brani del PC da
+    inviare, le righe d'album dell'iPhone (album_sync_id) e i brani (sync_id) da togliere prima, il nome, quanti brani
+    si tolgono dall'iPhone."""
+    key: str
+    tracks: list
+    rows: list
+    singles: list
+    name: str
+    removed: int = 0
 
 
 def _format_length(seconds: float) -> str:
@@ -299,7 +315,7 @@ class MainWindow(QMainWindow):
         self._chips.set_tips([tip for _key, _text, tip in PC_CHIPS])
         self._chips.currentIndexChanged.connect(lambda _index: self._fill_table())
         # la barra delle azioni sopra la tabella: le stesse voci del tasto destro, per i brani scelti
-        self._actions = ActionBar([("copy", "go"), ("replace", ""), ("tags", ""), ("delete", "danger"),
+        self._actions = ActionBar([("copy", "go"), ("replace", ""), ("whole", ""), ("tags", ""), ("delete", "danger"),
                                    ("edit", ""), ("export", "")])
 
         self.browser = LibraryBrowser()
@@ -1126,7 +1142,7 @@ class MainWindow(QMainWindow):
             entries = self.pc_entries(tracks) if tracks else []
             bar = {}
             notes = []
-            keys = ["copy", "replace", "tags", "delete"]
+            keys = ["copy", "replace", "whole", "tags", "delete"]
             index = 0
             for text, enabled, slot in entries:
                 if slot is not None and index < len(keys):
@@ -1137,6 +1153,7 @@ class MainWindow(QMainWindow):
             for key in keys:
                 if key not in bar:
                     bar[key] = (tr({"copy": "Copia da PC a iPhone", "replace": "Ricopia da PC a iPhone",
+                                    "whole": "Ricopia l'album intero da PC a iPhone",
                                     "tags": "Usa i tag da PC a iPhone", "delete": "Elimina dall'iPhone"}[key]),
                                 False, None)
             bar["edit"] = ("Cambia i tag…", bool(tracks), self._open_editor)
@@ -1386,6 +1403,18 @@ class MainWindow(QMainWindow):
                 ringtone = PhoneRingtone(entry.get("name") or Path(entry["path"]).stem, entry["path"],
                                          ORIGIN_COMPUTER, entry["pid"])
                 jobs.append(Job(key, RING_DELETE, phone=ringtone))
+            elif key.startswith(ALBUM_PREFIX):
+                tracks = []
+                for path in entry["paths"]:
+                    track = self.track_for_path(path)
+                    if track is not None:
+                        tracks.append(track)
+                remove = []
+                for item in self.phone_tracks:
+                    if item.album_sync_id in entry["albums"] or (item.sync_id and item.sync_id in entry["tracks"]):
+                        remove.append(item)
+                if tracks and self._phone_index is not None:
+                    jobs.append(Job(key, ALBUM, track=tracks, phone=remove, values={"name": entry["name"]}))
             elif key.startswith(PLAYLIST_PREFIX):
                 playlist = PhonePlaylist(pid=0, sync_id=entry["sync_id"], name=entry.get("name") or "?", count=0)
                 jobs.append(Job(key, PLAYLIST_DELETE, phone=playlist))
@@ -1664,9 +1693,20 @@ class MainWindow(QMainWindow):
         else:
             copy_text = "Copia da PC a iPhone: sull'iPhone ci sono già tutti"
         stale_text = songs(len(stale)) if stale else "nessun brano ⟳ con la sorgente"
+        whole_plans, whole_foreign = self.whole_album_plan(tracks)
+        whole_count = 0
+        for plan in whole_plans:
+            whole_count += len(plan.tracks)
+        if not whole_count:
+            whole_text = "Ricopia l'album intero da PC a iPhone: niente da ricopiare"
+        elif len(whole_plans) == 1:
+            whole_text = f"Ricopia l'album intero da PC a iPhone ({songs(whole_count)})"
+        else:
+            whole_text = f"Ricopia gli album interi da PC a iPhone: {len(whole_plans)} album ({songs(whole_count)})"
         result = [
             (copy_text, bool(absent), lambda: self.queue_files(absent, SEND)),
             (f"Ricopia da PC a iPhone: {stale_text}", bool(stale), lambda: self.queue_files(stale, REPLACE)),
+            (whole_text, bool(whole_count), lambda: self.queue_whole_albums(whole_plans)),
             (f"Usa i tag da PC a iPhone: {stale_text}", bool(stale), lambda: self.queue_files(stale, UPDATE)),
             (f"Elimina {songs(len(linked_here))} dall'iPhone" if linked_here else
              "Elimina dall'iPhone: nessun brano con la sorgente", bool(linked_here),
@@ -1677,9 +1717,85 @@ class MainWindow(QMainWindow):
         if unlinked:
             result.append((f"{songs(unlinked)} sull'iPhone abbinati solo per i tag (≈): per toglierli o aggiornarli "
                            "prima associa la sorgente (scheda iPhone)", False, None))
+        if whole_foreign and whole_count:
+            result.append((f"Ricopia l'album intero: {songs(whole_foreign)} dell'album sull'iPhone non messi da un "
+                           "computer non si possono togliere (l'album resta con il nome vecchio)", False, None))
         if self._phone_index is None:
             result.append(("Collega l'iPhone: la sua musica non è ancora stata letta", False, None))
         return result
+
+    def whole_album_plan(self, tracks: list) -> tuple:
+        """Ricopia l'album intero da PC a iPhone per i brani scelti: ([WholeAlbum], quanti brani sull'iPhone non si
+        possono togliere perché non messi da un computer). Una voce per ogni copia dei loro album: stesso album, stessa
+        cartella dell'album e stesso formato (con FLAC e MP3 dello stesso album non si mandano tutti e due). Si
+        tolgono dall'iPhone tutti i brani dell'album, che siano associati o abbinati solo per i tag: le righe d'album
+        dei brani ritrovati (se almeno metà dei loro brani è di questa copia; altrimenti solo i brani ritrovati), poi
+        si reinviano tutti i file; i brani nuovi li manda questo PC, quindi la loro sorgente è certa."""
+        copies = {}
+        order = []
+        for track in tracks:
+            if not track.error:
+                copy = (track.album_key, album_folder(track.path), track.path.suffix.lower())
+                if copy not in copies:
+                    copies[copy] = []
+                    order.append(copy)
+        if self._phone_index is not None:
+            for track in self.tracks:
+                copy = (track.album_key, album_folder(track.path), track.path.suffix.lower())
+                if not track.error and copy in copies:
+                    copies[copy].append(track)
+        row_sizes = {}
+        for item in self.phone_tracks:
+            if item.album_sync_id:
+                row_sizes[item.album_sync_id] = row_sizes.get(item.album_sync_id, 0) + 1
+        plans = []
+        foreign = 0
+        for copy in order:
+            members = copies[copy]
+            found = {}
+            for track in members:
+                _status, phone_track, _linked = self._device_state(track)
+                if phone_track is not None:
+                    found[phone_track.pid] = phone_track
+            per_row = {}
+            for phone_track in found.values():
+                per_row[phone_track.album_sync_id] = per_row.get(phone_track.album_sync_id, 0) + 1
+            rows = []
+            singles = []
+            for phone_track in found.values():
+                row = phone_track.album_sync_id
+                if row and per_row[row] * 2 >= row_sizes.get(row, 0):
+                    if row not in rows:
+                        rows.append(row)
+                else:
+                    singles.append(phone_track.sync_id)
+            removed = 0
+            for item in self.phone_tracks:
+                if item.album_sync_id in rows or (item.sync_id and item.sync_id in singles):
+                    removed += 1
+                    if not item.from_computer:
+                        foreign += 1
+            if members:
+                folder = copy[1]
+                key = album_key(folder, copy[2])
+                name = f"{copy[0][0]} — {copy[0][1]}" if copy[0][1] else Path(folder).name
+                plans.append(WholeAlbum(key, members, rows, singles, name, removed))
+        result = (plans, foreign)
+        return result
+
+    def queue_whole_albums(self, plans: list) -> None:
+        """Ricopia l'album intero da PC a iPhone (WholeAlbum): una voce per album, in attesa. Ad Applica si tolgono
+        dall'iPhone tutti i brani dell'album, si aspetta che l'album sparisca e si reinviano tutti i file del PC."""
+        count = 0
+        for plan in plans:
+            paths = []
+            for track in plan.tracks:
+                paths.append(track.path)
+            self.pending.set_album(plan.key, paths, plan.rows, plan.name, plan.singles)
+            count += len(paths)
+        albums = "1 album" if len(plans) == 1 else f"{len(plans)} album"
+        self.pending_changed(f"Appena aggiunti: {albums} ({songs(count)}) da ricopiare interi da PC a iPhone"
+                             if plans else "")
 
     def browser_menu_entries(self, tracks: list) -> list:
         """Le voci del tasto destro su un artista o un album: le stesse dei brani (pc_entries), per tutti i suoi, e

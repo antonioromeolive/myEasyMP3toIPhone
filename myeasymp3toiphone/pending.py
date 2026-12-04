@@ -23,6 +23,12 @@ Due specie di voci, salvate nella cartella dati (iphone_in_attesa.json):
   (PLAYLIST_DELETE, chiave "playlist:" + il suo sync_id, con "sync_id" e "name"). Anche queste una versione
   precedente le salta.
 
+- per **Ricopia l'album intero da PC a iPhone** (scheda PC): una voce per copia dell'album (ALBUM, chiave
+  "album_intero:" + la cartella dell'album e il formato), con i file del PC ("paths"), le righe dell'album sull'iPhone
+  da togliere ("albums": album_sync_id), i brani da togliere che stanno in altre righe ("tracks": sync_id) e il nome.
+  Ad Applica: si tolgono tutti quei brani, si aspetta che l'album sparisca e si reinviano tutti i file. I file della voce contano come in attesa (get). Anche
+  queste una versione precedente le salta.
+
 Un brano ha al massimo un'azione (Cambia i tag a parte): una nuova voce per lo stesso file toglie quella vecchia.
 Dopo ogni lettura dell'iPhone quelle già fatte, o non più possibili, si tolgono da sole (reconcile,
 reconcile_phone, reconcile_playlists; drop_missing_files per i file del PC che non ci sono più). La versione 1 del
@@ -50,21 +56,39 @@ EDIT = "cambia_tag"
 RING_SEND = "suoneria_invia"
 RING_DELETE = "suoneria_elimina"
 PLAYLIST_DELETE = "playlist_elimina"
+ALBUM = "album_intero"
 FILE_ACTIONS = (SEND, REMOVE, UPDATE, REPLACE)
 PHONE_ACTIONS = (DELETE, EDIT, UPDATE, REPLACE)
 RING_ACTIONS = (RING_SEND, RING_DELETE)
-ACTIONS = (SEND, REMOVE, UPDATE, REPLACE, DELETE, EDIT, RING_SEND, RING_DELETE, PLAYLIST_DELETE)
+ACTIONS = (SEND, REMOVE, UPDATE, REPLACE, DELETE, EDIT, RING_SEND, RING_DELETE, PLAYLIST_DELETE, ALBUM)
 FILE_PREFIX = "file:"
 PHONE_PREFIX = "pid:"
 RING_PREFIX = "suoneria:"
 RING_PHONE_PREFIX = "suoneria_iphone:"
 PLAYLIST_PREFIX = "playlist:"
+ALBUM_PREFIX = "album_intero:"
 EDIT_FIELDS = ("title", "album", "genre", "year", "track_number", "disc_number", "compilation")
 TIME_FORMAT = "%Y-%m-%d %H:%M:%S"     # "at": quando la voce è entrata in coda (come le date del registro)
 
 
 def _now() -> str:
     result = time.strftime(TIME_FORMAT)
+    return result
+
+
+def _numbers(values) -> list:
+    """Gli identificativi (interi diversi da 0) di una lista letta dal file; [] se non è una lista."""
+    result = []
+    if isinstance(values, list):
+        for value in values:
+            if isinstance(value, int) and not isinstance(value, bool) and value:
+                result.append(value)
+    return result
+
+
+def album_key(folder, suffix: str) -> str:
+    """La chiave di Ricopia l'album intero: la cartella dell'album (library.album_folder) e il formato."""
+    result = ALBUM_PREFIX + path_key(folder) + "|" + suffix.lower()
     return result
 
 
@@ -81,7 +105,7 @@ def file_gone(path) -> bool:
 
 def wanted(status: str, action: str) -> bool:
     """La spunta: il brano sarà sull'iPhone dopo Applica?"""
-    if action == SEND:
+    if action in (SEND, ALBUM):
         result = True
     elif action in (REMOVE, DELETE):
         result = False
@@ -198,8 +222,21 @@ class Pending:
                          (key.startswith(RING_PHONE_PREFIX) and action == RING_DELETE))
             good_playlist = (key.startswith(PLAYLIST_PREFIX) and action == PLAYLIST_DELETE and
                              isinstance(entry.get("sync_id"), int) and entry["sync_id"] != 0)
+            good_album = (key.startswith(ALBUM_PREFIX) and action == ALBUM and isinstance(entry.get("paths"), list)
+                          and bool(entry["paths"]))
             if good_ring:
                 self._load_ring_entry(key, entry)
+            elif good_album:
+                paths = []
+                for path in entry["paths"]:
+                    if isinstance(path, str) and path:
+                        paths.append(path)
+                kept = {"action": ALBUM, "paths": paths, "albums": _numbers(entry.get("albums")),
+                        "tracks": _numbers(entry.get("tracks")), "name": str(entry.get("name") or "")}
+                if isinstance(entry.get("at"), str):
+                    kept["at"] = entry["at"]
+                if paths:
+                    self.items[key] = kept
             elif good_playlist:
                 kept = {"action": action, "sync_id": entry["sync_id"], "name": str(entry.get("name") or "")}
                 if isinstance(entry.get("at"), str):
@@ -262,6 +299,11 @@ class Pending:
                     file_key = path_key(item["path"])
                     paths[file_key] = item["action"]
                     keys.setdefault(file_key, []).append(item_key)
+                elif item_key.startswith(ALBUM_PREFIX):       # i file di Ricopia l'album intero
+                    for path in item["paths"]:
+                        file_key = path_key(path)
+                        paths[file_key] = ALBUM
+                        keys.setdefault(file_key, []).append(item_key)
             self._paths_cache = (self._version, (paths, keys))
         result = self._paths_cache[1]
         return result
@@ -360,6 +402,30 @@ class Pending:
                 removed += 1
         return removed
 
+    # ------------------------------------------------------------------ album interi
+
+    def set_album(self, key: str, paths: list, albums: list, name: str, tracks: list = ()) -> None:
+        """Ricopia l'album intero da PC a iPhone (ALBUM): key (album_key()), i file del PC da inviare, gli
+        album_sync_id delle righe dell'album sull'iPhone da togliere prima e i sync_id dei brani da togliere che
+        stanno in altre righe. Le altre azioni sugli stessi file si tolgono (un file ha un'azione sola)."""
+        for path in paths:
+            self._drop_path(path_key(path))
+        self._version += 1
+        self.items.pop(key, None)
+        stored = []
+        for path in paths:
+            stored.append(str(path))
+        numbers = []
+        for album in albums:
+            if album and int(album) not in numbers:
+                numbers.append(int(album))
+        singles = []
+        for sync_id in tracks:
+            if sync_id and int(sync_id) not in singles:
+                singles.append(int(sync_id))
+        self.items[key] = {"action": ALBUM, "paths": stored, "albums": numbers, "tracks": singles, "name": name,
+                           "at": _now()}
+
     # ------------------------------------------------------------------ playlist vuote
 
     def set_playlist(self, playlist, action: str) -> None:
@@ -445,13 +511,15 @@ class Pending:
         self._version += 1
         for key in list(self.items):
             entry = self.items[key]
+            gone = False
             if key.startswith(FILE_PREFIX):
-                path = key[len(FILE_PREFIX):]
-            elif key_pid(key) is not None and entry["action"] in (UPDATE, REPLACE):
-                path = entry.get("path", "")
-            else:
-                path = ""
-            if path and check(path):
+                gone = check(key[len(FILE_PREFIX):])
+            elif key_pid(key) is not None and entry["action"] in (UPDATE, REPLACE) and entry.get("path"):
+                gone = check(entry["path"])
+            elif key.startswith(ALBUM_PREFIX):
+                for path in entry["paths"]:            # un file dell'album spostato: l'album va rifatto da lì
+                    gone = gone or check(path)
+            if gone:
                 del self.items[key]
                 removed += 1
         return removed
