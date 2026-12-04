@@ -19,10 +19,10 @@ from typing import Callable, Optional
 from . import cue
 from .albumcheck import STATUS_ERROR, STATUS_NOT_FOUND, corrected_tags
 from .names import LEVEL_CASE, fold
-from .pending import EDIT_FIELDS
+from .pending import EDIT_FIELDS, PLAYLIST_PREFIX
 from .scan import (
-    FIX_TAGS, KIND_FEW_TRACKS, KIND_ONLINE, ORIGIN_ONLINE, SEVERITY_INFO, SEVERITY_LOW, SEVERITY_ORDER, Fix, Issue,
-    tag_changes_of,
+    FIX_EMPTY_PLAYLISTS, FIX_TAGS, KIND_FEW_TRACKS, KIND_ONLINE, ORIGIN_ONLINE, SEVERITY_INFO, SEVERITY_LOW,
+    SEVERITY_ORDER, Fix, Issue, tag_changes_of,
 )
 from .tags import OLD_TAG_FIELDS, OLD_TAG_NAMES, OLD_TAG_PRESENT, TAG_FIELDS
 
@@ -41,6 +41,10 @@ ONLINE_FIELDS = ("title", "artist", "album_artist", "album", "year", "track_numb
                  "disc_total")
 CUE_FIELDS = ("album_artist", "album", "year")     # per un'immagine CUE (tutto il disco in un file): solo l'album
 FIELD_LABELS = dict(TAG_FIELDS + OLD_TAG_FIELDS)
+PLAYLIST_FIELD = "playlist"       # la riga di una playlist vuota da eliminare dall'iPhone (I5): vuota → eliminata
+FIELD_LABELS[PLAYLIST_FIELD] = "Playlist"
+PLAYLIST_OLD = "vuota"
+PLAYLIST_NEW = "eliminata"
 
 
 # --------------------------------------------------------------------------- cosa si controlla
@@ -217,6 +221,31 @@ class Target:
         return result
 
 
+@dataclass(eq=False)
+class PlaylistTarget:
+    """Una playlist vuota dell'iPhone (phone_library.PhonePlaylist) al posto di un brano, nella riga della sua
+    correzione (I5): solo sull'iPhone, senza file."""
+    playlist: object
+    pc: object = None
+    phone: object = None
+
+    @property
+    def side(self) -> str:
+        result = SIDE_PHONE
+        return result
+
+    @property
+    def name(self) -> str:
+        result = self.playlist.name
+        return result
+
+    @property
+    def key(self) -> str:
+        """Per riconoscere la riga anche nei risultati rifatti."""
+        result = PLAYLIST_PREFIX + str(self.playlist.sync_id)
+        return result
+
+
 @dataclass
 class Row:
     """Una correzione: un campo di un brano (ora → diventa), dal problema numero issue del rapporto."""
@@ -327,6 +356,13 @@ def group_by_album(issues: list, resolve: Callable[[object], Optional[Target]]) 
                             old = getattr(target.scanned.tags, name, None)
                         if differs(old, value):
                             problem.rows.append(Row(target, name, old, value, index, issue.step))
+            if issue.fix.action == FIX_EMPTY_PLAYLISTS:
+                # le playlist vuote (I5): una riga con la casella per playlist, in "Altri problemi"
+                problem = per_album.setdefault(OTHER_KEY, AlbumProblem(index, issue))
+                entries.setdefault(OTHER_KEY, AlbumEntry(OTHER_KEY))
+                for playlist in issue.fix.files:
+                    problem.rows.append(Row(PlaylistTarget(playlist), PLAYLIST_FIELD, PLAYLIST_OLD, PLAYLIST_NEW,
+                                            index, issue.step))
         fixed_in = []
         for key, problem in per_album.items():
             if problem.rows:
@@ -337,7 +373,8 @@ def group_by_album(issues: list, resolve: Callable[[object], Optional[Target]]) 
                 problem.elsewhere = fixed_in
             entries[key].problems.append(problem)
     result = []
-    for key in sorted(entries, key=lambda k: (k == OTHER_KEY, SEVERITY_ORDER.get(entries[k].severity, 3),
+    # dal più grave; "Altri problemi" con la sua gravità (prima delle sole informazioni), dopo gli album uguali
+    for key in sorted(entries, key=lambda k: (SEVERITY_ORDER.get(entries[k].severity, 3), k == OTHER_KEY,
                                               k[0].lower(), k[1].lower())):
         result.append(entries[key])
     return result
@@ -378,6 +415,7 @@ class ApplyPlan:
     #                                               dai file del PC (le copie per l'iPhone ne sono già senza)
     conflicts: list = field(default_factory=list)  # [(brano, campo, [valori])]: correzioni diverse dello stesso campo
     #                                                dallo stesso passo delle regole (vale l'ultima)
+    playlists: list = field(default_factory=list)  # [PhonePlaylist]: playlist vuote da eliminare dall'iPhone (I5)
 
     def count(self, side: str) -> int:
         if side == SIDE_PHONE:
@@ -404,7 +442,7 @@ def _edit_value(name: str, value):
 def plan_apply(rows: list) -> ApplyPlan:
     """Le correzioni scelte (Row), unite per brano, divise per parte. Due correzioni dello stesso campo: vince quella
     del passo delle regole che viene dopo (Row.step: ha già visto l'altra come fatta); dallo stesso passo, l'ultima, e
-    il piano lo dice (conflicts)."""
+    il piano lo dice (conflicts). Le righe delle playlist vuote (I5) vanno in plan.playlists."""
     merged = []
     values_of = {}
     step_of = {}
@@ -413,12 +451,15 @@ def plan_apply(rows: list) -> ApplyPlan:
     clashes = {}
     for row in sorted(rows, key=lambda r: r.step):
         key = id(row.target)
-        if key not in values_of:
+        if key not in values_of and not isinstance(row.target, PlaylistTarget):
             values_of[key] = {}
             step_of[key] = {}
             old_of[key] = []
             merged.append(row.target)
-        if row.name in OLD_TAG_NAMES:
+        if isinstance(row.target, PlaylistTarget):
+            if row.target.playlist not in plan.playlists:
+                plan.playlists.append(row.target.playlist)
+        elif row.name in OLD_TAG_NAMES:
             if row.name not in old_of[key]:
                 old_of[key].append(row.name)
         else:

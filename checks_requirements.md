@@ -466,10 +466,13 @@ un album può essere incompleto (pochi brani di una raccolta, tutti dello stesso
 
 **I5 (04/12/2026) — Playlist vuote sull'iPhone.** Le playlist messe da un computer (le ♪ di *Playlist per
 artista*, CopyTrans, iTunes) che non hanno più brani: un problema solo per tutte (`scan.detect_empty_playlists`,
-casella *File*), in *Altri problemi*, con tutte le playlist dell'iPhone anche se si controlla una selezione. Si
-tolgono dal tasto destro sul problema: voci `PLAYLIST_DELETE` della coda, che partono con *Applica*
-(`phone_actions.delete_empty_playlists`, che sul database appena scaricato salta una playlist non più vuota). Quelle
-fatte sul telefono non si segnalano: un computer non le può cancellare.
+casella *File*), in *Altri problemi*, con tutte le playlist dell'iPhone anche se si controlla una selezione. È una
+correzione automatica: una riga spuntata per playlist (`check_flow.PlaylistTarget`, campo *Playlist*, vuota →
+eliminata); *Applica le correzioni scelte* (`ApplyPlan.playlists`) ne fa voci `PLAYLIST_DELETE` della coda, che
+partono con *Applica* (`phone_actions.delete_empty_playlists`, che sul database appena scaricato salta una playlist
+non più vuota). Si può anche dalla scheda iPhone, *Strumenti → Elimina dall'iPhone le playlist vuote*. Quelle fatte
+sul telefono non si segnalano: un computer non le può cancellare. *Altri problemi* sta nell'elenco dei risultati
+secondo la sua gravità, come un album (non più sempre in fondo, dopo le informazioni).
 
 Controllo dell'iPhone (in attesa della fase iPhone): anche I2 (album con meno brani sull'iPhone che sul PC) è
 un'informazione; I1 (tag diversi tra PC e iPhone) è un problema per album, non uno solo per tutta la musica.

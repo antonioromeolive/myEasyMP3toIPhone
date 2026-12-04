@@ -59,9 +59,10 @@ def test_results_by_album_and_the_side_of_each_track():
                                                                   "Solo sull'iPhone", "d", ["A — B — C"],
                                                                   rule_id="I3")],
                                         lambda path: targets.get(str(path)))
-    assert [entry.title for entry in entries] == ["Cantante Finto — Secondo", "Cantante Finto — Primo",
-                                                  "Altri problemi"]         # il più grave prima, gli altri in fondo
-    secondo, primo, _other = entries
+    # il più grave prima; "Altri problemi" con la sua gravità (qui media), non sempre in fondo
+    assert [entry.title for entry in entries] == ["Cantante Finto — Secondo", "Altri problemi",
+                                                  "Cantante Finto — Primo"]
+    secondo, _other, primo = entries
     assert len(secondo.problems) == 2 and secondo.side == check_flow.SIDE_PC
     assert primo.side == check_flow.SIDE_MIXED                             # un brano collegato, uno solo sul PC
     rows = primo.rows()

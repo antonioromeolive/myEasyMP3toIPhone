@@ -188,6 +188,62 @@ def _playlists():
     return result
 
 
+def test_empty_playlists_are_an_automatic_fix():
+    """I5 nei risultati: una riga con la casella per playlist (vuota → eliminata), che Applica le correzioni scelte
+    mette nel piano; "Altri problemi" sta con la sua gravità, prima degli album con sole informazioni."""
+    from myeasymp3toiphone import check_flow, scan
+    from myeasymp3toiphone.library import Track
+    from pathlib import Path
+    track = Track(path=Path("C:/Musica/A/01.mp3"), tags=TrackTags(title="Uno", album="Primo", album_artist="Rosa"))
+    target = check_flow.Target(track, pc=track)
+    information = scan.Issue(scan.KIND_FEW_TRACKS, scan.SEVERITY_INFO, "Primo: 1 brano", "d", [track.path],
+                             rule_id="R9.1")
+    issues = [information] + scan.detect_empty_playlists(_playlists())
+    entries = check_flow.group_by_album(issues, lambda path: target if str(path) == str(track.path) else None)
+    assert [entry.title for entry in entries] == ["Altri problemi", "Rosa — Primo"]
+    rows = entries[0].rows()
+    assert [(row.target.name, row.name, row.old, row.new) for row in rows] == [
+        ("♪ Rosa Neri", "playlist", "vuota", "eliminata"), ("Album X", "playlist", "vuota", "eliminata")]
+    assert all(row.target.side == check_flow.SIDE_PHONE for row in rows)
+    plan = check_flow.plan_apply(rows)
+    assert [playlist.sync_id for playlist in plan.playlists] == [11, 22]
+    assert plan.pc == [] and plan.phone == [] and plan.blocked == []
+
+
+def test_empty_playlists_go_pending_with_apply_the_chosen_fixes(monkeypatch):
+    """Nella vista dei risultati: "automatica (2)", le righe spuntate; Applica le correzioni scelte le mette in
+    attesa; la riga tolta dalla casella resta sull'iPhone."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+    from myeasymp3toiphone import check_flow, scan
+    from myeasymp3toiphone.gui import check_results
+    from myeasymp3toiphone.gui.check_results import COL_FIX, COL_NAME, COL_NEW, CheckResultsView
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    app = QApplication.instance() or QApplication([])
+    issues = scan.detect_empty_playlists(_playlists())
+    entries = check_flow.group_by_album(issues, lambda path: None)
+    window = MainWindow()
+    try:
+        report = scan.ScanReport(target="prova", issues=issues, tracks_scanned=1, albums_scanned=1)
+        view = CheckResultsView(window.scan_launcher, report, entries, None, {}, check_flow.SIDE_PHONE)
+        problem = view.tree.topLevelItem(0).child(0)
+        assert problem.text(COL_FIX) == "automatica (2)"
+        assert [item.checkState(COL_NAME) for item in view._row_items] == [Qt.Checked, Qt.Checked]
+        assert view._row_items[0].text(COL_NEW) == "eliminata"
+        view._row_items[1].setCheckState(COL_NAME, Qt.Unchecked)            # "Album X" resta
+        monkeypatch.setattr(check_results.ApplyDestinationsDialog, "exec", lambda dialog: True)
+        view.apply_button.click()
+        app.processEvents()
+        assert [job.phone.sync_id for job in window.pending_jobs()] == [11]
+        assert view._row_items[0].isHidden()
+        view.close()
+    finally:
+        window._exit_checked = True
+        window.close()
+
+
 def test_empty_playlists_are_a_problem_of_the_iphone_checks():
     from myeasymp3toiphone import scan
     from myeasymp3toiphone.accepted import TYPE_LABELS
@@ -316,6 +372,41 @@ def test_empty_playlists_through_the_window():
         assert window.pending.total() == 2
         window.set_phone_tracks(phone, "iPhone di prova", [_playlists()[3]])    # cancellate: escono dalla coda
         assert window.pending.total() == 0
+    finally:
+        window._exit_checked = True
+        window.close()
+
+
+def _tool_actions(panel) -> dict:
+    panel._fill_tools()
+    result = {}
+    for action in panel._tools.actions():
+        if "playlist vuot" in action.text():
+            result[action.text()] = action
+    return result
+
+
+def test_empty_playlists_from_the_tools_menu():
+    """Scheda iPhone, menu Strumenti: Elimina dall'iPhone le playlist vuote, senza passare dai Controlli; quelle già
+    in attesa non si contano di nuovo."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    QApplication.instance() or QApplication([])
+    window = MainWindow()
+    try:
+        panel = window.iphone_panel
+        window.phone_playlists = None
+        actions = _tool_actions(panel)
+        assert list(actions) == ["Elimina dall'iPhone le playlist vuote: leggi prima l'iPhone"]
+        window.set_phone_tracks([_track("Uno", "Rosa Neri", "Primo")], "iPhone di prova", _playlists())
+        actions = _tool_actions(panel)
+        action = actions["Elimina dall'iPhone le 2 playlist vuote (in attesa)"]
+        assert action.isEnabled()
+        action.trigger()
+        assert sorted(job.phone.sync_id for job in window.pending_jobs()) == [11, 22]
+        assert list(_tool_actions(panel)) == ["Elimina dall'iPhone le playlist vuote: nessuna"]
     finally:
         window._exit_checked = True
         window.close()

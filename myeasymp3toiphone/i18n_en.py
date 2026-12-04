@@ -4410,14 +4410,14 @@ CATALOG = {
         "{0} empty playlists",
     "playlist vuota, messa da un computer":
         "empty playlist, put by a computer",
+    "Elimina dall'iPhone le playlist vuote: leggi prima l'iPhone":
+        "Delete the empty playlists from the iPhone: read the iPhone first",
+    "Elimina dall'iPhone le playlist vuote: nessuna":
+        "Delete the empty playlists from the iPhone: none",
     "Elimina dall'iPhone la playlist vuota (in attesa)":
         "Delete the empty playlist from the iPhone (pending)",
     "Elimina dall'iPhone le {0} playlist vuote (in attesa)":
         "Delete the {0} empty playlists from the iPhone (pending)",
-    "Vanno in attesa (barra blu in alto) e partono con Applica; una playlist che nel frattempo ha di nuovo dei brani "
-    "non si cancella":
-        "They go pending (blue bar at the top) and start with Apply; a playlist that meanwhile has tracks again is "
-        "not deleted",
     "playlist vuota eliminata dall'iPhone":
         "empty playlist deleted from the iPhone",
     "playlist vuote eliminate dall'iPhone":
@@ -4468,10 +4468,18 @@ CATALOG = {
         "it was not put by a computer: the iPhone does not let it be removed (the album keeps its old name)",
     "Elimina dall'iPhone le playlist vuote (in attesa, parte con Applica)":
         "Delete the empty playlists from the iPhone (pending, starts with Apply)",
-    "Tasto destro sul problema → Elimina dall'iPhone le playlist vuote: vanno in attesa (barra blu in alto) e "
-    "partono con Applica, dove ognuna si toglie con la ✕. Una playlist che nel frattempo ha di nuovo dei brani non "
-    "si cancella. I brani dell'iPhone e i file del PC non cambiano.":
-        "Right click on the problem → Delete the empty playlists from the iPhone: they go pending (blue bar at the "
-        "top) and start with Apply, where each one can be removed with the ✕. A playlist that meanwhile has tracks "
-        "again is not deleted. The iPhone tracks and the PC files do not change.",
+    "Correzione automatica: Applica le correzioni scelte mette le playlist spuntate in attesa (barra blu in "
+    "alto) e partono con Applica, dove ognuna si toglie con la ✕. Una playlist che nel frattempo ha di nuovo "
+    "dei brani non si cancella. I brani dell'iPhone e i file del PC non cambiano.":
+        "Automatic fix: Apply the chosen fixes puts the ticked playlists pending (blue bar at the top) and they "
+        "start with Apply, where each one can be removed with the ✕. A playlist that meanwhile has tracks again is "
+        "not deleted. The iPhone tracks and the PC files do not change.",
+    "Elimina dall'iPhone, in attesa (parte con Applica). Una playlist che nel frattempo ha di nuovo dei brani non "
+    "si cancella.":
+        "Delete from the iPhone, pending (starts with Apply). A playlist that meanwhile has tracks again is not "
+        "deleted.",
+    "vuota":
+        "empty",
+    "eliminata":
+        "deleted",
 }

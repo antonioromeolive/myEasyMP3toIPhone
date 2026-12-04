@@ -1319,9 +1319,10 @@ def detect_phantoms(phone_tracks: list) -> list:
 
 def detect_empty_playlists(phone_playlists: Optional[list]) -> list:
     """Le playlist vuote dell'iPhone messe da un computer (questo programma, CopyTrans, iTunes), un problema solo per
-    tutte: restano quando i loro brani vengono eliminati. Si tolgono dal tasto destro sul problema (in attesa, partono
-    con Applica). Quelle fatte sul telefono il computer non le può cancellare: non si segnalano. phone_playlists None
-    (le playlist non sono state lette): niente."""
+    tutte: restano quando i loro brani vengono eliminati. Una correzione automatica: nei risultati una riga con la
+    casella per playlist (check_flow.PlaylistTarget), che Applica le correzioni scelte mette in attesa. Quelle fatte sul
+    telefono il computer non le può cancellare: non si segnalano. phone_playlists None (le playlist non sono state
+    lette): niente."""
     from .phone_library import empty_computer_playlists
     empty = empty_computer_playlists(phone_playlists)
     issues = []
@@ -1938,9 +1939,9 @@ ADVICE = {
     "I3": _ONLY_ON_DEVICE,
     "I4": "Scheda iPhone: Mostra → \"Senza file sull'iPhone (fantasmi)\", seleziona i brani, Elimina dall'iPhone e "
           "Applica.",
-    "I5": "Tasto destro sul problema → Elimina dall'iPhone le playlist vuote: vanno in attesa (barra blu in alto) e "
-          "partono con Applica, dove ognuna si toglie con la ✕. Una playlist che nel frattempo ha di nuovo dei brani "
-          "non si cancella. I brani dell'iPhone e i file del PC non cambiano.",
+    "I5": "Correzione automatica: Applica le correzioni scelte mette le playlist spuntate in attesa (barra blu in "
+          "alto) e partono con Applica, dove ognuna si toglie con la ✕. Una playlist che nel frattempo ha di nuovo "
+          "dei brani non si cancella. I brani dell'iPhone e i file del PC non cambiano.",
     "W1": "Se i brani ti servono, aggiungili alla cartella dell'album. Se l'edizione trovata non è la tua, Dettagli "
           "della verifica online per sceglierne un'altra.",
     "W2": "Applica le correzioni scelte scrive i tag del catalogo. Controlla prima l'edizione (Dettagli della verifica "

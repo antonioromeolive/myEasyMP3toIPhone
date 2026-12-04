@@ -207,7 +207,7 @@ suggerimento sull'intestazione dice di quando è l'elenco).
 
 **Tutto ciò che cambia l'iPhone va in attesa**: *Copia da PC a iPhone*, *Ricopia da PC a iPhone*, *Usa i tag da PC a
 iPhone*, *Cambia i tag sull'iPhone*, *Elimina dall'iPhone*, le spunte della colonna *iPhone*, *Copia i brani mancanti
-degli album*, *Ricopia le copertine* ed *Elimina dall'iPhone le playlist vuote* (Controlli). Si mettono in attesa anche a iPhone scollegato; non parte niente finché non
+degli album*, *Ricopia le copertine* ed *Elimina dall'iPhone le playlist vuote* (Strumenti della scheda iPhone, Controlli). Si mettono in attesa anche a iPhone scollegato; non parte niente finché non
 premi **Applica**. Restano immediati, con la loro conferma, solo i comandi che non cambiano l'iPhone o che lo
 cambiano in blocco con un'anteprima: *Copia da iPhone a PC*, *Usa i tag da iPhone a PC*, le associazioni e *Playlist
 per artista*.
@@ -694,9 +694,11 @@ Tutte vanno **in attesa** e partono con **Applica** (vedi [Le azioni in attesa](
     telefono che va, prima di farlo davvero. La volta dopo si cancella con le altre.
   Dopo un *Ricopia* non serve rifarle: le playlist messe da un computer si rifanno da sole con i brani nuovi.
 - **Playlist vuote.** Una playlist messa da un computer resta sull'iPhone anche quando i suoi brani sono stati
-  eliminati. I *Controlli* dell'iPhone (casella *File: vecchi tag e formati*) le segnalano tutte insieme
-  (*N playlist vuote sull'iPhone*, in *Altri problemi*), qualunque sia la selezione: tasto destro sul problema →
-  **Elimina dall'iPhone le playlist vuote**, che vanno in attesa e partono con *Applica*. Al momento di *Applica* il
+  eliminati. Scheda iPhone, menu **Strumenti** → **Elimina dall'iPhone le N playlist vuote (in attesa)**, poi
+  *Applica*. Le segnalano anche i *Controlli* dell'iPhone (casella *File: vecchi tag e formati*), tutte insieme
+  (*N playlist vuote sull'iPhone*, in *Altri problemi*), qualunque sia la selezione: è una correzione automatica,
+  una riga spuntata per playlist (vuota → eliminata); **Applica le correzioni scelte** le mette in attesa e partono
+  con *Applica*. *Altri problemi* sta nell'elenco secondo la sua gravità, come gli album. Al momento di *Applica* il
   programma riguarda il database dell'iPhone: una playlist che nel frattempo ha di nuovo dei brani non si cancella.
   Quelle fatte sul telefono non si segnalano (un computer non le può cancellare). Per saperlo il programma legge le
   playlist a ogni lettura dell'iPhone e le ricorda nell'elenco salvato (`iphone_musica.json`).

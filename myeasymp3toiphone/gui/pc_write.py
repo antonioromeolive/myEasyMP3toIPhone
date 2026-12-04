@@ -30,8 +30,8 @@ def shown_value(name: str, value) -> str:
     """Un valore come si mostra: "" per un tag vuoto, sì/no per la compilation."""
     if name == "compilation":
         result = "sì" if value else "no"
-    elif name in OLD_TAG_NAMES:
-        result = tr(str(value))                  # un vecchio tag: c'è / tolto
+    elif name in OLD_TAG_NAMES or name == "playlist":
+        result = tr(str(value))                  # un vecchio tag: c'è / tolto; una playlist vuota: vuota / eliminata
     elif value is None:
         result = ""
     else:

@@ -22,7 +22,9 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
-from ..check_flow import FIELD_LABELS, OTHER_KEY, SIDE_BOTH, SIDE_LABELS, SIDE_PC, SIDE_PHONE, plan_apply
+from ..check_flow import (
+    FIELD_LABELS, OTHER_KEY, SIDE_BOTH, SIDE_LABELS, SIDE_PC, SIDE_PHONE, PlaylistTarget, plan_apply,
+)
 from ..i18n import tr
 from ..overlay import path_key
 from ..pending import UPDATE
@@ -157,6 +159,13 @@ class ApplyDestinationsDialog(QDialog):
             box_layout.addWidget(_gray("Cambia i tag sull'iPhone, in attesa (parte con Applica). Sul PC non c'è niente "
                                        "da cambiare."))
             layout.addWidget(group)
+        if plan.playlists:
+            count = len(plan.playlists)
+            group = QGroupBox("1 playlist vuota sull'iPhone" if count == 1 else f"{count} playlist vuote sull'iPhone")
+            box_layout = QVBoxLayout(group)
+            box_layout.addWidget(_gray("Elimina dall'iPhone, in attesa (parte con Applica). Una playlist che nel "
+                                       "frattempo ha di nuovo dei brani non si cancella."))
+            layout.addWidget(group)
         if plan.blocked:
             lines = []
             for name, reason in plan.blocked[:8]:
@@ -206,8 +215,11 @@ def _item(columns: int, texts: dict) -> QTreeWidgetItem:
 
 
 def _row_key(row) -> tuple:
-    """Una correzione, riconoscibile anche nei risultati rifatti: il file, il campo, il valore nuovo."""
-    result = (str(row.target.scanned.path), row.name, repr(row.new))
+    """Una correzione, riconoscibile anche nei risultati rifatti: il file (o la playlist), il campo, il valore nuovo."""
+    if isinstance(row.target, PlaylistTarget):
+        result = (row.target.key, row.name, repr(row.new))
+    else:
+        result = (str(row.target.scanned.path), row.name, repr(row.new))
     return result
 
 
@@ -628,7 +640,6 @@ class CheckResultsView(QWidget):
         menu.addSeparator()
         self._accept_entries(menu)
         self._trash_entries(menu)
-        self._playlist_entries(menu)
         # i brani scelti (di un problema o di un album: tutti i suoi): Copia negli appunti come nelle schede PC e
         # iPhone (titoli, artisti, album, i file del PC), aprire la cartella
         from .file_actions import add_section, track_texts
@@ -672,27 +683,6 @@ class CheckResultsView(QWidget):
                                               "di Windows")
                             action.triggered.connect(
                                 lambda _checked=False, chosen=paths, issue=problem.issue: self._trash_copy(chosen, issue))
-
-    def _playlist_entries(self, menu) -> None:
-        """Per le playlist vuote dell'iPhone (I5) scelte nei risultati: Elimina dall'iPhone le playlist vuote, in
-        attesa come ogni scrittura sull'iPhone (partono con Applica, dove ognuna si toglie con la ✕)."""
-        from ..scan import FIX_EMPTY_PLAYLISTS
-        chosen = []
-        for item in self.tree.selectedItems():
-            if item.data(COL_NAME, KIND_ROLE) == ROW_PROBLEM:
-                _entry_index, problem = self._problems[item.data(COL_NAME, REF_ROLE)]
-                fix = problem.issue.fix
-                if fix is not None and fix.action == FIX_EMPTY_PLAYLISTS and not problem.accepted:
-                    for playlist in fix.files:
-                        if playlist not in chosen:
-                            chosen.append(playlist)
-        if chosen:
-            text = ("Elimina dall'iPhone la playlist vuota (in attesa)" if len(chosen) == 1 else
-                    f"Elimina dall'iPhone le {len(chosen)} playlist vuote (in attesa)")
-            action = menu.addAction(text)
-            action.setToolTip("Vanno in attesa (barra blu in alto) e partono con Applica; una playlist che nel "
-                              "frattempo ha di nuovo dei brani non si cancella")
-            action.triggered.connect(lambda _checked=False: self.window.queue_empty_playlists(chosen))
 
     def _trash_copy(self, paths: list, issue) -> None:
         """Sposta nel Cestino di Windows i file di una copia doppia, dopo l'elenco e la conferma; poi Rileggi."""
@@ -828,7 +818,8 @@ class CheckResultsView(QWidget):
             else:
                 found = list(self.entries[item.data(COL_NAME, REF_ROLE)].targets)
             for target in found:
-                if target not in result:
+                # una playlist vuota (I5) non è un brano: niente da mostrare o copiare
+                if target not in result and not isinstance(target, PlaylistTarget):
                     result.append(target)
         return result
 
@@ -1028,6 +1019,8 @@ class CheckResultsView(QWidget):
             window.queue_pairs(plan.linked, UPDATE)
         if plan.phone:
             window.queue_edit_values(plan.phone)
+        if plan.playlists:
+            window.queue_empty_playlists(plan.playlists)
         linked_ids = set()
         for _item, track in plan.linked:
             linked_ids.add(id(track))

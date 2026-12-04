@@ -742,6 +742,7 @@ class IPhonePanel(QWidget):
             None,
             ("Rifai le playlist per artista sull'iPhone…", self._connected and not self._window.runner.is_busy,
              self._plan_playlists),
+            self._empty_playlists_entry(),
         ]
         for row in rows:
             if row is None:
@@ -752,6 +753,26 @@ class IPhonePanel(QWidget):
                 action.setEnabled(enabled and slot is not None)
                 if slot is not None:
                     action.triggered.connect(slot)
+
+    def _empty_playlists_entry(self) -> tuple:
+        """Strumenti: Elimina dall'iPhone le playlist vuote messe da un computer (come I5 dei Controlli), in attesa;
+        quelle già in attesa non si contano di nuovo."""
+        from ..phone_library import empty_computer_playlists
+        window = self._window
+        chosen = []
+        for playlist in empty_computer_playlists(window.phone_playlists):
+            if not window.pending.playlist_action(playlist.sync_id):
+                chosen.append(playlist)
+        if window.phone_playlists is None:
+            result = ("Elimina dall'iPhone le playlist vuote: leggi prima l'iPhone", False, None)
+        elif not chosen:
+            result = ("Elimina dall'iPhone le playlist vuote: nessuna", False, None)
+        else:
+            text = ("Elimina dall'iPhone la playlist vuota (in attesa)" if len(chosen) == 1 else
+                    f"Elimina dall'iPhone le {len(chosen)} playlist vuote (in attesa)")
+            result = (text, not window.runner.is_busy,
+                      lambda _checked=False: window.queue_empty_playlists(chosen))
+        return result
 
     def set_phone_tracks(self, tracks: list, note: str) -> None:
         """L'elenco da mostrare (letto ora dall'iPhone o salvato l'ultima volta); note dice da dove viene."""
