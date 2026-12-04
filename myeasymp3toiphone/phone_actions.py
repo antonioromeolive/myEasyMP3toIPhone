@@ -1042,21 +1042,26 @@ BATCH_PLAYLISTS = 100     # playlist create o cancellate per sessione
 class PlaylistReport:
     created: list = field(default_factory=list)      # nomi delle playlist create
     deleted: list = field(default_factory=list)      # nomi delle playlist cancellate
+    deleted_ids: list = field(default_factory=list)  # i loro sync_id
     skipped: list = field(default_factory=list)      # (nome, motivo)
     errors: list = field(default_factory=list)       # (che cosa, errore)
     sessions: int = 0
     cancelled: bool = False
 
 
-def _playlist_operations(batch: list, snapshot: _Snapshot, folder: Path, report: PlaylistReport) -> tuple:
+def _playlist_operations(batch: list, snapshot: _Snapshot, folder: Path, report: PlaylistReport,
+                         only_empty: bool = False) -> tuple:
     """Le operazioni di un gruppo [(crea?, playlist)], controllate sul database appena scaricato: (operazioni,
-    [(crea?, nome)])."""
+    [(crea?, nome, sync_id)]). only_empty: si cancellano solo le playlist ancora vuote."""
     from .phone_library import DATABASE_NAME, container_ids, read_playlists
     used = container_ids(folder / DATABASE_NAME)
     deletable = set()
+    not_empty = set()
     for playlist in read_playlists(folder / DATABASE_NAME):
         if playlist.from_computer:
             deletable.add(playlist.sync_id)
+            if playlist.count:
+                not_empty.add(playlist.sync_id)
     operations = []
     names = []
     for create, playlist in batch:
@@ -1067,19 +1072,22 @@ def _playlist_operations(batch: list, snapshot: _Snapshot, folder: Path, report:
                     members.append(sync_id)
             if members:
                 operations.append(phone_sync.insert_playlist(_Snapshot._fresh(used), playlist.name, members, _now()))
-                names.append((True, playlist.name))
+                names.append((True, playlist.name, 0))
             else:
                 report.skipped.append((playlist.name, "nessuno dei suoi brani è più sull'iPhone"))
+        elif only_empty and playlist.sync_id in not_empty:
+            report.skipped.append((playlist.name, "non è più vuota: non si cancella"))
         elif playlist.sync_id in deletable:
             operations.append(phone_sync.delete_playlist(playlist.sync_id))
-            names.append((False, playlist.name))
+            names.append((False, playlist.name, playlist.sync_id))
         else:
             report.skipped.append((playlist.name, "non è più sull'iPhone"))
     result = (operations, names)
     return result
 
 
-async def _playlist_batches(steps: list, progress: Optional[ProgressFn], cancel, report: PlaylistReport) -> None:
+async def _playlist_batches(steps: list, progress: Optional[ProgressFn], cancel, report: PlaylistReport,
+                            only_empty: bool = False) -> None:
     work = Path(tempfile.mkdtemp(prefix="myEasyMP3toIPhone_playlist_"))
     lockdown = await iphone._open_lockdown()
     try:
@@ -1090,15 +1098,16 @@ async def _playlist_batches(steps: list, progress: Optional[ProgressFn], cancel,
             if progress is not None:
                 progress(start, len(steps), f"playlist: {start} di {len(steps)}")
             snapshot = await _snapshot(lockdown, work)
-            operations, names = _playlist_operations(batch, snapshot, work, report)
+            operations, names = _playlist_operations(batch, snapshot, work, report, only_empty)
             if operations:
                 try:
                     await _run(lockdown, snapshot, operations, [], report)
-                    for create, name in names:
+                    for create, name, sync_id in names:
                         if create:
                             report.created.append(name)
                         else:
                             report.deleted.append(name)
+                            report.deleted_ids.append(sync_id)
                 except PhoneSyncError as exc:
                     failed = True
                     report.errors.append((f"{len(operations)} playlist", str(exc)))
@@ -1125,3 +1134,30 @@ def rebuild_playlists(create: list, delete: list, progress: Optional[ProgressFn]
     if steps:
         iphone._run(_playlist_batches(steps, progress, cancel, report))
     return report
+
+
+def delete_empty_playlists(items: list, progress: Optional[ProgressFn] = None,
+                           cancel: Optional[threading.Event] = None) -> ActionReport:
+    """Applica: cancella le playlist vuote messe da un computer, items [(chiave della coda, PhonePlaylist)] (Controlli
+    dell'iPhone, I5). Una playlist che nel frattempo ha dei brani non si cancella. report.done_keys: le chiavi delle
+    playlist cancellate davvero."""
+    result = ActionReport()
+    steps = []
+    key_of = {}
+    for key, playlist in items:
+        if playlist.from_computer:
+            steps.append((False, playlist))
+            key_of[playlist.sync_id] = key
+        else:
+            result.skipped.append((playlist.name, "fatta sul telefono: il computer non la può cancellare"))
+    if steps:
+        report = PlaylistReport()
+        iphone._run(_playlist_batches(steps, progress, cancel, report, only_empty=True))
+        for sync_id in report.deleted_ids:
+            if sync_id in key_of:
+                result.done_keys.append(key_of[sync_id])
+        result.skipped += report.skipped
+        result.errors += report.errors
+        result.sessions += report.sessions
+        result.cancelled = report.cancelled
+    return result

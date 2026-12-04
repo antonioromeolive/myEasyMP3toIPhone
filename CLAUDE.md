@@ -57,7 +57,8 @@ Copia, Ricopia, Usa i tag da PC a iPhone, Cambia i tag, Elimina (e le spunte del
 `apply_dialog.ApplyDialog` (ogni azione si toglie con la ✕). Una nuova azione verso l'iPhone segue la stessa strada:
 mai una scrittura sull'iPhone direttamente da un menu. Così anche le suonerie: *Invia come suoneria* ed *Elimina
 dall'iPhone* della scheda Suonerie sono voci `RING_SEND` / `RING_DELETE` della stessa coda, e partono con Applica
-(`phone_ringtones.apply_ringtones`: una sessione che chiede solo la classe Ringtone, mai Media). Restano immediati, con la loro conferma: Copia da iPhone a PC,
+(`phone_ringtones.apply_ringtones`: una sessione che chiede solo la classe Ringtone, mai Media). Così anche le
+playlist vuote dei Controlli (I5): voci `PLAYLIST_DELETE`, cancellate ad Applica solo se ancora vuote. Restano immediati, con la loro conferma: Copia da iPhone a PC,
 Usa i tag da iPhone a PC, le associazioni (solo il registro), Playlist per artista (anteprima e prova). I nomi delle
 azioni dicono il verso a parole ("da PC a iPhone", "da iPhone a PC").
 

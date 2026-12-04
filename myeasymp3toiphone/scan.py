@@ -91,6 +91,7 @@ ORIGIN_AI = "AI"
 ORIGIN_ONLINE = "online"
 
 FIX_TAGS = "tags"            # modifiche dei tag: restano in sospeso (overlay), i file sul PC non cambiano
+FIX_EMPTY_PLAYLISTS = "playlist_vuote"   # Fix.files: le PhonePlaylist vuote da eliminare dall'iPhone (in attesa)
 
 VARIOUS_ARTISTS = "Artisti Vari"      # con le iniziali maiuscole (D-1), come quello che l'iPhone ha già
 DISC_MARKER = re.compile(r"[\s\-–,:]*[\(\[]?\s*(?:disc|disco|disk|cd)\s*(\d{1,2})\s*[\)\]]?\s*$", re.IGNORECASE)
@@ -110,7 +111,7 @@ CHECK_DUPLICATES = "duplicati"
 CHECKS = (
     (CHECK_FILES, "File: vecchi tag e formati",
      "MP3 con un vecchio tag ID3v1 diverso o un tag APE; file che non sono MP3, FLAC o M4A; sull'iPhone, brani con "
-     "tag diversi da quelli del PC"),
+     "tag diversi da quelli del PC e playlist vuote"),
     (CHECK_FEW, "Album con pochi brani o numeri sbagliati",
      "numeri di traccia mancanti, meno brani del totale dichiarato, album di 1-2 brani, numeri di disco mancanti, "
      "totali diversi tra i brani"),
@@ -1316,6 +1317,31 @@ def detect_phantoms(phone_tracks: list) -> list:
     return issues
 
 
+def detect_empty_playlists(phone_playlists: Optional[list]) -> list:
+    """Le playlist vuote dell'iPhone messe da un computer (questo programma, CopyTrans, iTunes), un problema solo per
+    tutte: restano quando i loro brani vengono eliminati. Si tolgono dal tasto destro sul problema (in attesa, partono
+    con Applica). Quelle fatte sul telefono il computer non le può cancellare: non si segnalano. phone_playlists None
+    (le playlist non sono state lette): niente."""
+    from .phone_library import empty_computer_playlists
+    empty = empty_computer_playlists(phone_playlists)
+    issues = []
+    if empty:
+        names = []
+        for playlist in sorted(empty, key=lambda item: item.name.lower()):
+            names.append(playlist.name)
+        title = "1 playlist vuota sull'iPhone" if len(empty) == 1 else f"{len(empty)} playlist vuote sull'iPhone"
+        issues.append(Issue(
+            KIND_NOT_UPDATED, SEVERITY_LOW, title,
+            "Playlist messe da un computer (Playlist per artista di questo programma, CopyTrans, iTunes) che non "
+            "contengono più nessun brano: di solito i loro brani sono stati eliminati o ricopiati. Nell'app Musica "
+            "restano come voci vuote. Le playlist fatte sul telefono non si contano: il computer non le può "
+            "cancellare.", names,
+            Fix(FIX_EMPTY_PLAYLISTS, "Elimina dall'iPhone le playlist vuote (in attesa, parte con Applica)",
+                files=list(empty)),
+            rule_id="I5"))
+    return issues
+
+
 def compare_with_library(phone_tracks: list, library_tracks: list, links: Optional[dict] = None) -> list:
     """La musica dell'app Musica dell'iPhone (phone_library.PhoneTrack) confrontata con la Libreria del PC, come la
     scheda PC: prima il registro della provenienza (links: quel file è quel brano), poi artista, album e titolo. Senza
@@ -1687,7 +1713,7 @@ def scan_tracks(tracks: list, target: str, provider=None, check_files: bool = Tr
                 ai_skip: Optional[Callable[[tuple], bool]] = None,
                 album_context: Optional[list] = None,
                 fingerprint_fn: Optional[Callable[[], dict]] = None,
-                phone_links: Optional[dict] = None) -> ScanReport:
+                phone_links: Optional[dict] = None, phone_playlists: Optional[list] = None) -> ScanReport:
     """Il controllo: le regole dei controlli scelti (checks), poi l'AI se c'è un fornitore. Con phone_tracks (la
     musica dell'app Musica, i cui brani sono anche tracks) è dell'iPhone, confrontato con library_tracks.
     fingerprints: {percorso: impronta dell'audio} per i brani duplicati (senza, solo quelli sospetti per i tag).
@@ -1701,7 +1727,9 @@ def scan_tracks(tracks: list, target: str, provider=None, check_files: bool = Tr
     partial(problemi): i risultati man mano (una copia dell'elenco): dopo le regole e dopo l'analisi AI.
     ai_skip(album_key): gli album che l'analisi AI salta (quelli che vanno bene così per intero).
     album_context: tutti i brani della musica quando tracks è una parte: gli album incompleti si giudicano interi.
-    phone_links: i collegamenti del registro della provenienza (registry.links_here()), per il confronto con il PC."""
+    phone_links: i collegamenti del registro della provenienza (registry.links_here()), per il confronto con il PC.
+    phone_playlists: le playlist dell'iPhone (phone_library.PhonePlaylist), per le playlist vuote (I5); None: non
+    lette."""
     assign_groups(tracks)
     report = ScanReport(target=target, tracks_scanned=len(tracks), albums_scanned=len(group_by_album(tracks)))
     issues = rule_issues(tracks, check_files, progress, cancel, checks, album_context, pc=phone_tracks is None)
@@ -1785,6 +1813,8 @@ def scan_tracks(tracks: list, target: str, provider=None, check_files: bool = Tr
                     issues.append(issue)
         if CHECK_UNREADABLE in checks:
             issues += detect_phantoms(phone_tracks)
+        if CHECK_FILES in checks:
+            issues += detect_empty_playlists(phone_playlists)
     issues.sort(key=lambda issue: issue.sort_key())
     report.issues = issues
     report.cancelled = rules_cut
@@ -1908,6 +1938,9 @@ ADVICE = {
     "I3": _ONLY_ON_DEVICE,
     "I4": "Scheda iPhone: Mostra → \"Senza file sull'iPhone (fantasmi)\", seleziona i brani, Elimina dall'iPhone e "
           "Applica.",
+    "I5": "Tasto destro sul problema → Elimina dall'iPhone le playlist vuote: vanno in attesa (barra blu in alto) e "
+          "partono con Applica, dove ognuna si toglie con la ✕. Una playlist che nel frattempo ha di nuovo dei brani "
+          "non si cancella. I brani dell'iPhone e i file del PC non cambiano.",
     "W1": "Se i brani ti servono, aggiungili alla cartella dell'album. Se l'edizione trovata non è la tua, Dettagli "
           "della verifica online per sceglierne un'altra.",
     "W2": "Applica le correzioni scelte scrive i tag del catalogo. Controlla prima l'edizione (Dettagli della verifica "

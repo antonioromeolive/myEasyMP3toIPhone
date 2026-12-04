@@ -207,7 +207,7 @@ suggerimento sull'intestazione dice di quando è l'elenco).
 
 **Tutto ciò che cambia l'iPhone va in attesa**: *Copia da PC a iPhone*, *Ricopia da PC a iPhone*, *Usa i tag da PC a
 iPhone*, *Cambia i tag sull'iPhone*, *Elimina dall'iPhone*, le spunte della colonna *iPhone*, *Copia i brani mancanti
-degli album* e *Ricopia le copertine*. Si mettono in attesa anche a iPhone scollegato; non parte niente finché non
+degli album*, *Ricopia le copertine* ed *Elimina dall'iPhone le playlist vuote* (Controlli). Si mettono in attesa anche a iPhone scollegato; non parte niente finché non
 premi **Applica**. Restano immediati, con la loro conferma, solo i comandi che non cambiano l'iPhone o che lo
 cambiano in blocco con un'anteprima: *Copia da iPhone a PC*, *Usa i tag da iPhone a PC*, le associazioni e *Playlist
 per artista*.
@@ -238,7 +238,9 @@ per artista*.
   sull'iPhone c'è già nello stesso album sostituisce la copia vecchia invece di aggiungersi (vedi sotto).
 - Un brano ha un'azione sola: una nuova (per esempio *Ricopia* dopo *Usa i tag*) prende il posto della vecchia.
 - Le azioni restano nella cartella dati (`iphone_in_attesa.json`) anche chiudendo il programma; quelle già fatte, o
-  non più possibili, si tolgono da sole a ogni lettura dell'iPhone.
+  non più possibili, si tolgono da sole a ogni lettura dell'iPhone. Anche quelle di un file del PC che non c'è più
+  (spostato o rinominato, con il suo disco collegato): non partirebbero mai, e la barra le conterebbe per sempre
+  "per brani non aperti ora"; la barra di stato dice quante ne ha tolte, e le rifai dal nuovo posto.
 - **Uscendo dal programma** con azioni in attesa che si possono fare un avviso dice quali sono e il tempo stimato:
   **Applica ed esci** (a iPhone connesso: il programma si chiude alla fine, con un messaggio solo se qualcosa non
   riesce), **Esci senza applicare** (restano in attesa per la prossima volta) o **Annulla**.
@@ -690,6 +692,13 @@ Tutte vanno **in attesa** e partono con **Applica** (vedi [Le azioni in attesa](
   - **Prova** crea solo "♪ PROVA", una copia della prima playlist spuntata, e non cancella niente: per vedere sul
     telefono che va, prima di farlo davvero. La volta dopo si cancella con le altre.
   Dopo un *Ricopia* non serve rifarle: le playlist messe da un computer si rifanno da sole con i brani nuovi.
+- **Playlist vuote.** Una playlist messa da un computer resta sull'iPhone anche quando i suoi brani sono stati
+  eliminati. I *Controlli* dell'iPhone (casella *File: vecchi tag e formati*) le segnalano tutte insieme
+  (*N playlist vuote sull'iPhone*, in *Altri problemi*), qualunque sia la selezione: tasto destro sul problema →
+  **Elimina dall'iPhone le playlist vuote**, che vanno in attesa e partono con *Applica*. Al momento di *Applica* il
+  programma riguarda il database dell'iPhone: una playlist che nel frattempo ha di nuovo dei brani non si cancella.
+  Quelle fatte sul telefono non si segnalano (un computer non le può cancellare). Per saperlo il programma legge le
+  playlist a ogni lettura dell'iPhone e le ricorda nell'elenco salvato (`iphone_musica.json`).
 - Si possono aggiornare ed eliminare solo i brani messi sull'iPhone da un computer (iTunes, CopyTrans, questo
   programma), non quelli acquistati o scaricati sul telefono.
 - Serve l'iPhone connesso e sbloccato, con la gestione manuale della musica attiva (in *Dispositivi Apple* o in

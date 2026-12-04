@@ -64,6 +64,7 @@ TYPE_LABELS = {
     "I1": "tag diversi tra PC e iPhone",
     "I2": "brani che mancano sull'iPhone",
     "I4": "brani fantasma sull'iPhone",
+    "I5": "playlist vuote sull'iPhone",
 }
 
 

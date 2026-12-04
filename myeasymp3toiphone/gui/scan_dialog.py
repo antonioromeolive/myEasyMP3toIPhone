@@ -221,6 +221,7 @@ class ScanLauncher:
         musicbrainz = choices["musicbrainz"] if CHECK_VARIANTS in checks else None
         registry = getattr(window, "registry", None)
         links = registry.links_here() if registry is not None else None   # come la scheda PC (⟳ Tag diversi)
+        phone_playlists = window.phone_playlists     # le playlist vuote (I5): di tutto l'iPhone, non della selezione
 
         def work(progress, cancel, emit):
             scanned = tracks_for_scan(items)
@@ -243,7 +244,8 @@ class ScanLauncher:
             report = scan_tracks(scanned, target, None, check_files=False, phone_tracks=items,
                                  library_tracks=library_tracks, progress=progress, cancel=cancel, checks=checks,
                                  fingerprints=prints, musicbrainz=musicbrainz, keep_phone_fixes=True,
-                                 partial=lambda issues: emit((LIVE_ISSUES, issues)), phone_links=links)
+                                 partial=lambda issues: emit((LIVE_ISSUES, issues)), phone_links=links,
+                                 phone_playlists=phone_playlists)
             emit((LIVE_ISSUES, list(report.issues)))
             results = self._online(scanned, report, choices, progress, cancel, emit)
             value = (report, results, scanned, library_tracks)

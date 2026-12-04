@@ -318,7 +318,19 @@ def container_ids(path: Path) -> set:
 
 # --------------------------------------------------------------------------- elenco nella cartella dati
 
-def save_listing(home: Path, device: str, tracks: list) -> None:
+def empty_computer_playlists(playlists: Optional[list]) -> list:
+    """Le playlist vuote messe da un computer (questo programma, CopyTrans, iTunes): le sole che il computer può
+    cancellare. Rimangono vuote quando i loro brani vengono eliminati dall'iPhone. playlists None (non lette): []."""
+    result = []
+    for playlist in playlists or []:
+        if playlist.from_computer and playlist.count == 0:
+            result.append(playlist)
+    return result
+
+
+def save_listing(home: Path, device: str, tracks: list, phone_playlists: Optional[list] = None) -> None:
+    """L'elenco della musica dell'iPhone nella cartella dati; phone_playlists (PhonePlaylist, anche quelle vuote), se
+    lette."""
     rows = []
     playlists = {}
     from_computer = set()
@@ -342,6 +354,12 @@ def save_listing(home: Path, device: str, tracks: list) -> None:
     data = {"version": LISTING_VERSION, "device": device, "saved_at": time.strftime("%Y-%m-%d %H:%M"),
             "tracks": rows, "playlists": playlists, "computer_playlists": sorted(from_computer),
             "missing_files": missing, "albums_without_cover": coverless, "album_row_artists": misfiled}
+    if phone_playlists is not None:
+        # tutte le playlist normali, anche quelle vuote (che non stanno in "playlists", fatto per brano)
+        listed = []
+        for playlist in phone_playlists:
+            listed.append([playlist.pid, playlist.sync_id, playlist.name, playlist.count])
+        data["playlist_list"] = listed
     home.mkdir(parents=True, exist_ok=True)
     path = home / LISTING_FILE
     temporary = path.with_name(path.name + ".tmp")
@@ -383,8 +401,13 @@ def load_listing(home: Path) -> dict:
                                          missing_file=int(pid) in missing,
                                          album_without_cover=int(pid) in coverless,
                                          album_row_artist=str(misfiled.get(str(pid), ""))))
+            listed = None                       # un elenco salvato senza le playlist: non si sa
+            if isinstance(data.get("playlist_list"), list):
+                listed = []
+                for pid, sync_id, name, count in data["playlist_list"]:
+                    listed.append(PhonePlaylist(pid=int(pid), sync_id=int(sync_id), name=str(name), count=int(count)))
             result = {"device": str(data.get("device", "")), "saved_at": str(data.get("saved_at", "")),
-                      "tracks": tracks}
+                      "tracks": tracks, "playlists": listed}
     except (OSError, ValueError, TypeError, AttributeError):
         result = {}
     return result

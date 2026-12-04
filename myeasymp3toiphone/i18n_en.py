@@ -3917,8 +3917,8 @@ CATALOG = {
         "Various Artists",
     "File: vecchi tag e formati":
         "Files: old tags and formats",
-    "MP3 con un vecchio tag ID3v1 diverso o un tag APE; file che non sono MP3, FLAC o M4A; sull'iPhone, brani con tag diversi da quelli del PC":
-        "MP3s with a different old ID3v1 tag or an APE tag; files that are not MP3, FLAC or M4A; on the iPhone, tracks with tags different from the PC",
+    "MP3 con un vecchio tag ID3v1 diverso o un tag APE; file che non sono MP3, FLAC o M4A; sull'iPhone, brani con tag diversi da quelli del PC e playlist vuote":
+        "MP3s with a different old ID3v1 tag or an APE tag; files that are not MP3, FLAC or M4A; on the iPhone, tracks with tags different from the PC and empty playlists",
     "numeri di traccia mancanti, meno brani del totale dichiarato, album di 1-2 brani, numeri di disco mancanti, totali diversi tra i brani":
         "missing track numbers, fewer tracks than the declared total, albums of 1-2 tracks, missing disc numbers, totals different between tracks",
     "una cartella con album diversi, lo stesso album scritto in modi diversi o con \"CD 1\" nel nome, artista dell'album diverso o mancante, spunta Compilation, album che l'iPhone unirebbe":
@@ -4394,4 +4394,54 @@ CATALOG = {
         'drives".',
     "Cache dei tag":
         "Tag cache",
+    "Tolte dalla coda {0} azioni per l'iPhone di file del PC che non ci sono più (spostati o rinominati): rifalle "
+    "dal nuovo posto":
+        "Removed from the queue {0} iPhone actions for PC files that are no longer there (moved or renamed): redo "
+        "them from the new place",
+    "playlist vuote sull'iPhone":
+        "empty playlists on the iPhone",
+    "Elimina le playlist vuote dall'iPhone":
+        "Delete the empty playlists from the iPhone",
+    "solo quelle messe da un computer e ancora vuote; i brani non cambiano":
+        "only those put by a computer and still empty; the tracks do not change",
+    "1 playlist vuota":
+        "1 empty playlist",
+    "{0} playlist vuote":
+        "{0} empty playlists",
+    "playlist vuota, messa da un computer":
+        "empty playlist, put by a computer",
+    "Elimina dall'iPhone la playlist vuota (in attesa)":
+        "Delete the empty playlist from the iPhone (pending)",
+    "Elimina dall'iPhone le {0} playlist vuote (in attesa)":
+        "Delete the {0} empty playlists from the iPhone (pending)",
+    "Vanno in attesa (barra blu in alto) e partono con Applica; una playlist che nel frattempo ha di nuovo dei brani "
+    "non si cancella":
+        "They go pending (blue bar at the top) and start with Apply; a playlist that meanwhile has tracks again is "
+        "not deleted",
+    "playlist vuota eliminata dall'iPhone":
+        "empty playlist deleted from the iPhone",
+    "playlist vuote eliminate dall'iPhone":
+        "empty playlists deleted from the iPhone",
+    "Appena aggiunte: {0} da eliminare dall'iPhone":
+        "Just added: {0} to delete from the iPhone",
+    "non è più vuota: non si cancella":
+        "it is no longer empty: not deleted",
+    "1 playlist vuota sull'iPhone":
+        "1 empty playlist on the iPhone",
+    "{0} playlist vuote sull'iPhone":
+        "{0} empty playlists on the iPhone",
+    "Playlist messe da un computer (Playlist per artista di questo programma, CopyTrans, iTunes) che non contengono "
+    "più nessun brano: di solito i loro brani sono stati eliminati o ricopiati. Nell'app Musica restano come voci "
+    "vuote. Le playlist fatte sul telefono non si contano: il computer non le può cancellare.":
+        "Playlists put by a computer (Playlists by artist of this program, CopyTrans, iTunes) that no longer contain "
+        "any track: usually their tracks were deleted or copied again. In the Music app they stay as empty entries. "
+        "Playlists made on the phone are not counted: the computer cannot delete them.",
+    "Elimina dall'iPhone le playlist vuote (in attesa, parte con Applica)":
+        "Delete the empty playlists from the iPhone (pending, starts with Apply)",
+    "Tasto destro sul problema → Elimina dall'iPhone le playlist vuote: vanno in attesa (barra blu in alto) e "
+    "partono con Applica, dove ognuna si toglie con la ✕. Una playlist che nel frattempo ha di nuovo dei brani non "
+    "si cancella. I brani dell'iPhone e i file del PC non cambiano.":
+        "Right click on the problem → Delete the empty playlists from the iPhone: they go pending (blue bar at the "
+        "top) and start with Apply, where each one can be removed with the ✕. A playlist that meanwhile has tracks "
+        "again is not deleted. The iPhone tracks and the PC files do not change.",
 }

@@ -27,13 +27,13 @@ from ..library import (
 )
 from .. import estimate, provenance
 from ..phone_library import (
-    DEVICE_ABSENT, DEVICE_SAME, DEVICE_STALE, PhoneIndex, comparison, device_status, differences, load_listing,
-    save_listing,
+    DEVICE_ABSENT, DEVICE_SAME, DEVICE_STALE, PhoneIndex, PhonePlaylist, comparison, device_status, differences,
+    load_listing, save_listing,
 )
 from ..overlay import TagOverlay, path_key
 from ..pending import (
-    DELETE, EDIT, FILE_PREFIX, REMOVE, REPLACE, RING_DELETE, RING_PHONE_PREFIX, RING_PREFIX, RING_SEND, SEND, UPDATE,
-    Job, Pending, key_pid, toggled, wanted,
+    DELETE, EDIT, FILE_PREFIX, PLAYLIST_DELETE, PLAYLIST_PREFIX, REMOVE, REPLACE, RING_DELETE, RING_PHONE_PREFIX,
+    RING_PREFIX, RING_SEND, SEND, UPDATE, Job, Pending, key_pid, toggled, wanted,
 )
 from .. import ringtones
 from ..phone_ringtones import ORIGIN_COMPUTER, PhoneRingtone
@@ -143,6 +143,7 @@ class MainWindow(QMainWindow):
         self._phone_index: Optional[PhoneIndex] = None   # la musica dell'app Musica, per la colonna "iPhone"
         self.phone_tracks = []     # la musica dell'app Musica (phone_library.PhoneTrack), letta o ricordata
         self.phone_label = ""      # di quale iPhone e quando
+        self.phone_playlists = None   # le playlist dell'iPhone (phone_library.PhonePlaylist); None: non lette
         self.registry = provenance.Registry.load(config_dir())   # da dove viene ogni brano dell'iPhone
         self.overlay = TagOverlay(config_dir())
         self.tag_cache = TagCache(config_dir())
@@ -441,6 +442,7 @@ class MainWindow(QMainWindow):
         scollegato."""
         listing = load_listing(config_dir())
         if listing:
+            self.phone_playlists = listing["playlists"]
             self._show_phone_tracks(listing["tracks"], f"{listing['device']}, elenco del {listing['saved_at']}")
 
     def show_iphone_connected(self, connected: bool) -> None:
@@ -472,10 +474,13 @@ class MainWindow(QMainWindow):
         self._update_pending_bar()
         self.iphone_panel.pc_changed()
 
-    def set_phone_tracks(self, tracks: list, device: str) -> None:
-        """Chiamata dalla scheda iPhone quando ha letto la musica dell'app Musica: la salva e aggiorna le viste."""
+    def set_phone_tracks(self, tracks: list, device: str, playlists: list = None) -> None:
+        """Chiamata dalla scheda iPhone quando ha letto la musica dell'app Musica: la salva e aggiorna le viste.
+        playlists: le playlist lette insieme (PhonePlaylist, anche vuote); None: restano quelle di prima."""
+        if playlists is not None:
+            self.phone_playlists = list(playlists)
         try:
-            save_listing(config_dir(), device, tracks)
+            save_listing(config_dir(), device, tracks, self.phone_playlists)
         except OSError:
             pass  # la colonna funziona lo stesso fino alla chiusura
         self._show_phone_tracks(tracks, f"{device}, letto ora")
@@ -488,6 +493,12 @@ class MainWindow(QMainWindow):
         removed = self.pending.reconcile(self.tracks, lambda track: self._device_state(track)[0])
         removed += self.pending.reconcile_phone(tracks, self._update_still_needed)
         removed += self.pending.reconcile_sent(self._sent_since)
+        removed += self.pending.reconcile_playlists(self.phone_playlists)
+        gone = self.pending.drop_missing_files()
+        if gone:
+            self.statusBar().showMessage(f"Tolte dalla coda {gone} azioni per l'iPhone di file del PC che non ci sono "
+                                         "più (spostati o rinominati): rifalle dal nuovo posto", 10000)
+        removed += gone
         if removed:
             self._save_pending()
         self._model.device_header_tip = (f"Nell'app Musica dell'iPhone ({label}): ✔ stesso brano, ⟳ stesso brano "
@@ -1375,6 +1386,9 @@ class MainWindow(QMainWindow):
                 ringtone = PhoneRingtone(entry.get("name") or Path(entry["path"]).stem, entry["path"],
                                          ORIGIN_COMPUTER, entry["pid"])
                 jobs.append(Job(key, RING_DELETE, phone=ringtone))
+            elif key.startswith(PLAYLIST_PREFIX):
+                playlist = PhonePlaylist(pid=0, sync_id=entry["sync_id"], name=entry.get("name") or "?", count=0)
+                jobs.append(Job(key, PLAYLIST_DELETE, phone=playlist))
             elif pid is None:
                 track = self._by_path.get(key[len(FILE_PREFIX):])
                 if track is not None and not track.error and self._phone_index is not None:
@@ -1811,6 +1825,17 @@ class MainWindow(QMainWindow):
         if index is not None and index.via_registry(track):
             result = index.find(track)
         return result
+
+    def queue_empty_playlists(self, playlists: list) -> None:
+        """Elimina dall'iPhone le playlist vuote messe da un computer (PhonePlaylist; Controlli, I5): in attesa, parte
+        con Applica."""
+        count = 0
+        for playlist in playlists:
+            if playlist.from_computer and playlist.count == 0:
+                self.pending.set_playlist(playlist, PLAYLIST_DELETE)
+                count += 1
+        text = "1 playlist vuota" if count == 1 else f"{count} playlist vuote"
+        self.pending_changed(f"Appena aggiunte: {text} da eliminare dall'iPhone" if count else "")
 
     def queue_edit_values(self, pairs: list) -> None:
         """Cambia i tag sull'iPhone con valori diversi per ogni brano: [(PhoneTrack, {campo: valore})]."""

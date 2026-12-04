@@ -176,3 +176,146 @@ def test_playlist_dialog():
     dialog._created[1][0].setCheckState(0, Qt.Unchecked)
     assert not dialog.test_button.isEnabled() and dialog.apply_button.isEnabled()     # restano da cancellare
     app.processEvents()
+
+
+# --------------------------------------------------------------------------- playlist vuote (Controlli, I5)
+
+def _playlists():
+    result = [PhonePlaylist(pid=1, sync_id=11, name="♪ Rosa Neri", count=0),          # nostra, vuota
+              PhonePlaylist(pid=2, sync_id=22, name="Album X", count=0),              # CopyTrans, vuota
+              PhonePlaylist(pid=3, sync_id=0, name="Corsa", count=0),                 # del telefono: non si tocca
+              PhonePlaylist(pid=4, sync_id=44, name="♪ Bruno Blu", count=7)]          # con dei brani
+    return result
+
+
+def test_empty_playlists_are_a_problem_of_the_iphone_checks():
+    from myeasymp3toiphone import scan
+    from myeasymp3toiphone.accepted import TYPE_LABELS
+    found = scan.detect_empty_playlists(_playlists())
+    assert len(found) == 1
+    issue = found[0]
+    assert issue.rule_id == "I5" and issue.title == "2 playlist vuote sull'iPhone"
+    assert issue.files == ["Album X", "♪ Rosa Neri"]
+    assert issue.fix.action == scan.FIX_EMPTY_PLAYLISTS and [p.sync_id for p in issue.fix.files] == [11, 22]
+    assert scan.tag_changes_of(issue.fix) == []                     # nessuna riga "ora → diventa"
+    assert "I5" in TYPE_LABELS and "Applica" in scan.advice(issue)
+    assert scan.detect_empty_playlists(None) == [] and scan.detect_empty_playlists(_playlists()[2:]) == []
+    phone = [_track("Uno", "Rosa Neri", "Primo")]
+    report = scan.scan_tracks([phone[0].as_track()], "iPhone", check_files=False, phone_tracks=phone,
+                              keep_phone_fixes=True, phone_playlists=_playlists())
+    assert [issue.rule_id for issue in report.issues if issue.rule_id == "I5"] == ["I5"]
+    report = scan.scan_tracks([phone[0].as_track()], "iPhone", check_files=False, phone_tracks=phone,
+                              keep_phone_fixes=True, phone_playlists=_playlists(),
+                              checks=frozenset({scan.CHECK_DUPLICATES}))
+    assert not [issue for issue in report.issues if issue.rule_id == "I5"]   # casella "File" spenta
+
+
+def test_listing_keeps_the_playlists(tmp_path):
+    from myeasymp3toiphone import phone_library
+    phone_library.save_listing(tmp_path, "iPhone di prova", [_track("Uno", "Rosa Neri", "Primo")], _playlists())
+    listing = phone_library.load_listing(tmp_path)
+    assert [(p.name, p.sync_id, p.count) for p in listing["playlists"]] == \
+        [("♪ Rosa Neri", 11, 0), ("Album X", 22, 0), ("Corsa", 0, 0), ("♪ Bruno Blu", 44, 7)]
+    assert [p.sync_id for p in phone_library.empty_computer_playlists(listing["playlists"])] == [11, 22]
+    phone_library.save_listing(tmp_path, "iPhone di prova", [])
+    assert phone_library.load_listing(tmp_path)["playlists"] is None             # non lette: non si sa
+
+
+def test_empty_playlists_wait_for_apply(tmp_path):
+    from myeasymp3toiphone.pending import PLAYLIST_DELETE, Pending
+    pending = Pending(tmp_path)
+    ours, copytrans, _phone_made, full = _playlists()
+    pending.set_playlist(ours, PLAYLIST_DELETE)
+    pending.set_playlist(copytrans, PLAYLIST_DELETE)
+    pending.save()
+    again = Pending(tmp_path)
+    assert again.total() == 2 and again.counts()[PLAYLIST_DELETE] == 2 and again.playlist_action(11) == PLAYLIST_DELETE
+    assert again.reconcile_playlists(None) == 0                                  # non lette: restano
+    copytrans.count = 3                                                          # ha di nuovo dei brani
+    assert again.reconcile_playlists([ours, copytrans, full]) == 1 and again.playlist_action(22) == ""
+    assert again.reconcile_playlists([full]) == 1 and again.total() == 0         # cancellata: fatta
+    assert again.drop_missing_files() == 0
+
+
+def _database(tmp_path):
+    path = tmp_path / "MediaLibrary.sqlitedb"
+    connection = sqlite3.connect(str(path))
+    connection.executescript("""
+CREATE TABLE container (container_pid INTEGER PRIMARY KEY, sync_id INTEGER, distinguished_kind INTEGER,
+                        is_hidden INTEGER, smart_criteria BLOB, smart_is_folder INTEGER, name TEXT);
+CREATE TABLE container_item (container_item_pid INTEGER PRIMARY KEY, container_pid INTEGER, item_pid INTEGER);
+CREATE TABLE db_info (db_pid INTEGER, primary_container_pid INTEGER);
+INSERT INTO db_info VALUES (9, 100);
+INSERT INTO container VALUES (1, 11, 0, 0, NULL, 0, '♪ Rosa Neri'), (2, 22, 0, 0, NULL, 0, 'Album X');
+INSERT INTO container_item VALUES (1, 2, 101);
+""")
+    connection.commit()
+    connection.close()
+    return tmp_path
+
+
+def test_only_playlists_still_empty_are_deleted(tmp_path):
+    from myeasymp3toiphone import phone_actions
+    folder = _database(tmp_path)
+    ours, copytrans, _phone_made, _full = _playlists()
+    report = phone_actions.PlaylistReport()
+    operations, names = phone_actions._playlist_operations([(False, ours), (False, copytrans)], None, folder, report,
+                                                           only_empty=True)
+    assert operations == [ps.delete_playlist(11)] and names == [(False, "♪ Rosa Neri", 11)]
+    assert report.skipped == [("Album X", "non è più vuota: non si cancella")]   # sul telefono ha un brano
+    operations, _names = phone_actions._playlist_operations([(False, copytrans)], None, folder,
+                                                            phone_actions.PlaylistReport())
+    assert operations == [ps.delete_playlist(22)]                               # Playlist per artista: anche piene
+
+
+def test_delete_empty_playlists_tells_which_queue_entries_are_done(monkeypatch):
+    from myeasymp3toiphone import phone_actions
+    seen = {}
+
+    async def fake_batches(steps, progress, cancel, report, only_empty=False):
+        seen["steps"] = steps
+        seen["only_empty"] = only_empty
+        report.deleted.append("♪ Rosa Neri")
+        report.deleted_ids.append(11)
+        report.skipped.append(("Album X", "non è più vuota: non si cancella"))
+
+    monkeypatch.setattr(phone_actions, "_playlist_batches", fake_batches)
+    ours, copytrans, phone_made, _full = _playlists()
+    report = phone_actions.delete_empty_playlists([("playlist:11", ours), ("playlist:22", copytrans),
+                                                   ("playlist:0", phone_made)])
+    assert seen["only_empty"] and [playlist.sync_id for _create, playlist in seen["steps"]] == [11, 22]
+    assert report.done_keys == ["playlist:11"]
+    assert ("Corsa", "fatta sul telefono: il computer non la può cancellare") in report.skipped
+    assert ("Album X", "non è più vuota: non si cancella") in report.skipped
+
+
+def test_empty_playlists_through_the_window():
+    """Dai Controlli alla coda: le playlist vuote vanno in attesa, diventano azioni pronte per Applica (con la loro
+    riga nella finestra di Applica) e, quando una lettura dell'iPhone non le mostra più, escono dalla coda."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    from myeasymp3toiphone.gui.apply_dialog import describe, summary
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    from myeasymp3toiphone.pending import PLAYLIST_DELETE
+    from myeasymp3toiphone.phone_library import load_listing
+    from myeasymp3toiphone.config import config_dir
+    QApplication.instance() or QApplication([])
+    window = MainWindow()
+    try:
+        phone = [_track("Uno", "Rosa Neri", "Primo")]
+        window.set_phone_tracks(phone, "iPhone di prova", _playlists())
+        assert len(load_listing(config_dir())["playlists"]) == 4
+        window.queue_empty_playlists(_playlists())                              # solo le due vuote di un computer
+        jobs = window.pending_jobs()
+        assert sorted(job.phone.sync_id for job in jobs) == [11, 22]
+        assert {job.action for job in jobs} == {PLAYLIST_DELETE}
+        assert summary(jobs) == "2 playlist vuote da eliminare dall'iPhone"
+        assert describe(jobs[0])[1] == "playlist vuota, messa da un computer"
+        window.set_phone_tracks(phone, "iPhone di prova")                       # senza playlist: restano
+        assert window.pending.total() == 2
+        window.set_phone_tracks(phone, "iPhone di prova", [_playlists()[3]])    # cancellate: escono dalla coda
+        assert window.pending.total() == 0
+    finally:
+        window._exit_checked = True
+        window.close()

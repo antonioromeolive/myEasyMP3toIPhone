@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT (see the LICENSE file for the full terms)
 
 """Applica: la finestra delle azioni sull'iPhone in attesa, raggruppate per specie (Copia, Ricopia, Usa i tag, Cambia i
-tag, Elimina, e le suonerie). La ✕ di una riga, o "Togli il gruppo", toglie le azioni dalla coda subito: non partono, il brano resta
+tag, Elimina, le suonerie e le playlist vuote). La ✕ di una riga, o "Togli il gruppo", toglie le azioni dalla coda subito: non partono, il brano resta
 com'è e si possono rimettere dalle schede. "Applica N azioni" fa partire quelle rimaste (jobs)."""
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 
 from .. import estimate
 from ..i18n import tr
-from ..pending import DELETE, EDIT, REPLACE, RING_ACTIONS, RING_DELETE, RING_SEND, SEND, UPDATE
+from ..pending import DELETE, EDIT, PLAYLIST_DELETE, REPLACE, RING_ACTIONS, RING_DELETE, RING_SEND, SEND, UPDATE
 
 # (azione, nome del gruppo, cosa fa, la frase della barra "in attesa")
 GROUPS = (
@@ -32,6 +32,8 @@ GROUPS = (
      "da inviare da PC a iPhone"),
     (RING_DELETE, "Elimina le suonerie dall'iPhone", "solo quelle messe da un computer; i file del PC non cambiano",
      "da eliminare dall'iPhone"),
+    (PLAYLIST_DELETE, "Elimina le playlist vuote dall'iPhone",
+     "solo quelle messe da un computer e ancora vuote; i brani non cambiano", "da eliminare dall'iPhone"),
 )
 REMOVE_COLOR = QColor(192, 57, 43)     # la ✕ e "Togli il gruppo"
 MAX_EXPANDED = 300                     # un gruppo più grande si apre chiuso (si apre con la freccia)
@@ -51,8 +53,13 @@ def ringtones_text(count: int) -> str:
 
 
 def counted(action: str, count: int) -> str:
-    """"3 brani" o, per le azioni sulle suonerie, "3 suonerie"."""
-    result = ringtones_text(count) if action in RING_ACTIONS else songs(count)
+    """"3 brani" o, per le azioni sulle suonerie, "3 suonerie"; per le playlist "3 playlist vuote"."""
+    if action in RING_ACTIONS:
+        result = ringtones_text(count)
+    elif action == PLAYLIST_DELETE:
+        result = "1 playlist vuota" if count == 1 else f"{count} playlist vuote"
+    else:
+        result = songs(count)
     return result
 
 
@@ -78,6 +85,8 @@ def describe(job) -> tuple:
         result = (f"♪ {job.track.name}", f"{format_ms(job.track.duration_ms)} · {job.track.path.name}")
     elif job.action == RING_DELETE:
         result = (f"♪ {job.phone.name}", job.phone.file_name)
+    elif job.action == PLAYLIST_DELETE:
+        result = (job.phone.name, tr("playlist vuota, messa da un computer"))
     else:
         result = _describe_track(job, COMPARED_FIELDS, changed_fields)
     return result

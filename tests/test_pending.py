@@ -11,8 +11,8 @@ from pathlib import Path
 from myeasymp3toiphone.library import Track
 from myeasymp3toiphone.overlay import path_key
 from myeasymp3toiphone.pending import (
-    DELETE, EDIT, PENDING_FILE, REMOVE, REPLACE, SEND, UPDATE, Pending, edit_needed, phone_key, still_needed, toggled,
-    wanted,
+    DELETE, EDIT, PENDING_FILE, REMOVE, REPLACE, SEND, UPDATE, Pending, edit_needed, file_gone, phone_key, still_needed,
+    toggled, wanted,
 )
 from myeasymp3toiphone.phone_library import DEVICE_ABSENT, DEVICE_SAME, DEVICE_STALE
 from myeasymp3toiphone.tags import TrackTags
@@ -75,6 +75,26 @@ def test_saved_and_reconciled(tmp_path):
     assert again.get(Path("D:/altro/x.mp3")) == UPDATE
     (tmp_path / PENDING_FILE).write_text("non json", encoding="utf-8")
     assert Pending(tmp_path).total() == 0
+
+
+def test_entries_of_missing_files_are_dropped(tmp_path):
+    """Una voce per un file del PC spostato o rinominato non partirebbe mai ("1 in attesa" con Applica spento): si
+    toglie. Restano le voci senza file (Elimina, Cambia i tag) e quelle di un disco non collegato."""
+    here = tmp_path / "a.mp3"
+    here.write_bytes(b"x")
+    moved = tmp_path / "spostato" / "b.mp3"
+    pending = Pending(tmp_path)
+    pending.set(here, SEND)
+    pending.set(moved, SEND)
+    pending.set_phone(1, REPLACE, tmp_path / "c.mp3")                    # sparito anche lui
+    pending.set_phone(2, DELETE)
+    pending.set_phone(3, EDIT, values={"title": "x"})
+    assert pending.drop_missing_files() == 2
+    assert pending.get(here) == SEND and pending.get(moved) == ""
+    assert pending.get_phone(1) == "" and pending.get_phone(2) == DELETE and pending.get_phone(3, True) == EDIT
+    pending.set(moved, SEND)
+    assert pending.drop_missing_files(lambda path: False) == 0 and pending.total() == 4   # disco scollegato: resta
+    assert file_gone(moved) and not file_gone(here)
 
 
 def test_old_format_is_read(tmp_path):

@@ -628,6 +628,7 @@ class CheckResultsView(QWidget):
         menu.addSeparator()
         self._accept_entries(menu)
         self._trash_entries(menu)
+        self._playlist_entries(menu)
         # i brani scelti (di un problema o di un album: tutti i suoi): Copia negli appunti come nelle schede PC e
         # iPhone (titoli, artisti, album, i file del PC), aprire la cartella
         from .file_actions import add_section, track_texts
@@ -671,6 +672,27 @@ class CheckResultsView(QWidget):
                                               "di Windows")
                             action.triggered.connect(
                                 lambda _checked=False, chosen=paths, issue=problem.issue: self._trash_copy(chosen, issue))
+
+    def _playlist_entries(self, menu) -> None:
+        """Per le playlist vuote dell'iPhone (I5) scelte nei risultati: Elimina dall'iPhone le playlist vuote, in
+        attesa come ogni scrittura sull'iPhone (partono con Applica, dove ognuna si toglie con la ✕)."""
+        from ..scan import FIX_EMPTY_PLAYLISTS
+        chosen = []
+        for item in self.tree.selectedItems():
+            if item.data(COL_NAME, KIND_ROLE) == ROW_PROBLEM:
+                _entry_index, problem = self._problems[item.data(COL_NAME, REF_ROLE)]
+                fix = problem.issue.fix
+                if fix is not None and fix.action == FIX_EMPTY_PLAYLISTS and not problem.accepted:
+                    for playlist in fix.files:
+                        if playlist not in chosen:
+                            chosen.append(playlist)
+        if chosen:
+            text = ("Elimina dall'iPhone la playlist vuota (in attesa)" if len(chosen) == 1 else
+                    f"Elimina dall'iPhone le {len(chosen)} playlist vuote (in attesa)")
+            action = menu.addAction(text)
+            action.setToolTip("Vanno in attesa (barra blu in alto) e partono con Applica; una playlist che nel "
+                              "frattempo ha di nuovo dei brani non si cancella")
+            action.triggered.connect(lambda _checked=False: self.window.queue_empty_playlists(chosen))
 
     def _trash_copy(self, paths: list, issue) -> None:
         """Sposta nel Cestino di Windows i file di una copia doppia, dopo l'elenco e la conferma; poi Rileggi."""

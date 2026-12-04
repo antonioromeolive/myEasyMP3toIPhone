@@ -2008,7 +2008,9 @@ def test_apply_button_turns_red_while_applying(monkeypatch):
     from PySide6.QtWidgets import QApplication
     from myeasymp3toiphone.gui import main_window as mw
     from myeasymp3toiphone.gui import theme
+    from myeasymp3toiphone import pending
     from myeasymp3toiphone.pending import SEND
+    monkeypatch.setattr(pending, "file_gone", lambda path: False)   # il file inventato non si toglie dalla coda
     app = QApplication.instance() or QApplication([])
     theme.apply_theme(app)
     window = mw.MainWindow()

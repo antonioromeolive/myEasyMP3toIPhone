@@ -19,9 +19,14 @@ Due specie di voci, salvate nella cartella dati (iphone_in_attesa.json):
   con il file in "path") ed Elimina la suoneria dall'iPhone (RING_DELETE, chiave "suoneria_iphone:" + il nome del file
   sull'iPhone, con "path", "pid" e "name"). Una versione precedente del programma le salta (e salvando le perde).
 
+- per le **playlist vuote** messe da un computer (Controlli dell'iPhone, I5): Elimina la playlist dall'iPhone
+  (PLAYLIST_DELETE, chiave "playlist:" + il suo sync_id, con "sync_id" e "name"). Anche queste una versione
+  precedente le salta.
+
 Un brano ha al massimo un'azione (Cambia i tag a parte): una nuova voce per lo stesso file toglie quella vecchia.
 Dopo ogni lettura dell'iPhone quelle già fatte, o non più possibili, si tolgono da sole (reconcile,
-reconcile_phone). La versione 1 del file (solo voci per file) si legge ancora."""
+reconcile_phone, reconcile_playlists; drop_missing_files per i file del PC che non ci sono più). La versione 1 del
+file (solo voci per file) si legge ancora."""
 
 from __future__ import annotations
 
@@ -44,20 +49,33 @@ DELETE = "elimina"
 EDIT = "cambia_tag"
 RING_SEND = "suoneria_invia"
 RING_DELETE = "suoneria_elimina"
+PLAYLIST_DELETE = "playlist_elimina"
 FILE_ACTIONS = (SEND, REMOVE, UPDATE, REPLACE)
 PHONE_ACTIONS = (DELETE, EDIT, UPDATE, REPLACE)
 RING_ACTIONS = (RING_SEND, RING_DELETE)
-ACTIONS = (SEND, REMOVE, UPDATE, REPLACE, DELETE, EDIT, RING_SEND, RING_DELETE)
+ACTIONS = (SEND, REMOVE, UPDATE, REPLACE, DELETE, EDIT, RING_SEND, RING_DELETE, PLAYLIST_DELETE)
 FILE_PREFIX = "file:"
 PHONE_PREFIX = "pid:"
 RING_PREFIX = "suoneria:"
 RING_PHONE_PREFIX = "suoneria_iphone:"
+PLAYLIST_PREFIX = "playlist:"
 EDIT_FIELDS = ("title", "album", "genre", "year", "track_number", "disc_number", "compilation")
 TIME_FORMAT = "%Y-%m-%d %H:%M:%S"     # "at": quando la voce è entrata in coda (come le date del registro)
 
 
 def _now() -> str:
     result = time.strftime(TIME_FORMAT)
+    return result
+
+
+def file_gone(path) -> bool:
+    """Il file del PC non c'è più, ma il suo disco sì: spostato, rinominato o cancellato (un disco esterno scollegato
+    o una cartella di rete che non risponde non contano: lì il file potrebbe ancora esserci)."""
+    target = Path(path)
+    try:
+        result = bool(target.anchor) and Path(target.anchor).exists() and not target.is_file()
+    except OSError:
+        result = False
     return result
 
 
@@ -178,8 +196,15 @@ class Pending:
             good_phone = key_pid(key) is not None and action in PHONE_ACTIONS
             good_ring = ((key.startswith(RING_PREFIX) and action == RING_SEND) or
                          (key.startswith(RING_PHONE_PREFIX) and action == RING_DELETE))
+            good_playlist = (key.startswith(PLAYLIST_PREFIX) and action == PLAYLIST_DELETE and
+                             isinstance(entry.get("sync_id"), int) and entry["sync_id"] != 0)
             if good_ring:
                 self._load_ring_entry(key, entry)
+            elif good_playlist:
+                kept = {"action": action, "sync_id": entry["sync_id"], "name": str(entry.get("name") or "")}
+                if isinstance(entry.get("at"), str):
+                    kept["at"] = entry["at"]
+                self.items[key] = kept
             elif good_file or good_phone:
                 kept = {"action": action}
                 if isinstance(entry.get("path"), str) and entry["path"]:
@@ -335,6 +360,38 @@ class Pending:
                 removed += 1
         return removed
 
+    # ------------------------------------------------------------------ playlist vuote
+
+    def set_playlist(self, playlist, action: str) -> None:
+        """Elimina dall'iPhone (PLAYLIST_DELETE) una playlist vuota messa da un computer (phone_library.PhonePlaylist);
+        "" toglie la voce."""
+        key = PLAYLIST_PREFIX + str(playlist.sync_id)
+        self.items.pop(key, None)
+        if action:
+            self.items[key] = {"action": action, "sync_id": int(playlist.sync_id), "name": playlist.name,
+                               "at": _now()}
+
+    def playlist_action(self, sync_id) -> str:
+        entry = self.items.get(PLAYLIST_PREFIX + str(sync_id))
+        result = entry["action"] if entry is not None else ""
+        return result
+
+    def reconcile_playlists(self, playlists) -> int:
+        """Dopo una lettura dell'iPhone con le playlist (PhonePlaylist; None: non lette, non si tocca niente): toglie
+        le voci delle playlist che non ci sono più (già cancellate) e di quelle che non sono più vuote (non si cancella
+        mai una playlist con dei brani). Restituisce quante ne ha tolte."""
+        removed = 0
+        if playlists is not None:
+            empty = set()
+            for playlist in playlists:
+                if playlist.from_computer and playlist.count == 0:
+                    empty.add(int(playlist.sync_id))
+            for key in list(self.items):
+                if key.startswith(PLAYLIST_PREFIX) and self.items[key]["sync_id"] not in empty:
+                    del self.items[key]
+                    removed += 1
+        return removed
+
     # ------------------------------------------------------------------ insieme
 
     def remove(self, keys) -> int:
@@ -374,6 +431,27 @@ class Pending:
             key = FILE_PREFIX + path_key(track.path)
             entry = self.items.get(key)
             if entry is not None and not still_needed(status_of(track), entry["action"]):
+                del self.items[key]
+                removed += 1
+        return removed
+
+    def drop_missing_files(self, gone=None) -> int:
+        """Toglie le voci che non potranno mai partire perché il loro file del PC non c'è più (spostato, rinominato,
+        nel Cestino): tutte quelle per file e, per un brano dell'iPhone, Ricopia e Usa i tag. Senza questo una voce
+        così restava in coda per sempre ("1 in attesa" con Applica spento). gone(percorso) -> bool (di serie
+        file_gone: un file di un disco non collegato non è sparito). Restituisce quante ne ha tolte."""
+        check = gone if gone is not None else file_gone
+        removed = 0
+        self._version += 1
+        for key in list(self.items):
+            entry = self.items[key]
+            if key.startswith(FILE_PREFIX):
+                path = key[len(FILE_PREFIX):]
+            elif key_pid(key) is not None and entry["action"] in (UPDATE, REPLACE):
+                path = entry.get("path", "")
+            else:
+                path = ""
+            if path and check(path):
                 del self.items[key]
                 removed += 1
         return removed

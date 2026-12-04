@@ -21,7 +21,9 @@ from ..check_flow import HOW_ALBUMS, HOW_ALL, HOW_ARTISTS, HOW_SELECTED, SIDE_PH
 from ..config import config_dir
 from ..i18n import tr
 from ..library import Track, album_folder, album_groups, copy_organized, group_name, scan_folder, short_folder
-from ..pending import DELETE, EDIT, REMOVE, REPLACE, RING_ACTIONS, RING_DELETE, RING_SEND, SEND, UPDATE
+from ..pending import (
+    DELETE, EDIT, PLAYLIST_DELETE, REMOVE, REPLACE, RING_ACTIONS, RING_DELETE, RING_SEND, SEND, UPDATE,
+)
 from ..phone_library import (
     DEVICE_ABSENT, DEVICE_SAME, comparison, differences, format_duplicates, goes_to_other_album, pc_matches,
     playlist_reminder, spelling_differences,
@@ -220,7 +222,7 @@ def done_jobs(jobs: list, report) -> list:
     for job in jobs:
         by_track = job.track is not None and id(job.track) in sent
         by_phone = job.phone is not None and getattr(job.phone, "sync_id", 0) in changed
-        if job.action in RING_ACTIONS:
+        if job.action in RING_ACTIONS or job.action == PLAYLIST_DELETE:
             done = job.key in keys
         elif job.action in (SEND, REPLACE):
             done = by_track
@@ -240,7 +242,8 @@ DONE_TEXT = ((SEND, "brano copiato da PC a iPhone", "brani copiati da PC a iPhon
              (EDIT, "brano con i tag cambiati sull'iPhone", "brani con i tag cambiati sull'iPhone"),
              (DELETE, "brano eliminato dall'iPhone", "brani eliminati dall'iPhone"),
              (RING_SEND, "suoneria inviata da PC a iPhone", "suonerie inviate da PC a iPhone"),
-             (RING_DELETE, "suoneria eliminata dall'iPhone", "suonerie eliminate dall'iPhone"))
+             (RING_DELETE, "suoneria eliminata dall'iPhone", "suonerie eliminate dall'iPhone"),
+             (PLAYLIST_DELETE, "playlist vuota eliminata dall'iPhone", "playlist vuote eliminate dall'iPhone"))
 
 
 def apply_report_text(report, done: list, total: int) -> str:
@@ -1828,7 +1831,7 @@ class IPhonePanel(QWidget):
         elif not self._window.runner.is_busy:
             def work(progress, _cancel):
                 progress(0, 0, "lettura della musica dell'app Musica")
-                value = iphone.list_music_app()
+                value = iphone.list_music_app_playlists()
                 return value
 
             self._window.runner.run("Lettura dell'iPhone", work, self._music_read)
@@ -1860,19 +1863,21 @@ class IPhonePanel(QWidget):
         if self._connected and not self._window.runner.is_busy:
             def work(progress, _cancel):
                 progress(0, 0, "rilettura della musica dell'app Musica")
-                value = iphone.list_music_app()
+                value = iphone.list_music_app_playlists()
                 return value
 
-            def done(tracks):
-                self._music_read(tracks)
+            def done(value):
+                self._music_read(value)
                 self._recheck_later(jobs, tries)
 
             self._window.runner.run("Rilettura dell'iPhone", work, done)
         elif self._connected and tries > 0:
             self._recheck_later(jobs, tries)          # un'operazione in corso: si riprova più tardi
 
-    def _music_read(self, tracks: list) -> None:
-        self._window.set_phone_tracks(tracks, self._device_name)
+    def _music_read(self, value: tuple) -> None:
+        """Dopo la lettura dell'iPhone: value (brani, playlist), come iphone.list_music_app_playlists."""
+        tracks, phone_playlists = value
+        self._window.set_phone_tracks(tracks, self._device_name, phone_playlists)
         self.check_missing_sources()
         self._report_phantoms()
 
@@ -1999,15 +2004,15 @@ class IPhonePanel(QWidget):
             if report.done:
                 iphone.post_sync_finished()       # l'app Musica aperta può rileggere la libreria (esperimento)
             progress(0, 0, "rilettura della musica dell'iPhone")
-            tracks = iphone.list_music_app()
+            tracks, phone_playlists = iphone.list_music_app_playlists()
             registry = provenance.Registry.load(config_dir())
-            value = (report, tracks, registry)
+            value = (report, tracks, registry, phone_playlists)
             return value
 
         def done(value):
-            report, tracks, registry = value
+            report, tracks, registry, phone_playlists = value
             self._window.registry = registry        # prima: i confronti dei brani nuovi lo usano
-            self._window.set_phone_tracks(tracks, self._device_name)
+            self._window.set_phone_tracks(tracks, self._device_name, phone_playlists)
             if after is not None:
                 after(report)
             message = describe(report) if describe is not None else _report_text(report, verb)
@@ -2252,9 +2257,9 @@ class IPhonePanel(QWidget):
         sends = plan.sends
         replaces = replaces + plan.replaces
         removes = removes + plan.removes
-        ring_jobs = []
+        ring_jobs = []                    # suonerie e playlist vuote: non toccano i brani
         for job in jobs:
-            if job.action in RING_ACTIONS:
+            if job.action in RING_ACTIONS or job.action == PLAYLIST_DELETE:
                 ring_jobs.append(job)
         proceed = True
         if sends and not closing:
@@ -2322,6 +2327,10 @@ class IPhonePanel(QWidget):
                                                                 job.track.duration_ms))
             elif job.action == RING_DELETE:
                 ring_deletes.append(phone_ringtones.RingtoneDelete(job.key, job.phone))
+        empty_playlists = []
+        for job in jobs:
+            if job.action == PLAYLIST_DELETE:
+                empty_playlists.append((job.key, job.phone))
         replaced = []
         for phone_track, _track in replacements + whole:
             replaced.append(phone_track)
@@ -2347,6 +2356,8 @@ class IPhonePanel(QWidget):
                 report.add(spelling_and_updates(progress, cancel))
             if (ring_sends or ring_deletes) and not cancel.is_set():
                 report.add(phone_ringtones.apply_ringtones(ring_sends, ring_deletes, progress, cancel))
+            if empty_playlists and not cancel.is_set():
+                report.add(phone_actions.delete_empty_playlists(empty_playlists, progress, cancel))
             return report
 
         outcome = {"done": []}
@@ -2609,7 +2620,7 @@ class IPhonePanel(QWidget):
     def _show_playlist_plan(self, value) -> None:
         from .playlist_dialog import ACTION_TEST, TEST_NAME, PlaylistDialog
         tracks, plan = value
-        self._window.set_phone_tracks(tracks, self._device_name)
+        self._window.set_phone_tracks(tracks, self._device_name, plan.kept + plan.delete)
         dialog = PlaylistDialog(self, plan)
         if dialog.exec():
             if dialog.action == ACTION_TEST:
@@ -2640,7 +2651,7 @@ class IPhonePanel(QWidget):
 
         def done(value):
             report, tracks, phone_playlists = value
-            window.set_phone_tracks(tracks, self._device_name)
+            window.set_phone_tracks(tracks, self._device_name, phone_playlists)
             QMessageBox.information(self, "Playlist per artista", _playlist_report_text(report, phone_playlists))
 
         window.runner.run("Playlist sull'iPhone", work, done)
@@ -2935,14 +2946,14 @@ class IPhonePanel(QWidget):
             progress(0, 0, "se l'iPhone lo chiede, tocca Autorizza e inserisci il codice")
             info = iphone.get_device_info()
             progress(0, 0, "lettura della musica dell'app Musica")
-            tracks = iphone.list_music_app()
+            tracks, phone_playlists = iphone.list_music_app_playlists()
             progress(0, 0, "registro della provenienza")
             sync_ids = set()
             for track in tracks:
                 if track.sync_id:
                     sync_ids.add(track.sync_id)
             registry = iphone.sync_registry(config_dir(), sync_ids)
-            value = (info, tracks, registry)
+            value = (info, tracks, registry, phone_playlists)
             return value
 
         if auto:
@@ -2953,13 +2964,13 @@ class IPhonePanel(QWidget):
             self._show_connection(CONNECTING)
 
     def _connected_ok(self, value) -> None:
-        info, tracks, registry = value
+        info, tracks, registry, phone_playlists = value
         self._window.registry = registry
         self._connected = True
         self._device_name = info.name
         self._status.setText("Connesso: " + info.label())
         self._window.statusBar().showMessage("iPhone connesso: " + info.label(), 8000)
         self._update_enabled()
-        self._window.set_phone_tracks(tracks, info.name)
+        self._window.set_phone_tracks(tracks, info.name, phone_playlists)
         self.check_missing_sources()
         self._report_phantoms()
