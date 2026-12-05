@@ -38,6 +38,8 @@ GRAY_TEXT = "rgba(128, 128, 128, 0.95)"
 GRAY_BORDER = "rgba(128, 128, 128, 0.35)"
 YELLOW = "#ffcc00"             # il pallino e il lampeggio di Applica: ci sono azioni da applicare
 YELLOW_DARK = "#967300"
+YELLOW_MUTED = "#c9a227"       # il pallino a iPhone scollegato: giallo pieno ma più spento (non trasparente: sul verde
+                               # o sul grigio diventava color oliva)
 AMBER_TEXT = "#b36b00"        # gli avvisi (non sincronizzare con iTunes): si legge sul chiaro e sullo scuro
 
 STYLE_SHEET = f"""
@@ -66,7 +68,7 @@ QLabel#cornerDot[state="on"] {{
     background-color: {YELLOW}; border: 1px solid {YELLOW_DARK}; border-radius: 6px;
 }}
 QLabel#cornerDot[state="muted"] {{
-    background-color: rgba(255, 204, 0, 0.40); border: 1px solid rgba(150, 115, 0, 0.45); border-radius: 6px;
+    background-color: {YELLOW_MUTED}; border: 1px solid {YELLOW_DARK}; border-radius: 6px;
 }}
 QPushButton::menu-indicator {{ subcontrol-position: right center; right: 6px; }}
 

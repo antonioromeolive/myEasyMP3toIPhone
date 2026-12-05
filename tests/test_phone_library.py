@@ -2105,10 +2105,12 @@ def test_apply_button_turns_red_while_applying(monkeypatch):
         while window._apply_flash.flashing and time.time() < deadline:
             app.processEvents()
             time.sleep(0.02)
-        assert _button_color(app, window._apply_button) == theme.GREEN      # poi resta verde
+        assert window._apply_button.property("role") == ""                 # scollegato: neutro, non verde
+        assert _button_color(app, window._apply_button) != theme.GREEN
         monkeypatch.setattr(window.iphone_panel, "_connected", True)
         window._update_pending_bar()
-        assert window._apply_dot.state == CornerDot.ON                      # connesso: giallo pieno
+        assert _button_color(app, window._apply_button) == theme.GREEN      # connesso: verde, può partire
+        assert window._apply_dot.state == CornerDot.ON                      # e il pallino giallo pieno
         assert not window._apply_flash.flashing                             # niente di nuovo: niente lampeggio
 
         def fake_apply(jobs, closing=False, then=None):

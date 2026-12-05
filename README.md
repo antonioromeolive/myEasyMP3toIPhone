@@ -227,9 +227,10 @@ per artista*.
   da PC a iPhone · 1 brano da eliminare dall'iPhone*) e, sotto, in verde, l'ultima cosa appena aggiunta (già contata
   nel totale). Le azioni per brani di cartelle non aperte, o con l'iPhone non ancora letto, si contano a parte:
   partono quando ci sono. Il titolo della scheda iPhone lo ripete: **iPhone ● · 5 in attesa**.
-- **Il pulsante Applica** ha un **pallino giallo** nell'angolo quando ci sono azioni da applicare: pieno a iPhone
-  connesso, **smorzato** a iPhone scollegato (connettilo per applicarle). A ogni azione aggiunta il pulsante
-  **lampeggia giallo** tre volte, così si vede dove partirà.
+- **Il pulsante Applica** è **verde** solo a iPhone connesso, quando può partire davvero; a iPhone scollegato è
+  neutro (si apre l'elenco delle azioni, non parte niente). Ha un **pallino giallo** nell'angolo quando ci sono azioni
+  da applicare: giallo pieno a iPhone connesso, **giallo scuro** a iPhone scollegato (connettilo per applicarle). A
+  ogni azione aggiunta il pulsante **lampeggia giallo** tre volte, così si vede dove partirà.
 - **Annulla tutto** toglie tutte le azioni (sull'iPhone non cambia niente).
 - **Applica N azioni…** apre la finestra con **tutte le azioni**, divise per gruppo (*Copia da PC a iPhone*,
   *Ricopia da PC a iPhone*, *Usa i tag da PC a iPhone*, *Cambia i tag sull'iPhone*, *Elimina dall'iPhone*), ognuna

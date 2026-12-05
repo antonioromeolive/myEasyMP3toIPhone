@@ -44,7 +44,7 @@ from ..version import app_version
 from .about import AboutDialog
 from .checks_panel import ChecksPanel
 from .apply_dialog import ApplyDialog, songs, summary
-from .widgets import ActionBar, ChipBar, CornerDot, Flasher
+from .widgets import ICON_COLOR, ActionBar, ChipBar, CornerDot, Flasher
 from .browser import LibraryBrowser
 from .compare_tip import comparison_html, show_on_tooltip
 from .file_actions import add_file_entries
@@ -73,7 +73,9 @@ FINGERPRINT_NOTICE = 100      # da quanti file in su lo si dice nella barra di s
 FINGERPRINTS_TO_DO, FINGERPRINTS_DONE = "impronte_da_fare", "impronte_fatte"   # i messaggi del lavoro in sottofondo
 SPACER = object()             # nella barra in alto: quello che segue va a destra
 MUSIC_MARK = "*"              # last_opened: erano aperte le cartelle della musica
-APPLY_ICONS = {"go": "check", "danger": "stop"}   # il pulsante Applica: verde con la spunta, rosso (Ferma) col quadrato
+# il pulsante Applica: verde con la spunta (iPhone connesso), neutro con la spunta blu (iPhone scollegato: si apre
+# l'elenco, non parte niente), rosso (Ferma) col quadrato
+APPLY_ICONS = {"go": ("check", "white"), "": ("check", ICON_COLOR), "danger": ("stop", "white")}
 EXIT_NOW, EXIT_AFTER_APPLY, EXIT_CANCEL ="esci_ora", "esci_dopo_applica", "resta_aperto"   # all'uscita
 PENDING_LOOK = {SEND: ("＋", QColor(40, 110, 230), QColor(40, 110, 230, 40)),
                 REMOVE: ("－", QColor(210, 50, 50), QColor(230, 60, 90, 40)),
@@ -1516,7 +1518,8 @@ class MainWindow(QMainWindow):
             else:
                 self._apply_button.setText(f"Applica {len(jobs)} azioni…" if len(jobs) != 1 else "Applica 1 azione…")
                 self._apply_button.setEnabled(bool(jobs))
-                self._set_apply_look("go")
+                # verde solo quando può partire davvero; a iPhone scollegato neutro (si guarda l'elenco)
+                self._set_apply_look("go" if self.iphone_panel.connected else "")
                 if not jobs:
                     self._apply_dot.set_state(CornerDot.OFF)
                     self._apply_button.setToolTip("")
@@ -1576,7 +1579,8 @@ class MainWindow(QMainWindow):
     def _set_apply_look(self, role: str) -> None:
         if self._apply_button.property("role") != role:
             self._apply_button.setProperty("role", role)
-            self._apply_button.setIcon(icon(APPLY_ICONS[role], "white"))
+            name, color = APPLY_ICONS[role]
+            self._apply_button.setIcon(icon(name, color))
             self._apply_button.style().unpolish(self._apply_button)
             self._apply_button.style().polish(self._apply_button)
 
