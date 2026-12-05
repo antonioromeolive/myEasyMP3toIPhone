@@ -703,6 +703,8 @@ CATALOG = {
         "\n\nOperation cancelled.",
     "danger":
         "danger",
+    "muted":
+        "muted",
     "Chiude la connessione: il programma non si riconnette da solo finché non premi Connetti iPhone o stacchi e riattacchi il cavo":
         "Closes the connection: the program does not reconnect by itself until you press Connect iPhone or unplug and plug the cable again",
     "Connessione…":
@@ -3113,8 +3115,10 @@ CATALOG = {
         'Apply {0} actions…',
     'Applica 1 azione…':
         'Apply 1 action…',
-    "L'elenco si vede anche così; per applicarle connetti l'iPhone":
-        'You can see the list anyway; to apply them connect the iPhone',
+    "Ci sono azioni da applicare all'iPhone (pallino giallo)":
+        "There are actions to apply to the iPhone (yellow dot)",
+    "Ci sono azioni in attesa (pallino giallo smorzato): per applicarle connetti l'iPhone. L'elenco si vede anche così":
+        "There are pending actions (faded yellow dot): connect the iPhone to apply them. You can see the list anyway",
     "Togliere tutte le {0} azioni in attesa per l'iPhone? Sull'iPhone non cambia niente; le spunte tornano come sono sull'iPhone.":
         'Remove all the {0} pending actions for the iPhone? Nothing changes on the iPhone; the ticks go back to how they are on the iPhone.',
     "Tolte tutte le azioni in attesa: sull'iPhone non è cambiato niente.":

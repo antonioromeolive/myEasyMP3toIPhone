@@ -8,11 +8,13 @@
 - ChipBar: i filtri a pulsanti ("chip") con il conteggio, uno solo scelto; si usa come una casella a tendina
   (currentIndex, setCurrentIndex, count, findText, itemText, currentIndexChanged), così fa anche da legenda;
 - ActionBar: la riga delle azioni sopra la tabella dei brani, che cambia con la scelta: "N brani scelti", i pulsanti
-  [(testo, attiva, funzione)] e una nota grigia a destra."""
+  [(testo, attiva, funzione)] e una nota grigia a destra;
+- CornerDot e Flasher: il pallino giallo nell'angolo di un pulsante (azioni da fare) e il breve lampeggio giallo
+  quando se ne aggiunge una (Applica)."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QLabel, QLayout, QMenu, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
 )
@@ -24,6 +26,89 @@ ICON_COLOR = "#2f6fb3"          # le icone dei pulsanti neutri (su quelli verdi 
 # l'icona di ogni azione della barra (le chiavi di ActionBar)
 ACTION_ICONS = {"copy": "plus", "replace": "swap", "whole": "swap", "cover": "swap", "refile": "swap", "tags": "tag", "delete": "trash", "dedupe": "trash", "keep": "trash", "edit": "pencil",
                 "export": "export", "save": "save", "link": "link"}
+DOT_SIZE = 12                   # pixel: il pallino nell'angolo di un pulsante
+DOT_MARGIN = 3
+FLASH_MS = 220                  # il lampeggio: acceso e spento ogni 220 ms
+FLASH_STEPS = 6                 # tre volte acceso, poi resta com'era
+
+
+class CornerDot(QObject):
+    """Un pallino nell'angolo in alto a destra di un pulsante: ON pieno, MUTED smorzato, OFF nascosto (i colori in
+    theme.STYLE_SHEET, QLabel#cornerDot). Segue il pulsante quando cambia larghezza; non prende i clic."""
+
+    OFF = ""
+    MUTED = "muted"
+    ON = "on"
+
+    def __init__(self, button: QPushButton) -> None:
+        super().__init__(button)
+        self._button = button
+        self.label = QLabel(button)
+        self.label.setObjectName("cornerDot")
+        self.label.setFixedSize(DOT_SIZE, DOT_SIZE)
+        self.label.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.label.hide()
+        self.state = self.OFF
+        button.installEventFilter(self)
+        self._place()
+
+    def eventFilter(self, watched, event) -> bool:
+        if watched is self._button and event.type() == QEvent.Resize:
+            self._place()
+        result = False
+        return result
+
+    def _place(self) -> None:
+        self.label.move(self._button.width() - DOT_SIZE - DOT_MARGIN, DOT_MARGIN)
+
+    def set_state(self, state: str) -> None:
+        if state != self.state:
+            self.state = state
+            self.label.setProperty("state", state)
+            self.label.style().unpolish(self.label)
+            self.label.style().polish(self.label)
+        self.label.setVisible(bool(state))
+        self.label.raise_()
+
+
+class Flasher(QObject):
+    """Il breve lampeggio giallo di un pulsante (la proprietà flash, colori in theme.STYLE_SHEET): tre volte, poi
+    resta com'era. Un nuovo lampeggio mentre lampeggia riparte da capo."""
+
+    def __init__(self, button: QPushButton) -> None:
+        super().__init__(button)
+        self._button = button
+        self._steps = 0
+        self._timer = QTimer(self)
+        self._timer.setInterval(FLASH_MS)
+        self._timer.timeout.connect(self._step)
+
+    @property
+    def flashing(self) -> bool:
+        result = self._timer.isActive()
+        return result
+
+    def flash(self) -> None:
+        self._steps = FLASH_STEPS
+        self._set(True)
+        self._timer.start()
+
+    def stop(self) -> None:
+        self._timer.stop()
+        self._steps = 0
+        self._set(False)
+
+    def _step(self) -> None:
+        self._steps -= 1
+        if self._steps <= 0:
+            self.stop()
+        else:
+            self._set(self._steps % 2 == 0)
+
+    def _set(self, on: bool) -> None:
+        self._button.setProperty("flash", on)
+        self._button.style().unpolish(self._button)
+        self._button.style().polish(self._button)
 
 
 class FlowLayout(QLayout):

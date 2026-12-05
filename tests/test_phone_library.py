@@ -2083,6 +2083,7 @@ def test_apply_button_turns_red_while_applying(monkeypatch):
     from PySide6.QtWidgets import QApplication
     from myeasymp3toiphone.gui import main_window as mw
     from myeasymp3toiphone.gui import theme
+    from myeasymp3toiphone.gui.widgets import CornerDot
     from myeasymp3toiphone import pending
     from myeasymp3toiphone.pending import SEND
     monkeypatch.setattr(pending, "file_gone", lambda path: False)   # il file inventato non si toglie dalla coda
@@ -2097,7 +2098,18 @@ def test_apply_button_turns_red_while_applying(monkeypatch):
         window.set_phone_tracks([], "iPhone di prova")
         window._rebuild_views()
         window.queue_files(here, SEND)
-        assert _button_color(app, window._apply_button) == theme.GREEN
+        # l'azione appena aggiunta: il pulsante lampeggia giallo; il pallino è smorzato, l'iPhone non è connesso
+        assert window._apply_flash.flashing and _button_color(app, window._apply_button) == theme.YELLOW
+        assert window._apply_dot.state == CornerDot.MUTED and not window._apply_dot.label.isHidden()
+        deadline = time.time() + 5
+        while window._apply_flash.flashing and time.time() < deadline:
+            app.processEvents()
+            time.sleep(0.02)
+        assert _button_color(app, window._apply_button) == theme.GREEN      # poi resta verde
+        monkeypatch.setattr(window.iphone_panel, "_connected", True)
+        window._update_pending_bar()
+        assert window._apply_dot.state == CornerDot.ON                      # connesso: giallo pieno
+        assert not window._apply_flash.flashing                             # niente di nuovo: niente lampeggio
 
         def fake_apply(jobs, closing=False, then=None):
             window.runner.run("prova", lambda progress, cancel: release.wait(10), lambda value: None)
@@ -2108,6 +2120,7 @@ def test_apply_button_turns_red_while_applying(monkeypatch):
         app.processEvents()
         assert window._apply_button.text() == "Ferma" and window._apply_button.isEnabled()
         assert _button_color(app, window._apply_button) == theme.RED
+        assert window._apply_dot.label.isHidden()                          # durante Applica niente pallino
         release.set()
         deadline = time.time() + 5
         while window.runner.is_busy and time.time() < deadline:

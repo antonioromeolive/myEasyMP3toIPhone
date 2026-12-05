@@ -44,7 +44,7 @@ from ..version import app_version
 from .about import AboutDialog
 from .checks_panel import ChecksPanel
 from .apply_dialog import ApplyDialog, songs, summary
-from .widgets import ActionBar, ChipBar
+from .widgets import ActionBar, ChipBar, CornerDot, Flasher
 from .browser import LibraryBrowser
 from .compare_tip import comparison_html, show_on_tooltip
 from .file_actions import add_file_entries
@@ -181,6 +181,7 @@ class MainWindow(QMainWindow):
         self._by_path = {}             # overlay.path_key -> Track dei brani aperti (le azioni in attesa per file)
         self._strays = {}              # id(Track) -> cartella principale del suo album (library.album_strays)
         self._last_pending = ""        # l'ultima cosa messa in attesa, sotto il totale nella barra blu
+        self._shown_total = None       # le azioni in attesa all'ultimo aggiornamento della barra: se crescono, lampeggio
 
         self.runner = TaskRunner(self.statusBar())
         self.runner.error.connect(lambda title, message: QMessageBox.warning(self, title, message))
@@ -441,6 +442,8 @@ class MainWindow(QMainWindow):
         self._apply_button.setProperty("role", "go")
         self._apply_button.setIcon(icon("check", "white"))
         self._apply_button.clicked.connect(self._apply_clicked)
+        self._apply_dot = CornerDot(self._apply_button)     # giallo: azioni da applicare (smorzato: iPhone scollegato)
+        self._apply_flash = Flasher(self._apply_button)     # un breve lampeggio a ogni azione aggiunta
         self._applying = False         # Applica in corso: il pulsante è rosso, Ferma
         self._stopping = False
         row = QHBoxLayout(self._pending_bar)
@@ -1501,7 +1504,6 @@ class MainWindow(QMainWindow):
             self._pending_label.setText(text)
             self._pending_last.setText(self._last_pending)
             self._pending_last.setVisible(bool(self._last_pending))
-            ready = self.iphone_panel.connected and not self.runner.is_busy
             if self._applying and self.runner.is_busy:
                 # durante Applica: rosso, Ferma (quello già fatto resta fatto, il resto resta in attesa)
                 self._apply_button.setText("Mi fermo…" if self._stopping else "Ferma")
@@ -1509,12 +1511,25 @@ class MainWindow(QMainWindow):
                 self._apply_button.setToolTip("Ferma l'invio all'iPhone: quello che è già sull'iPhone resta, il resto "
                                               "resta in attesa per il prossimo Applica")
                 self._set_apply_look("danger")
+                self._apply_flash.stop()
+                self._apply_dot.set_state(CornerDot.OFF)
             else:
                 self._apply_button.setText(f"Applica {len(jobs)} azioni…" if len(jobs) != 1 else "Applica 1 azione…")
                 self._apply_button.setEnabled(bool(jobs))
-                self._apply_button.setToolTip("" if ready else "L'elenco si vede anche così; per applicarle connetti "
-                                                               "l'iPhone")
                 self._set_apply_look("go")
+                if not jobs:
+                    self._apply_dot.set_state(CornerDot.OFF)
+                    self._apply_button.setToolTip("")
+                elif self.iphone_panel.connected:
+                    self._apply_dot.set_state(CornerDot.ON)
+                    self._apply_button.setToolTip("Ci sono azioni da applicare all'iPhone (pallino giallo)")
+                else:
+                    self._apply_dot.set_state(CornerDot.MUTED)
+                    self._apply_button.setToolTip("Ci sono azioni in attesa (pallino giallo smorzato): per applicarle "
+                                                  "connetti l'iPhone. L'elenco si vede anche così")
+                if jobs and self._shown_total is not None and total > self._shown_total:
+                    self._apply_flash.flash()            # un'azione appena aggiunta: il pulsante che la farà partire
+            self._shown_total = total
             self._undo_button.setEnabled(total > 0)
             self._update_tab_text()
             self._update_action_bar()

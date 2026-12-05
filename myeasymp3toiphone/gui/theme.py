@@ -36,7 +36,9 @@ RED_DARK = "#962d22"
 GRAY_BACK = "rgba(128, 128, 128, 0.22)"
 GRAY_TEXT = "rgba(128, 128, 128, 0.95)"
 GRAY_BORDER = "rgba(128, 128, 128, 0.35)"
-AMBER_TEXT = "#b36b00"         # gli avvisi (non sincronizzare con iTunes): si legge sul chiaro e sullo scuro
+YELLOW = "#ffcc00"             # il pallino e il lampeggio di Applica: ci sono azioni da applicare
+YELLOW_DARK = "#967300"
+AMBER_TEXT = "#b36b00"        # gli avvisi (non sincronizzare con iTunes): si legge sul chiaro e sullo scuro
 
 STYLE_SHEET = f"""
 QPushButton {{
@@ -56,6 +58,15 @@ QPushButton[role="danger"]:hover {{ background-color: {RED_LIGHT}; }}
 QPushButton[role="danger"]:pressed {{ background-color: {RED_DARK}; }}
 QPushButton:disabled, QPushButton[role="danger"]:disabled, QPushButton[role="go"]:disabled {{
     background-color: {GRAY_BACK}; color: {GRAY_TEXT}; border: 1px solid {GRAY_BORDER}; font-weight: normal;
+}}
+QPushButton[flash="true"], QPushButton[role="go"][flash="true"], QPushButton[role="go"][flash="true"]:hover {{
+    background-color: {YELLOW}; color: #222222; border: 1px solid {YELLOW_DARK};
+}}
+QLabel#cornerDot[state="on"] {{
+    background-color: {YELLOW}; border: 1px solid {YELLOW_DARK}; border-radius: 6px;
+}}
+QLabel#cornerDot[state="muted"] {{
+    background-color: rgba(255, 204, 0, 0.40); border: 1px solid rgba(150, 115, 0, 0.45); border-radius: 6px;
 }}
 QPushButton::menu-indicator {{ subcontrol-position: right center; right: 6px; }}
 
