@@ -710,11 +710,14 @@ class ScanLauncher:
         self._redraw()
 
     def _redraw(self) -> None:
-        """I risultati rifatti con la lista "va bene così" (anche durante un controllo)."""
-        if getattr(self, "_live", None) is not None:
-            self._show_live()
-        elif self._last:
-            self._refresh(save=False)
+        """I risultati rifatti con la lista "va bene così" (anche durante un controllo); con molti album ci vuole
+        qualche secondo: il cursore di attesa lo dice."""
+        from .worker import waiting
+        with waiting():
+            if getattr(self, "_live", None) is not None:
+                self._show_live()
+            elif self._last:
+                self._refresh(save=False)
 
     # ------------------------------------------------------------------ i risultati
 

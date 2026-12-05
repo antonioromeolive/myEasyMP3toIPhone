@@ -367,3 +367,45 @@ def test_apply_dialog_texts_and_done_jobs():
     assert describe(jobs[2]) == ("♪ Vecchia", "OLDX.m4r")
     report = ActionReport(done_keys=["suoneria:b"])
     assert done_jobs(jobs + [Job("file:x", SEND, track=pc)], report) == [jobs[1]]
+
+
+def test_dialog_waits_visibly_while_ffmpeg_creates(tmp_path, monkeypatch):
+    """Crea la suoneria: ffmpeg in sottofondo; intanto il pulsante è spento e dice che lavora, la scritta di attesa si
+    vede, Esc non chiude. Alla fine la finestra si chiude con il file creato. ffmpeg finto."""
+    import threading
+    import time
+
+    from PySide6.QtWidgets import QApplication
+
+    from myeasymp3toiphone.gui.ringtone_dialog import RingtoneDialog
+    app = QApplication.instance() or QApplication([])
+    release = threading.Event()
+    target = tmp_path / "Squillo.m4r"
+
+    def create(*_args):
+        release.wait(10)
+        return target
+
+    monkeypatch.setattr(ringtones, "waveform", lambda _ffmpeg, _source: (60.0, [0.5] * 100))
+    monkeypatch.setattr(ringtones, "create_ringtone", create)
+    source = tmp_path / "brano.mp3"
+    source.write_bytes(b"x")
+    dialog = RingtoneDialog(None, tmp_path / "ffmpeg.exe", source, "Squillo", tmp_path)
+    dialog.show()
+
+    def wait_for(condition):
+        end = time.monotonic() + 10
+        while not condition() and time.monotonic() < end:
+            app.processEvents()
+            time.sleep(0.01)
+        assert condition()
+
+    wait_for(dialog._create.isEnabled)
+    dialog._make()
+    assert not dialog._create.isEnabled() and dialog._create.text() == "Creazione in corso…"
+    assert not dialog._busy_text.isHidden() and not dialog._name.isEnabled()
+    dialog.reject()                                      # Esc mentre ffmpeg scrive: si aspetta
+    assert dialog.isVisible()
+    release.set()
+    wait_for(lambda: not dialog.isVisible())
+    assert dialog.created == target and dialog.result() == RingtoneDialog.Accepted

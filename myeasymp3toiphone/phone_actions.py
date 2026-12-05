@@ -217,8 +217,7 @@ async def _snapshot(lockdown, folder: Path) -> _Snapshot:
             remote = "iTunes_Control/iTunes/" + name
             if await afc.exists(remote):
                 (folder / name).write_bytes(await afc.get_file_contents(remote))
-        prefs = await afc.get_file_contents(phone_sync.PREFS_PATH)
-    identity = phone_sync.parse_prefs(prefs)
+        identity = await phone_sync.read_identity(afc)
     state = phone_sync.read_catalog_state(folder / "MediaLibrary.sqlitedb")
     result = _Snapshot(folder, identity, state)
     return result

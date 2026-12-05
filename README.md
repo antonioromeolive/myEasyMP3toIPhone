@@ -24,7 +24,11 @@ Dallo zip della distribuzione (`myEasyMP3toIPhone-<versione>-windows-x64.zip`):
 3. Avvia *myEasyMP3toIPhone*. La prima volta Windows può dire "PC protetto da Windows" (il programma non è firmato):
    *Ulteriori informazioni* → *Esegui comunque*.
 
-Per l'iPhone serve l'app gratuita **Dispositivi Apple** dal Microsoft Store (oppure iTunes): installa il driver USB.
+**Prerequisito per l'iPhone:** sul PC deve esserci l'app gratuita **Dispositivi Apple** dal Microsoft Store, oppure
+iTunes (basta una delle due). Serve per due cose: installa il driver USB con cui il programma parla con l'iPhone, e
+prepara una volta sola un iPhone mai collegato a un computer (vedi
+[La prima volta con un iPhone nuovo](#la-prima-volta-con-un-iphone-nuovo)). Per inviare la musica il programma non la
+usa: dopo la prima volta può restare chiusa.
 
 **Aggiornare:** chiudi il programma, cancella la cartella, scompatta la nuova versione al suo posto, esegui di nuovo
 *Create shortcuts.cmd*. Le impostazioni restano. **Disinstallare:** *Remove shortcuts.cmd*, poi cancella la cartella
@@ -60,6 +64,13 @@ Quattro linguette: **PC** (i brani delle cartelle aperte), **iPhone** (la musica
 [L'iPhone](#liphone)), **Suonerie** (i `.m4r` del PC e le suonerie dell'iPhone, vedi [Le suonerie](#le-suonerie)) e
 **Controlli** (*Controlla la musica*, con l'AI e la Verifica online, e i risultati per album: vedi
 [Controlla la musica](#controlla-la-musica) e [Verifica online](#verifica-online)).
+
+**Quando il programma lavora si vede.** Durante un'operazione lunga (lettura dei brani, Controlli, Applica…) il
+cursore diventa la **freccia con la clessidra**, in basso a destra c'è il nome dell'operazione in grassetto con la barra
+di avanzamento e *Annulla*, e i pulsanti delle altre operazioni sono spenti; il resto della finestra si usa. Quando
+la finestra si sta aggiornando e per qualche secondo non risponde (per esempio alla fine della lettura di molti brani,
+o all'avvio), il cursore diventa la **clessidra** e la barra di stato dice *aggiorno la finestra, attendi…*. In
+*Crea una suoneria*, mentre ffmpeg scrive il file, il pulsante dice *Creazione in corso…* ed è spento.
 
 | Pulsante | Cosa fa |
 |---|---|
@@ -517,6 +528,34 @@ autorizzazione negata) lo dice lì, e *Connetti iPhone* riprova. Senza il driver
 dalla scheda PC (con le azioni in attesa: **iPhone ● · 5 in attesa**). Dopo *Disconnetti* il programma non si riconnette da solo finché non premi *Connetti iPhone* o stacchi
 e riattacchi il cavo. Staccando il cavo l'iPhone risulta disconnesso.
 
+### La prima volta con un iPhone nuovo
+
+Un iPhone mai collegato a iTunes o a *Dispositivi Apple* (nuovo, o appena inizializzato) non ha ancora
+l'**identità della libreria musicale**: è un file (`iTunes_Control/iTunes/iTunesPrefs`) che solo un programma di
+sincronizzazione scrive sul telefono. Il programma la legge ma non ne crea mai una sua, per non rischiare di rovinare
+la musica del telefono. Così, con un iPhone nuovo, la lettura funziona ma **Applica** si ferma con un errore come
+*«GET_FILE_INFO failed … iTunesPrefs (AFC status OBJECT_NOT_FOUND)»*. Sull'iPhone non cambia niente.
+
+Si rimedia una volta sola, con *Dispositivi Apple* (o iTunes):
+
+1. Sull'iPhone, in *Impostazioni → Musica*, spegni **Sincronizza libreria** (la libreria di iCloud / Apple Music):
+   con quella accesa un computer non può mettere musica sul telefono.
+2. Apri *Dispositivi Apple* sul PC e collega l'iPhone con il cavo. Sul telefono tocca **Autorizza** e inserisci il
+   codice.
+3. Aspetta qualche secondo: alla prima volta *Dispositivi Apple* fa da solo una breve sincronizzazione, senza bisogno
+   di premere niente, e scrive l'identità della libreria. Aspetta che sia finita.
+4. Nella pagina dell'iPhone, in *Generale*, attiva **Gestisci manualmente musica e video** e conferma.
+5. Chiudi *Dispositivi Apple* e torna in myEasyMP3toIPhone: *Connetti iPhone* (se serve), poi **Applica**.
+
+Se *Applica* dà ancora lo stesso errore, la sincronizzazione automatica non c'è stata. In quel caso, in *Dispositivi
+Apple*, spegni *Gestisci manualmente musica e video*, nella sezione *Musica* attiva *Sincronizza musica* con un solo
+brano o una playlist piccola e premi **Sincronizza**. Il telefono è nuovo, quindi non perde niente. Poi riattiva
+*Gestisci manualmente musica e video* e riprova *Applica*.
+
+Da quel momento usa solo myEasyMP3toIPhone per la musica: **non premere più *Sincronizza*** in *Dispositivi Apple* o
+in iTunes, perché toglierebbe dall'iPhone i brani mandati da questo programma (vedi
+[Scrivere nell'app Musica](#scrivere-nellapp-musica)).
+
 **Il riquadro dell'iPhone**, in cima alla scheda: nome e stato della connessione, quanti brani ci sono e di quando
 è l'elenco, **Rileggi** (F5), **Rileggi selezionati** (Ctrl+F5: rilegge dal PC i file sorgente dei brani scelti,
 dopo averli cambiati fuori dal programma, e rifà il confronto; la musica dell'iPhone si legge sempre tutta insieme,
@@ -931,8 +970,9 @@ Il protocollo non è documentato da Apple: il programma segue la ricostruzione d
 [rustunes](https://github.com/fbiba/rustunes) (licenza MIT, vedi `THIRD_PARTY_NOTICES.md`), provata su iOS 26.7 e 27.0
 - 27.2.1. Un aggiornamento di iOS può cambiarlo: in quel caso il programma si ferma con un errore invece di scrivere.
 
-**iTunes non serve.** Il programma parla con l'iPhone da solo; basta il driver USB di Apple, che installa l'app
-gratuita *Dispositivi Apple* (o iTunes, se c'è già). Il vecchio invio tramite iTunes è stato tolto: con un iPhone
+**iTunes non serve per inviare.** Il programma parla con l'iPhone da solo; basta il driver USB di Apple, che
+installa l'app gratuita *Dispositivi Apple* (o iTunes, se c'è già). Quell'app serve ancora una volta sola, con un
+iPhone mai collegato a un computer: vedi [La prima volta con un iPhone nuovo](#la-prima-volta-con-un-iphone-nuovo). Il vecchio invio tramite iTunes è stato tolto: con un iPhone
 caricato da un altro programma poteva far cancellare la musica del telefono.
 
 ## Le suonerie
@@ -981,6 +1021,14 @@ File: in `/Purchases`; si copiano sul PC, non si tolgono) e **resti** (file in `
 elenco registra: non sono tra le suonerie dell'iPhone). La colonna *Sull'iPhone* (e *Sul PC*) segna ✔ una suoneria
 con lo stesso nome e la stessa durata (entro un secondo) dall'altra parte. Sull'iPhone si trovano in *Impostazioni →
 Suoni e feedback aptico → Suoneria*, in cima all'elenco.
+
+**Una suoneria diversa per ogni persona** si sceglie sull'iPhone, non nel programma (che non tocca i Contatti): manda
+le suonerie con *Invia come suoneria* e **Applica**, poi sul telefono *Contatti* → la persona → *Modifica* →
+*Suoneria* (e, se vuoi, *Tono messaggio*) → *Fine*. Chi non ha una suoneria sua usa quella di *Impostazioni → Suoni e
+feedback aptico → Suoneria*.
+
+Anche le suonerie, con un iPhone mai collegato a un computer, chiedono prima il passaggio di
+[La prima volta con un iPhone nuovo](#la-prima-volta-con-un-iphone-nuovo).
 
 L'invio e l'eliminazione usano lo stesso servizio di sincronizzazione della musica, in una sessione che chiede **solo
 la classe delle suonerie** (Ringtone, mai Media): la musica non entra nella sessione. Il file delle operazioni va in

@@ -313,7 +313,7 @@ async def _apply(sends: list, deletes: list, progress: Optional[ProgressFn], can
     lockdown = await iphone._open_lockdown()
     try:
         async with AfcService(lockdown) as afc:
-            identity = phone_sync.parse_prefs(await afc.get_file_contents(phone_sync.PREFS_PATH))
+            identity = await phone_sync.read_identity(afc)
         index = 0
         total = len(ready) + len(removable)
         while (index < len(ready) or index < len(removable)) and not (cancel is not None and cancel.is_set()):

@@ -100,6 +100,18 @@ PREFS_PATH = "iTunes_Control/iTunes/iTunesPrefs"
 PREFS_PLIST_PATH = "iTunes_Control/iTunes/iTunesPrefs.plist"
 CDB_PATH = "iTunes_Control/iTunes/iTunesCDB"
 _PREFS_BYTES = 1232
+NOT_PREPARED_MESSAGE = (
+    "Questo iPhone non è mai stato sincronizzato con un computer: non ha ancora l'identità della libreria musicale, "
+    "e il programma non ne crea una sua. Sull'iPhone non è cambiato niente.\n\n"
+    "Collegalo una volta a \"Dispositivi Apple\" (o iTunes) sul PC e aspetta la sua prima sincronizzazione, poi "
+    "attiva \"Gestisci manualmente musica e video\" e riprova. I passi sono nel README, \"La prima volta con un "
+    "iPhone nuovo\"."
+)
+
+
+class PhoneNotPreparedError(Exception):
+    """L'iPhone non ha iTunesPrefs: nessun computer l'ha mai sincronizzato. Non è un PhoneSyncError, così nessun
+    ciclo di invio lo prende per l'errore di un solo gruppo di brani: ferma tutta l'azione."""
 
 
 @dataclass(frozen=True)
@@ -133,6 +145,16 @@ def parse_prefs(data: bytes) -> LibraryIdentity:
     catalog_id, user_id = struct.unpack_from("<QQ", raw, 12)
     _require(catalog_id != 0 and user_id != 0 and catalog_id ^ user_id != 0, "identità della libreria nulla")
     result = LibraryIdentity(catalog_id, user_id)
+    return result
+
+
+async def read_identity(afc) -> LibraryIdentity:
+    """L'identità della libreria scritta sull'iPhone dall'ultimo computer che l'ha sincronizzato (afc: AfcService)."""
+    if await afc.exists(PREFS_PATH):
+        data = await afc.get_file_contents(PREFS_PATH)
+    else:
+        raise PhoneNotPreparedError(NOT_PREPARED_MESSAGE)
+    result = parse_prefs(data)
     return result
 
 

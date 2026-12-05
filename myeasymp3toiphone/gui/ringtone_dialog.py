@@ -18,7 +18,7 @@ from PySide6.QtCore import QElapsedTimer, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
-    QPushButton, QSizePolicy, QVBoxLayout, QWidget,
+    QProgressBar, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from .. import ringtones
@@ -332,6 +332,24 @@ class RingtoneDialog(QDialog):
         self._buttons.addButton("Annulla", QDialogButtonBox.RejectRole)
         self._buttons.accepted.connect(self._make)
         self._buttons.rejected.connect(self.reject)
+        self._making = None          # il lavoro di ffmpeg che crea la suoneria, mentre gira
+        self._busy_bar = QProgressBar()
+        self._busy_bar.setRange(0, 0)
+        self._busy_bar.setMaximumWidth(160)
+        self._busy_text = QLabel(tr("Creo la suoneria con ffmpeg, attendi…"))
+        self._busy_text.setStyleSheet("font-weight: 600")
+        bottom = QHBoxLayout()
+        bottom.addWidget(self._busy_text)
+        bottom.addWidget(self._busy_bar)
+        bottom.addStretch(1)
+        bottom.addWidget(self._buttons)
+        self._busy_text.setVisible(False)
+        self._busy_bar.setVisible(False)
+        # quello che si spegne mentre ffmpeg crea la suoneria: i valori sono già presi, cambiarli non servirebbe
+        self._inputs = [self._wave, self._start, self._end, self._play, self._fade_in, self._fade_in_seconds,
+                        self._fade_out, self._fade_out_seconds, self._normalize, self._gain, self._rise,
+                        self._rise_from, self._rise_seconds, self._steps, self._rise_step, self._name, self._send,
+                        self._buttons]
         layout = QVBoxLayout(self)
         layout.addWidget(heading)
         layout.addWidget(intro)
@@ -344,7 +362,7 @@ class RingtoneDialog(QDialog):
         layout.addLayout(form)
         layout.addWidget(self._send)
         layout.addWidget(where)
-        layout.addWidget(self._buttons)
+        layout.addLayout(bottom)
         self._show_rise()
         self._load()
 
@@ -494,19 +512,65 @@ class RingtoneDialog(QDialog):
         QMessageBox.warning(self, tr("Ascolta il pezzo"), message)
 
     def _make(self) -> None:
+        """ffmpeg crea la suoneria in sottofondo (con Normalizza passa due volte sul pezzo: qualche secondo): la
+        finestra intanto risponde, dice di attendere e non si può premere di nuovo Crea la suoneria."""
         name = self._name.text().strip()
         if not name:
             QMessageBox.information(self, tr("Crea una suoneria"), tr("Scrivi il nome della suoneria."))
-        else:
+        elif self._making is None:
             self._player.stop()
-            try:
-                self.created = ringtones.create_ringtone(self._ffmpeg, self._source, self._folder,
-                                                         self._start.value(), self._end.value(), self._effects(),
-                                                         name)
-                self.send = self._send.isChecked()
-                self.accept()
-            except (ringtones.RingtoneError, OSError) as exc:
-                QMessageBox.warning(self, tr("Crea una suoneria"), str(exc))
+            ffmpeg = self._ffmpeg
+            source = self._source
+            folder = self._folder
+            start = self._start.value()
+            end = self._end.value()
+            effects = self._effects()
+
+            def work(_progress, _cancel, emit):
+                try:
+                    value = (ringtones.create_ringtone(ffmpeg, source, folder, start, end, effects, name), "")
+                except (ringtones.RingtoneError, OSError) as exc:
+                    value = (None, str(exc))
+                emit(value)
+
+            self._set_making(True)
+            job = BackgroundJob(work)
+            job.item.connect(self._made)
+            job.failed.connect(lambda message: self._made((None, message)))
+            self._making = job
+            job.start()
+
+    def _set_making(self, making: bool) -> None:
+        if making:
+            self._enabled_before = {}
+            for widget in self._inputs:
+                self._enabled_before[widget] = widget.isEnabled()
+                widget.setEnabled(False)
+            self._create.setText(tr("Creazione in corso…"))
+            self.setCursor(Qt.BusyCursor)
+        else:
+            for widget in self._inputs:
+                widget.setEnabled(self._enabled_before.get(widget, True))
+            self._create.setText(tr("Crea la suoneria"))
+            self.unsetCursor()
+        self._busy_text.setVisible(making)
+        self._busy_bar.setVisible(making)
+
+    def _made(self, value) -> None:
+        created, message = value
+        self._making = None
+        self._set_making(False)
+        if created is not None:
+            self.created = created
+            self.send = self._send.isChecked()
+            self.accept()
+        else:
+            QMessageBox.warning(self, tr("Crea una suoneria"), message)
+
+    def reject(self) -> None:
+        """Esc o la ✕ mentre ffmpeg scrive la suoneria: si aspetta (il file sarebbe a metà, o creato senza dirlo)."""
+        if self._making is None:
+            super().reject()
 
     def done(self, code: int) -> None:
         self._player.stop()

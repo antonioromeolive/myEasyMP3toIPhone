@@ -36,7 +36,7 @@ from pymobiledevice3.services.afc import AfcService
 from pymobiledevice3.usbmux import list_devices
 
 from .phone_library import DATABASE_NAME, PhoneLibraryError, read_music_database, read_playlists
-from .phone_sync import PhoneSyncError
+from .phone_sync import PhoneNotPreparedError, PhoneSyncError
 
 USBMUXD_ADDRESS = ("127.0.0.1", 27015)
 MUSIC_DATABASE_FOLDER = "/iTunes_Control/iTunes"
@@ -112,6 +112,8 @@ def _run(coroutine):
         result = asyncio.run(coroutine)
     except IPhoneError:
         raise
+    except PhoneNotPreparedError as exc:
+        raise IPhoneError(str(exc)) from exc
     except PhoneSyncError as exc:
         raise IPhoneError(f"Sincronizzazione con l'iPhone non riuscita: {exc}") from exc
     except PasswordRequiredError as exc:

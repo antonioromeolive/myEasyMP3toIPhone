@@ -2,15 +2,29 @@
 
 import logging
 import threading
+from contextlib import contextmanager
 from typing import Callable, Optional
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot
-from PySide6.QtWidgets import QLabel, QProgressBar, QPushButton, QStatusBar
+from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, Signal, Slot
+from PySide6.QtWidgets import QApplication, QLabel, QProgressBar, QPushButton, QStatusBar
 
 from ..i18n import tr
 from ..iphone import IPhoneError
 
 log = logging.getLogger(__name__)
+
+FINISHING_TEXT = "aggiorno la finestra, attendi…"
+
+
+@contextmanager
+def waiting():
+    """Il cursore di attesa mentre il thread dell'interfaccia lavora (rifare elenchi e risultati): la finestra in quel
+    momento non risponde, e così si vede."""
+    QApplication.setOverrideCursor(Qt.WaitCursor)
+    try:
+        yield
+    finally:
+        QApplication.restoreOverrideCursor()
 
 
 class _Signals(QObject):
@@ -75,6 +89,7 @@ class TaskRunner(QObject):
         self._task: Optional[_Task] = None
         self._title = ""
         self._label = QLabel()
+        self._label.setStyleSheet("font-weight: 600")     # l'operazione in corso: si deve notare
         self._bar = QProgressBar()
         self._bar.setMaximumWidth(260)
         self._cancel_button = QPushButton("Annulla")
@@ -121,6 +136,9 @@ class TaskRunner(QObject):
             self._bar.setRange(0, 0)
             self._cancel_button.setEnabled(True)
             self._set_visible(True)
+            # la freccia con la clessidra per tutta l'operazione: la finestra risponde, ma i pulsanti delle operazioni
+            # sono spenti, e così si vede subito che il programma sta lavorando
+            QApplication.setOverrideCursor(Qt.BusyCursor)
             self.busy_changed.emit(True)
             self._pool.start(task)
             started = True
@@ -152,11 +170,29 @@ class TaskRunner(QObject):
     def _done(self) -> None:
         self._task = None
         self._set_visible(False)
+        QApplication.restoreOverrideCursor()   # quello dell'operazione (run)
         self.busy_changed.emit(False)
 
     def _finish(self, on_done: Callable, value) -> None:
-        self._done()
+        """Il lavoro è finito, ma on_done gira nel thread dell'interfaccia e con molti brani ci mette qualche secondo
+        (elenchi, tabella, colonne dell'iPhone): intanto la finestra non risponde. La scritta resta, con il cursore di
+        attesa, finché il ciclo degli eventi non torna libero: alla fine di on_done, o prima se on_done apre una
+        finestra (che ha il suo ciclo: lì non si aspetta più). Un'operazione avviata da on_done si avvia normalmente."""
+        self._task = None
+        self._label.setText(self._step_text(FINISHING_TEXT))
+        self._bar.setRange(0, 0)
+        self._cancel_button.setVisible(False)
+        self._label.repaint()                  # subito: dopo, fino alla fine di on_done, non si ridisegna niente
+        QApplication.restoreOverrideCursor()   # quello dell'operazione (run)
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        QTimer.singleShot(0, self._finished_waiting)
+        self.busy_changed.emit(False)
         on_done(value)
+
+    def _finished_waiting(self) -> None:
+        QApplication.restoreOverrideCursor()
+        if self._task is None:
+            self._set_visible(False)
 
     def _fail(self, on_error: Optional[Callable], message: str) -> None:
         title = self._title

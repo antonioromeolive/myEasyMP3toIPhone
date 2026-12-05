@@ -57,6 +57,26 @@ def test_prefs_identity_raw_and_plist():
             ps.parse_prefs(broken)
 
 
+class _PrefsAfc:
+    def __init__(self, files):
+        self.files = files
+
+    async def exists(self, path):
+        return path in self.files
+
+    async def get_file_contents(self, path):
+        return self.files[path]
+
+
+def test_identity_of_a_phone_never_synced():
+    identity = asyncio.run(ps.read_identity(_PrefsAfc({ps.PREFS_PATH: _prefs()})))
+    assert identity == ps.parse_prefs(_prefs())
+    with pytest.raises(ps.PhoneNotPreparedError) as error:
+        asyncio.run(ps.read_identity(_PrefsAfc({})))           # iPhone nuovo: nessun computer l'ha sincronizzato
+    assert not isinstance(error.value, ps.PhoneSyncError)     # ferma tutta l'azione, non un gruppo di brani
+    assert "Dispositivi Apple" in str(error.value) and "La prima volta con un iPhone nuovo" in str(error.value)
+
+
 def test_cdb_anchors_compressed():
     section = struct.pack("<IIII", 0x6473686d, 0x60, 0x90, 11) + bytes(0x60 - 16) + struct.pack("<IIII", 7, 0, 1, 0)
     section += bytes(0x90 - len(section))

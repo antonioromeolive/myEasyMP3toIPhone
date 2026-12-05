@@ -56,7 +56,7 @@ from .settings_dialog import SettingsDialog
 from .tag_editor import TagEditor
 from .icons import icon
 from .track_model import COL_DEVICE, COL_TITLE, COLUMNS, TrackTableModel
-from .worker import BackgroundJob, TaskRunner
+from .worker import BackgroundJob, TaskRunner, waiting
 
 APP_NAME = PRODUCT
 # Il filtro per formato: (etichetta, estensioni); None = tutti
@@ -530,7 +530,11 @@ class MainWindow(QMainWindow):
         """All'avvio: --open; altrimenti quello che era aperto l'ultima volta: le cartelle della musica di questo
         computer (anche la prima volta) o una cartella aperta con Apri cartella, se c'è ancora; altrimenti le cartelle
         della musica."""
-        self._load_device_listing()
+        self.statusBar().showMessage("Avvio: preparo l'elenco salvato dell'iPhone, attendi…")
+        self.statusBar().repaint()
+        with waiting():
+            self._load_device_listing()
+        self.statusBar().clearMessage()
         self._start_cache_cleaning()
         last = self.app_settings.last_opened
         music = self._existing_music_dirs()

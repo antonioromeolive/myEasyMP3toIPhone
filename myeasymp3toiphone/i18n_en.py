@@ -1163,6 +1163,14 @@ CATALOG = {
         "Wait for the running operation to finish.",
     "annullamento…":
         "cancelling…",
+    "aggiorno la finestra, attendi…":
+        "updating the window, please wait…",
+    "Creo la suoneria con ffmpeg, attendi…":
+        "Creating the ringtone with ffmpeg, please wait…",
+    "Creazione in corso…":
+        "Creating…",
+    "Avvio: preparo l'elenco salvato dell'iPhone, attendi…":
+        "Starting: preparing the saved iPhone list, please wait…",
     "version":
         "version",
     "{0} NON scritto ({1}): una copia futura della cartella dati potrebbe non dire con quale versione usarla. Controlla che la cartella sia scrivibile":
@@ -1191,6 +1199,16 @@ CATALOG = {
         "operation cancelled",
     "Sincronizzazione con l'iPhone non riuscita: {0}":
         "Sync with the iPhone failed: {0}",
+    "Questo iPhone non è mai stato sincronizzato con un computer: non ha ancora l'identità della libreria musicale, "
+    "e il programma non ne crea una sua. Sull'iPhone non è cambiato niente.\n\n"
+    "Collegalo una volta a \"Dispositivi Apple\" (o iTunes) sul PC e aspetta la sua prima sincronizzazione, poi "
+    "attiva \"Gestisci manualmente musica e video\" e riprova. I passi sono nel README, \"La prima volta con un "
+    "iPhone nuovo\".":
+        "This iPhone has never been synced with a computer: it has no music library identity yet, and the program "
+        "does not create one of its own. Nothing changed on the iPhone.\n\n"
+        "Connect it once to \"Apple Devices\" (or iTunes) on the PC and wait for its first sync, then turn on "
+        "\"Manually manage music and videos\" and try again. The steps are in the README (in Italian), \"La prima "
+        "volta con un iPhone nuovo\".",
     "L'iPhone è bloccato: sbloccalo e riprova.":
         "The iPhone is locked: unlock it and try again.",
     "Sull'iPhone tocca \"Autorizza\" e inserisci il codice, poi riprova.":
