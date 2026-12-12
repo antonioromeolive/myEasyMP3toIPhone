@@ -76,6 +76,24 @@ def isolated(tmp_path, monkeypatch):
     env_file._from_file.clear()
 
 
+def pytest_sessionfinish(session, exitstatus):
+    """Le finestre lasciate aperte dai test (in test_browser una MainWindow per test) si distruggono qui, con Python
+    ancora intero: lasciate alla chiusura di Python, a volte Qt toglieva le sue strutture prima delle finestre che le
+    usano, e il processo finiva con un crash (0xC0000005 o 0xC0000409) dopo "passed". Chiuderle non basta."""
+    import sys
+    if "PySide6.QtWidgets" in sys.modules:
+        import shiboken6
+        from PySide6.QtCore import QCoreApplication, QEvent
+        from PySide6.QtWidgets import QApplication
+        app = QApplication.instance()
+        if app is not None:
+            for widget in app.topLevelWidgets():
+                if shiboken6.isValid(widget):
+                    widget.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+            app.processEvents()
+
+
 def write_mp3(path, frames: int = 40) -> None:
     """Un MP3 minimo valido: frame MPEG1 Layer III 128 kbit/s 44,1 kHz vuoti."""
     frame = b"\xff\xfb\x90\x64" + b"\x00" * 413
