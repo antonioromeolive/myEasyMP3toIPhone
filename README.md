@@ -989,6 +989,13 @@ non cambia. La casella *Mettila anche in attesa per l'iPhone* (spenta di serie) 
 un brano dell'iPhone si parte dal suo file sul PC, se ha la sorgente; altrimenti lo si legge dall'iPhone (connesso) in
 una cartella temporanea, tolta alla fine.
 
+**Avviso breve (4 s)** sceglie 4 secondi da dove inizia il pezzo (indietro, se il brano finisce prima), toglie la
+dissolvenza all'inizio e il volume crescente, mette una dissolvenza di mezzo secondo alla fine e fa cominciare il nome
+con "Avviso - " (se non comincia già così): un suono per gli avvisi. L'iPhone non ha un tipo di file per gli avvisi:
+le suonerie personalizzate si scelgono anche per messaggi, email, calendario, promemoria e sveglia (*Impostazioni →
+Suoni e feedback aptico*, o il singolo contatto), nella sezione *Suonerie*, e si distinguono solo dal nome. Dopo si può
+ancora cambiare tutto.
+
 Il volume, tutto facoltativo (spento di serie, e *Ascolta il pezzo* lo fa già sentire):
 
 - **Normalizza**: misura il pezzo e, se è registrato piano, lo alza fino a −11 LUFS (al massimo di 12 dB); un pezzo

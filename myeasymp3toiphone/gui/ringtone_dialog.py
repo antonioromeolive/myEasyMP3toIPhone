@@ -257,6 +257,13 @@ class RingtoneDialog(QDialog):
         self._start.valueChanged.connect(lambda _value: self._typed(True))
         self._end.valueChanged.connect(lambda _value: self._typed(False))
         self._length = QLabel()
+        self._alert = QPushButton(tr(f"Avviso breve ({ringtones.ALERT_SECONDS:g} s)"))
+        self._alert.setToolTip(tr(f"Un pezzo di {ringtones.ALERT_SECONDS:g} secondi da dove inizia ora, con una "
+                                  "dissolvenza corta alla fine, e il nome comincia con \"Avviso - \": un suono per "
+                                  "messaggi, email, calendario o promemoria. Sull'iPhone le suonerie si scelgono anche "
+                                  "lì (Impostazioni → Suoni e feedback aptico) e si distinguono solo dal nome"))
+        self._alert.clicked.connect(self._short_alert)
+        self._alert.setEnabled(False)
         self._fade_in = QCheckBox("Dissolvenza all'inizio")
         self._fade_in_seconds = self._fade_spin(0.5)
         self._fade_out = QCheckBox("Dissolvenza alla fine")
@@ -300,6 +307,7 @@ class RingtoneDialog(QDialog):
         times.addWidget(QLabel("Fine"))
         times.addWidget(self._end)
         times.addWidget(self._length, 1)
+        times.addWidget(self._alert)
         times.addWidget(self._play)
         fades = QHBoxLayout()
         fades.addWidget(self._fade_in)
@@ -346,7 +354,7 @@ class RingtoneDialog(QDialog):
         self._busy_text.setVisible(False)
         self._busy_bar.setVisible(False)
         # quello che si spegne mentre ffmpeg crea la suoneria: i valori sono già presi, cambiarli non servirebbe
-        self._inputs = [self._wave, self._start, self._end, self._play, self._fade_in, self._fade_in_seconds,
+        self._inputs = [self._wave, self._start, self._end, self._alert, self._play, self._fade_in, self._fade_in_seconds,
                         self._fade_out, self._fade_out_seconds, self._normalize, self._gain, self._rise,
                         self._rise_from, self._rise_seconds, self._steps, self._rise_step, self._name, self._send,
                         self._buttons]
@@ -417,6 +425,7 @@ class RingtoneDialog(QDialog):
         start, end = ringtones.clamp_selection(0.0, proposed, total)
         self._set_selection(start, end)
         self._create.setEnabled(True)
+        self._alert.setEnabled(True)
         self._play.setEnabled(Player.available())
 
     def _load_failed(self, message: str) -> None:
@@ -448,6 +457,22 @@ class RingtoneDialog(QDialog):
             elif not start_changed and end - start > ringtones.MAX_SECONDS:
                 start = end - ringtones.MAX_SECONDS
             self._set_selection(start, end)
+
+    def _short_alert(self) -> None:
+        """Avviso breve: ALERT_SECONDS da dove inizia il pezzo, niente dissolvenza all'inizio né volume crescente,
+        una dissolvenza corta alla fine; il nome prende il prefisso "Avviso - " (sull'iPhone si distingue dalle
+        suonerie solo dal nome). Poi si può ancora spostare e cambiare tutto."""
+        self._player.stop()
+        prefix = tr("Avviso - ")
+        name = self._name.text().strip()
+        if not name.casefold().startswith(prefix.rstrip(" -").casefold()):
+            self._name.setText(prefix + name)
+        start, end = ringtones.alert_selection(self._start.value(), self._wave.total)
+        self._set_selection(start, end)
+        self._fade_in.setChecked(False)
+        self._fade_out.setChecked(True)
+        self._fade_out_seconds.setValue(ringtones.ALERT_FADE_OUT)
+        self._rise.setChecked(False)
 
     def _effects(self) -> ringtones.Effects:
         """Dissolvenze, volume e volume crescente come sono scelti nella finestra."""

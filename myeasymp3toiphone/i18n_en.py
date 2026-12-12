@@ -3619,6 +3619,12 @@ CATALOG = {
         'Also queue it for the iPhone (Send as ringtone, runs with Apply)',
     'Ascolta il pezzo':
         'Play the part',
+    'Avviso breve ({0} s)':
+        'Short alert ({0} s)',
+    "Un pezzo di {0} secondi da dove inizia ora, con una dissolvenza corta alla fine, e il nome comincia con \"Avviso - \": un suono per messaggi, email, calendario o promemoria. Sull'iPhone le suonerie si scelgono anche lì (Impostazioni → Suoni e feedback aptico) e si distinguono solo dal nome":
+        'A {0}-second part from where it starts now, with a short fade out, and the name starts with "Alert - ": a sound for messages, mail, calendar or reminders. On the iPhone ringtones can be chosen there too (Settings → Sounds & Haptics) and can only be told apart by their name',
+    'Avviso - ':
+        'Alert - ',
     "L'ascolto c'è solo su Windows":
         'Playback is available on Windows only',
     'Cartella delle suonerie: {0}':

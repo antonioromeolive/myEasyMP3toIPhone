@@ -33,6 +33,9 @@ def test_peaks_and_selection():
     assert ringtones.clamp_selection(10, 80, 200) == (10, 10 + ringtones.MAX_SECONDS)   # al massimo ~40 s
     assert ringtones.clamp_selection(-5, 3, 200) == (0, 3)
     assert ringtones.clamp_selection(190, 230, 200) == (190, 200)                       # dentro il brano
+    assert ringtones.alert_selection(10, 200) == (10, 10 + ringtones.ALERT_SECONDS)     # Avviso breve
+    assert ringtones.alert_selection(198, 200) == (200 - ringtones.ALERT_SECONDS, 200)  # torna indietro
+    assert ringtones.alert_selection(0, 2.5) == (0, 2.5)                                # brano più corto
 
 
 def test_ffmpeg_commands(tmp_path):
@@ -401,6 +404,14 @@ def test_dialog_waits_visibly_while_ffmpeg_creates(tmp_path, monkeypatch):
         assert condition()
 
     wait_for(dialog._create.isEnabled)
+    dialog._rise.setChecked(True)
+    dialog._alert.click()                                # Avviso breve: 4 s, dissolvenza corta, niente crescita
+    assert (dialog._start.value(), dialog._end.value()) == (0.0, ringtones.ALERT_SECONDS)
+    effects = dialog._effects()
+    assert effects.fade_in == 0 and effects.fade_out == ringtones.ALERT_FADE_OUT and effects.rise_seconds == 0
+    assert dialog._name.text() == "Avviso - Squillo"     # sull'iPhone si distingue solo dal nome
+    dialog._alert.click()
+    assert dialog._name.text() == "Avviso - Squillo"     # una volta sola
     dialog._make()
     assert not dialog._create.isEnabled() and dialog._create.text() == "Creazione in corso…"
     assert not dialog._busy_text.isHidden() and not dialog._name.isEnabled()

@@ -31,6 +31,8 @@ log = logging.getLogger(__name__)
 RINGTONE_SUFFIX = ".m4r"
 MAX_SECONDS = 39.5          # l'iPhone rifiuta una suoneria oltre i 40 s: un po' di margine per l'AAC
 DEFAULT_SECONDS = 30.0      # il pezzo proposto all'apertura della finestra
+ALERT_SECONDS = 4.0         # Avviso breve: il pezzo per messaggi, email, calendario, promemoria
+ALERT_FADE_OUT = 0.5        # Avviso breve: la dissolvenza alla fine (quella di serie, 2 s, è metà del pezzo)
 PEAK_RATE = 4000            # campioni al secondo letti per la forma d'onda (mono)
 AAC_BITRATE = "192k"
 FFMPEG_TIMEOUT = 300
@@ -180,6 +182,13 @@ def clamp_selection(start: float, end: float, total: float) -> tuple:
     if finish - begin > MAX_SECONDS:
         finish = begin + MAX_SECONDS
     result = (round(begin, 2), round(finish, 2))
+    return result
+
+
+def alert_selection(start: float, total: float) -> tuple:
+    """Il pezzo di Avviso breve: ALERT_SECONDS da start; se il brano finisce prima, l'inizio torna indietro."""
+    begin = min(start, max(0.0, total - ALERT_SECONDS))
+    result = clamp_selection(begin, begin + ALERT_SECONDS, total)
     return result
 
 
