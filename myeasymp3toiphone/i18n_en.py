@@ -7,6 +7,11 @@
 controlla. I testi tecnici restano uguali."""
 
 CATALOG = {
+    "Salvare la bozza prima di cambiare selezione?": "Save the draft before changing the selection?",
+    "Seleziona brani leggibili, senza WMA, WAV o AIFF.": "Select readable tracks, excluding WMA, WAV or AIFF.",
+    "Resta": "Stay",
+    "Salva": "Save",
+    "Scarta": "Discard",
     "copia": "copy",
     "Azioni non valide ignorate: {0}. Controlla la coda prima di applicarla.":
         "Invalid actions ignored: {0}. Review the queue before applying it.",

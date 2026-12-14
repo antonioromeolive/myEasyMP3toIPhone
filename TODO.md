@@ -84,11 +84,11 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
   attesa, [set_wanted](./myeasymp3toiphone/gui/main_window.py#L1274) ha sostituito l'album con una voce per file
   di tipo `album_intero`: zero azioni eseguibili, zero voci alla riapertura. Non convertire un'azione di gruppo
   in una per file; indicare come togliere l'intero album dalla finestra di Applica.
-- [ ] **B14 · La ricerca cancella la bozza dei tag.** Nella scheda PC, scrivere un titolo e cercare l'artista
+- [x] **B14 · La ricerca cancella la bozza dei tag.** Nella scheda PC, scrivere un titolo e cercare l'artista
   lasciando selezionato lo stesso brano: [il ridisegno](./myeasymp3toiphone/gui/main_window.py#L1209) ripristina
   il titolo vecchio. Cambiando brano, invece, la spunta *Anche sull'iPhone* resta accesa. Conservare la bozza a
   selezione invariata; al cambio effettivo offrire *Salva / Scarta / Resta* e azzerare la spunta per la nuova scelta.
-- [ ] **B15 · Rileggi selezionati annullato svuota la vista e avvia comunque il controllo.**
+- [x] **B15 · Rileggi selezionati annullato svuota la vista e avvia comunque il controllo.**
   Con due cartelle e annullamento prima della lettura, [reload_paths](./myeasymp3toiphone/gui/main_window.py#L856)
   è passato da due brani a zero e ha richiamato il controllo successivo. Non confondere «non letto» con «vuoto»:
   conservare la vista precedente e non avviare il controllo. Verificare anche *Rileggi* su più cartelle.
@@ -112,7 +112,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
   Qt ha richiesto una larghezza minima di 2.908 pixel nella prova fuori schermo. Usare il
   [FlowLayout già disponibile](./myeasymp3toiphone/gui/widgets.py) o un'area scorrevole. Verificare in italiano e
   inglese a 1366×768 e con ridimensionamento al 150% che tutte le caselle e i pulsanti siano raggiungibili.
-- [ ] **B21 · I comandi dell'editor PC non seguono la selezione modificabile.** Con un album di due brani scelto
+- [x] **B21 · I comandi dell'editor PC non seguono la selezione modificabile.** Con un album di due brani scelto
   solo nell'elenco, [Cambia i tag](./myeasymp3toiphone/gui/main_window.py#L1146) era attivo ma l'editor ha ricevuto
   zero brani. Con MP3 e WAV selezionati, [Numera in ordine](./myeasymp3toiphone/gui/tag_editor.py#L165) restava
   attivo a campi bloccati. Usare gli stessi destinatari per pulsante, editor e salvataggio; se non si può procedere,

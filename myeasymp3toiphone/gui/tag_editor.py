@@ -129,8 +129,20 @@ class TagEditor(QWidget):
     # ------------------------------------------------------------------ stato
 
     def set_tracks(self, tracks: list) -> None:
+        if {id(t) for t in tracks} != {id(t) for t in self._tracks}:
+            self.also_phone.setChecked(False)
         self._tracks = list(tracks)
         self._reload()
+
+    def targets(self) -> list:
+        result = list(self._tracks)
+        return result
+
+    @staticmethod
+    def editable(tracks: list) -> bool:
+        result = bool(tracks) and all(not t.error and t.path.suffix.lower() not in READ_ONLY_EXTENSIONS
+                                      for t in tracks)
+        return result
 
     def show_album(self, tracks: list) -> None:
         """Nessun brano selezionato, ma un album scelto negli elenchi: la sua copertina e il suo nome, senza niente da
@@ -170,7 +182,8 @@ class TagEditor(QWidget):
         for track in self._tracks:
             if track.path.suffix.lower() in READ_ONLY_EXTENSIONS:
                 read_only = True
-        enabled = count > 0 and not read_only
+        enabled = self.editable(self._tracks)
+        self.also_phone.setEnabled(enabled)
         for name, editor in self._editors.items():
             editor.setEnabled(enabled)
             values = set()
@@ -197,7 +210,7 @@ class TagEditor(QWidget):
         self._kinds.setText(self._kinds_text(read_only))
         self._kinds.setVisible(bool(self._kinds.text()))
         self._cover_button.setEnabled(enabled and self._cover_supported())
-        self._renumber_button.setEnabled(count > 1)
+        self._renumber_button.setEnabled(enabled and count > 1)
         edited = False
         for track in self._tracks:
             if self.edited_check is not None and self.edited_check(track):
@@ -318,13 +331,16 @@ class TagEditor(QWidget):
                 text = self._editors[name].text().strip()
                 if text == "":
                     changes[name] = None
-                elif text.isdigit():
+                elif text.isascii() and text.isdigit() and len(text) <= 4:
                     changes[name] = int(text)
                 else:
                     valid = False
             else:
                 changes[name] = self._editors[name].text().strip()
         if valid:
-            self.apply_requested.emit(changes, self._new_cover)
+            cover = self._new_cover
+            self._dirty.clear()
+            self._new_cover = None
+            self.apply_requested.emit(changes, cover)
         else:
             QMessageBox.warning(self, "Tag", "I campi numerici devono contenere solo numeri.")

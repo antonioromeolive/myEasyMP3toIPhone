@@ -175,6 +175,7 @@ class MainWindow(QMainWindow):
         self.tracks = []           # i brani della cartella aperta, senza quelli delle cartelle nascoste
         self._all_tracks = []      # tutti i brani letti, anche quelli nascosti
         self._visible = []
+        self._last_filters = ("", 0, 0)
         self.root_folders = []     # le cartelle aperte: le cartelle della musica, o una con Apri cartella
         self.check_results = {}
         self._exit_checked = False     # le modifiche in attesa sono già state applicate (o lasciate) per uscire
@@ -888,9 +889,16 @@ class MainWindow(QMainWindow):
                         if key not in seen:
                             seen.add(key)
                             value.append(track)
-            return value
+            return value, cancel
 
-        def done(tracks):
+        def done(result):
+            tracks, cancel = result
+            if cancel.is_set():
+                self._start_fingerprints()
+            elif self._leave_draft():
+                replace_tracks(tracks)
+
+        def replace_tracks(tracks):
             kept = []
             removed = 0
             for track in self._all_tracks:
@@ -940,9 +948,16 @@ class MainWindow(QMainWindow):
                         if key not in seen:
                             seen.add(key)
                             value.append(track)
-            return value
+            return value, cancel
 
-        def done(tracks):
+        def done(result):
+            tracks, cancel = result
+            if cancel.is_set():
+                self._start_fingerprints()
+            elif self._leave_draft():
+                replace_tracks(tracks)
+
+        def replace_tracks(tracks):
             for folder in folders:
                 protect_folder(folder)
             self.overlay.apply(tracks)
@@ -1169,7 +1184,8 @@ class MainWindow(QMainWindow):
                                     "whole": "Ricopia l'album intero da PC a iPhone",
                                     "tags": "Usa i tag da PC a iPhone", "delete": "Elimina dall'iPhone"}[key]),
                                 False, None)
-            bar["edit"] = ("Cambia i tag…", bool(tracks), self._open_editor)
+            editable = self.editor.editable(tracks)
+            bar["edit"] = ("Cambia i tag…", editable, self._open_editor)
             bar["export"] = ("Esporta in una cartella…", bool(tracks), self._export_selection)
             if not tracks:
                 who = "Scegli dei brani, o un artista o un album:"
@@ -1178,9 +1194,13 @@ class MainWindow(QMainWindow):
             else:
                 who = f"{len(tracks)} brani scelti:"
             self._actions.set_entries(who, bar, " · ".join(notes))
+            self._actions.button("edit").setToolTip(
+                "Seleziona brani leggibili, senza WMA, WAV o AIFF." if not editable else "Cambia i tag…")
 
     def _open_editor(self) -> None:
         """Cambia i tag (barra delle azioni, tasto destro): l'editor a destra, con il cursore nel primo campo."""
+        if not self._selected_table_tracks() and self.editor.editable(self.selected_tracks()):
+            self._table.selectAll()
         self._editor_panel.setVisible(True)
         if self.editor.focus_first_field():
             self._editor_scroll.ensureWidgetVisible(self.editor.focusWidget() or self.editor)
@@ -1215,7 +1235,28 @@ class MainWindow(QMainWindow):
             keep_tracks = set()
             for track in self._selected_table_tracks():
                 keep_tracks.add(id(track))
-        self._visible = self._visible_tracks()
+        visible = self._visible_tracks()
+        if self.editor.has_unsaved_changes():
+            targets = {id(track) for track in self.editor.targets()}
+            selected = {id(track) for track in visible if id(track) in keep_tracks}
+            if selected != targets and not self._leave_draft():
+                search, fmt, chip = self._last_filters
+                for widget in (self._search, self._format, self._chips):
+                    widget.blockSignals(True)
+                self._search.setText(search)
+                self._format.setCurrentIndex(fmt)
+                self._chips.setCurrentIndex(chip)
+                for widget in (self._search, self._format, self._chips):
+                    widget.blockSignals(False)
+                visible = self._visible_tracks()
+                if not targets.issubset({id(t) for t in visible}):
+                    self.browser.choose_albums({track.album_key for track in self.editor.targets()})
+                    visible = self._visible_tracks()
+                keep_tracks = targets
+        self._last_filters = (self._search.text(), self._format.currentIndex(), self._chips.currentIndex())
+        self._visible = visible
+        model = self._table.selectionModel()
+        model.blockSignals(True)
         self._model.set_tracks(self._visible)
         header = self._table.horizontalHeader()
         if header.sortIndicatorSection() >= 0:
@@ -1225,8 +1266,6 @@ class MainWindow(QMainWindow):
         for row in range(self._model.rowCount()):
             if id(self._model.track(row)) in keep_tracks:
                 selection.select(self._model.index(row, 0), self._model.index(row, last))
-        model = self._table.selectionModel()
-        model.blockSignals(True)
         model.select(selection, QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows)
         model.blockSignals(False)
         self._table.viewport().update()
@@ -2084,14 +2123,37 @@ class MainWindow(QMainWindow):
             self._table.selectRow(current.row())
         self._open_editor()
 
+    def _leave_draft(self) -> bool:
+        leave = True
+        if self.editor.has_unsaved_changes():
+            box = QMessageBox(QMessageBox.Question, "Cambia i tag", "Salvare la bozza prima di cambiare selezione?",
+                              parent=self)
+            save = box.addButton("Salva", QMessageBox.AcceptRole)
+            discard = box.addButton("Scarta", QMessageBox.DestructiveRole)
+            stay = box.addButton("Resta", QMessageBox.RejectRole)
+            box.setDefaultButton(stay)
+            box.exec()
+            if box.clickedButton() is save:
+                self.editor._apply()
+                leave = not self.editor.has_unsaved_changes()
+            elif box.clickedButton() is discard:
+                self.editor.set_tracks([])
+            else:
+                leave = False
+        return leave
+
     def _selection_changed(self) -> None:
         """L'editor dei brani selezionati; senza brani selezionati ma con un album scelto negli elenchi, la copertina
         e il nome dell'album."""
         tracks = self._selected_table_tracks()
         albums = self.browser.selected_albums()
-        if not tracks and len(albums) == 1:
+        previous = {id(t) for t in self.editor.targets()}
+        changed = previous != {id(t) for t in tracks}
+        if changed and not self._leave_draft():
+            self._fill_table(previous)
+        elif not tracks and len(albums) == 1:
             self.editor.show_album(self.browser.album_tracks(next(iter(albums))))
-        else:
+        elif changed or not self.editor.has_unsaved_changes():
             self.editor.set_tracks(tracks)
         self._update_action_bar()
 
@@ -2155,7 +2217,9 @@ class MainWindow(QMainWindow):
     def _apply_tag_changes(self, changes: dict, cover) -> None:
         """Salva modifiche dell'editor dei tag. Con la casella "Anche sull'iPhone" i brani con la sorgente certa
         sull'iPhone vanno in attesa: Usa i tag da PC a iPhone, o Ricopia se è cambiata la copertina."""
-        tracks = self._selected_table_tracks()
+        tracks = self.editor.targets()
+        if not self.editor.editable(tracks):
+            tracks = []
         pairs = []
         for track in tracks:
             new_tags = None
@@ -2179,7 +2243,7 @@ class MainWindow(QMainWindow):
             new_tags.track_number = position
             new_tags.track_total = len(tracks)
             pairs.append((track, new_tags))
-        answer = QMessageBox.question(
+        answer = QMessageBox.No if len(tracks) < 2 or not self.editor.editable(tracks) else QMessageBox.question(
             self, "Numera in ordine",
             f"Assegnare i numeri da 1 a {len(tracks)} ai brani selezionati, nell'ordine della tabella?")
         if answer == QMessageBox.Yes:

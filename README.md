@@ -310,7 +310,10 @@ inviano (serve una conversione).
 in più c'è la spunta **Compilation** (nei file: TCMP negli MP3, COMPILATION nei FLAC e Ogg, cpil negli M4A). L'app
 Musica dell'iPhone tiene insieme l'album solo con tutte e tre le cose; senza la spunta lo divide in un album per
 artista. La scansione, quando propone "Artisti Vari", propone anche la spunta. *Numera in ordine* assegna 1, 2, 3… nell'ordine della tabella. *Salva modifiche* **non
-scrive nel file**: salva le modifiche in sospeso (`modifiche_tag.json` e `copertine\` nella cartella dati). In tabella
+scrive nel file**: salva le modifiche in sospeso (`modifiche_tag.json` e `copertine\` nella cartella dati).
+La ricerca conserva la bozza se la selezione non cambia. Cambiando selezione puoi scegliere *Salva*, *Scarta*
+o *Resta*. La spunta per l'iPhone non passa ai nuovi brani. *Cambia i tag* su un album seleziona i brani visibili;
+non si può modificare o numerare una selezione che comprende file in sola lettura. In tabella
 i brani modificati hanno il titolo in corsivo blu, e il suggerimento elenca le modifiche (*campo: prima → dopo*).
 *Torna ai tag del file* le annulla. La casella **Anche sull'iPhone** (usa questi tag da PC a iPhone; sopra *Salva
 modifiche*, spenta di serie e di nuovo spenta dopo ogni salvataggio) mette in attesa anche l'iPhone, per i brani che
