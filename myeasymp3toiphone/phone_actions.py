@@ -30,6 +30,7 @@ from typing import Callable, Optional
 from . import iphone, phone_sync, provenance
 from .library import UNKNOWN_ALBUM, UNKNOWN_ARTIST, is_cancelled, phone_group_key
 from .phone_library import spelling_differences
+from .pending import active_queue
 from .phone_sync import PhoneSyncError
 from .scan import VARIOUS_ARTISTS
 from .tags import TagError, prepare_copy, read_cover
@@ -411,7 +412,12 @@ async def _send_batches(pending: list, progress: Optional[ProgressFn], cancel, r
                 if progress is not None:
                     progress(start, len(pending), f"invio all'iPhone di {len(operations)} brani")
                 try:
+                    queue = active_queue.get()
+                    if queue is not None and home is not None:
+                        queue.checkpoint(included)
                     await _run(lockdown, snapshot, operations, uploads, report)
+                    if queue is not None and home is not None:
+                        queue.checkpoint(included, sent=True)
                     report.done += len(included)
                     sent += included
                     for item in included:
@@ -675,6 +681,9 @@ def replace_tracks(pairs: list, overlay, progress: Optional[ProgressFn] = None,
         for item in pending:
             old.append(item.replaces)
         removal = ActionReport()
+        queue = active_queue.get()
+        if queue is not None:
+            queue.checkpoint(pending)
         await _delete_batches(old, progress, removal, registry, home)
         for name, message in removal.errors:
             report.errors.append((name, "eliminazione della versione vecchia: " + message))
@@ -842,6 +851,9 @@ def align_spelling(pairs: list, overlay, progress: Optional[ProgressFn] = None,
                 for item in sent_service:
                     ids.append(item.sent_as)
                 removal = ActionReport()
+                queue = active_queue.get()
+                if queue is not None:
+                    queue.checkpoint(list(prepared.values()))
                 await _delete_batches(ids, progress, removal, registry, home)
                 for name, message in removal.errors:
                     report.errors.append((name, "eliminazione: " + message))
@@ -941,6 +953,9 @@ def rebuild_album(key: str, phone_tracks: list, tracks: list, overlay, progress:
     if pairs:
         report.add(align_spelling(pairs, overlay, progress, cancel, home, leftovers, tuple(extra)))
     else:
+        queue = active_queue.get()
+        if queue is not None:
+            queue.checkpoint([_Pending(track, None) for track in tracks])
         report.add(send_tracks(list(tracks), overlay, progress, cancel, home))   # sull'iPhone non c'era
     sent = {id(track) for track in report.sent_tracks}
     if sent and all(id(track) in sent for track in tracks) and not report.retry_pairs:

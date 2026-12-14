@@ -23,6 +23,7 @@ from ..i18n import tr
 from ..library import Track, album_folder, album_groups, copy_organized, group_name, scan_folder, short_folder
 from ..pending import (
     ALBUM, DELETE, EDIT, PLAYLIST_DELETE, REMOVE, REPLACE, RING_ACTIONS, RING_DELETE, RING_SEND, SEND, UPDATE,
+    Pending, active_queue,
 )
 from ..phone_library import (
     DEVICE_ABSENT, DEVICE_SAME, comparison, differences, format_duplicates, goes_to_other_album, pc_matches,
@@ -2028,7 +2029,11 @@ class IPhonePanel(QWidget):
             if report.done:
                 iphone.post_sync_finished()       # l'app Musica aperta può rileggere la libreria (esperimento)
             progress(0, 0, "rilettura della musica dell'iPhone")
-            tracks, phone_playlists = iphone.list_music_app_playlists()
+            try:
+                tracks, phone_playlists = iphone.list_music_app_playlists()
+            except (iphone.IPhoneError, OSError) as exc:
+                tracks, phone_playlists = None, None
+                report.errors.append(("iPhone", f"Rilettura non riuscita. Riconnetti l'iPhone: {exc}"))
             registry = provenance.Registry.load(config_dir())
             value = (report, tracks, registry, phone_playlists)
             return value
@@ -2036,9 +2041,12 @@ class IPhonePanel(QWidget):
         def done(value):
             report, tracks, registry, phone_playlists = value
             self._window.registry = registry        # prima: i confronti dei brani nuovi lo usano
-            self._window.set_phone_tracks(tracks, self._device_name, phone_playlists)
+            if tracks is None:
+                self.disconnect_device()
             if after is not None:
                 after(report)
+            if tracks is not None:
+                self._window.set_phone_tracks(tracks, self._device_name, phone_playlists)
             message = describe(report) if describe is not None else _report_text(report, verb)
             if report.done:
                 message += note + "\n\n" + MUSIC_APP_REFRESH
@@ -2050,6 +2058,9 @@ class IPhonePanel(QWidget):
                 then()
 
         def failed(message: str) -> None:
+            self._window.pending = Pending(config_dir())
+            self.disconnect_device()
+            self._window._update_pending_bar()
             QMessageBox.warning(self, title, message)
             if then is not None:
                 then()
@@ -2387,7 +2398,7 @@ class IPhonePanel(QWidget):
         spelling_and_updates = self._with_spelling(whole, updates_action)
         duplicates = self.send_plan(jobs)
 
-        def action(progress, cancel):
+        def execute(progress, cancel):
             report = phone_actions.ActionReport()
             if early_sends:
                 report.add(phone_actions.send_tracks(early_sends, overlay, progress, cancel, config_dir()))
@@ -2415,24 +2426,26 @@ class IPhonePanel(QWidget):
 
         outcome = {"done": []}
 
+        queue = self._window.pending
+
+        def action(progress, cancel):
+            queue.save()
+            snapshot = Pending(queue.home)
+            snapshot.needs_refresh = True
+            snapshot.save()
+            token = active_queue.set(snapshot)
+            try:
+                report = execute(progress, cancel)
+                outcome["done"] = done_jobs(jobs, report)
+                snapshot.finish([job.key for job in outcome["done"]], report)
+            finally:
+                active_queue.reset(token)
+            return report
+
         def after(report):
-            # le azioni riuscite escono subito dalla coda (l'iPhone può aggiornare il suo elenco più tardi);
-            # quelle non riuscite restano, per riprovarle
-            outcome["done"] = done_jobs(jobs, report)
-            keys = []
-            for job in outcome["done"]:
-                keys.append(job.key)
-            failed = len(jobs) - len(keys)
-            self._window.pending.remove(report.partial_albums)
-            if report.lost_tracks:
-                for track in report.lost_tracks:
-                    self._window.pending.set(track.path, SEND)
-            for phone, track in report.retry_pairs:
-                if track is None:
-                    self._window.pending.set_phone(phone.pid, DELETE)
-                else:
-                    self._window.pending.set_phone(phone.pid, REPLACE, track.path)
-            self._window.pending_done(keys, failed)
+            self._window.pending = Pending(queue.home)
+            keys = [job.key for job in outcome["done"]]
+            self._window.pending_done(keys, len(jobs) - len(keys))
             self._recheck_later(outcome["done"], RECHECK_TRIES)
             if ring_sends or ring_deletes:
                 QTimer.singleShot(0, self._window.ringtones_panel.after_apply)
@@ -3002,7 +3015,7 @@ class IPhonePanel(QWidget):
 
     def connect_device(self, auto: bool = False) -> None:
         pending = self._window.pending
-        expected = pending.device_id if pending.total() else ""
+        expected = pending.device_id if pending.total() or pending.recovery else ""
 
         def work(progress, _cancel):
             progress(0, 0, "se l'iPhone lo chiede, tocca Autorizza e inserisci il codice")

@@ -4,9 +4,93 @@ from types import SimpleNamespace
 
 import pytest
 
-from myeasymp3toiphone import iphone
+from myeasymp3toiphone import iphone, phone_actions
 from myeasymp3toiphone.gui.iphone_panel import IPhonePanel
-from myeasymp3toiphone.pending import Pending, SEND
+from myeasymp3toiphone.pending import Pending, REPLACE, SEND, active_queue
+
+
+@pytest.mark.parametrize("stage", ["before", "deleted", "sent"])
+def test_restart_after_replacement_interruption(tmp_path, monkeypatch, stage):
+    from myeasymp3toiphone.library import Track
+    from myeasymp3toiphone.phone_library import PhoneTrack
+    from myeasymp3toiphone.tags import TrackTags
+    tags = TrackTags(title="Uno", album="Disco", artist="Gruppo")
+    phone = PhoneTrack(1, "uno.mp3", 1, 1, tags, sync_id=11)
+    track = Track(tmp_path / "uno.mp3", tags)
+    track.path.write_bytes(phone_actions.SERVICE_FRAME * 400)
+    queue = Pending(tmp_path)
+    queue.set_phone(1, REPLACE, track.path)
+    queue.save()
+    present = [phone]
+
+    async def delete(ids, progress, report, registry, home):
+        if stage != "before":
+            present.clear()
+        if stage != "sent":
+            raise iphone.IPhoneError("interrotto")
+
+    async def wait_gone(*args, **kwargs):
+        return set(), set(), set()
+
+    async def send(items, *args):
+        items[0].sent_as = 21
+        active_queue.get().checkpoint(items)
+        present.append(PhoneTrack(2, "nuovo.mp3", 1, 1, tags, sync_id=21))
+        raise iphone.IPhoneError("interrotto")
+
+    monkeypatch.setattr(phone_actions, "_delete_batches", delete)
+    monkeypatch.setattr(phone_actions, "_wait_gone", wait_gone)
+    monkeypatch.setattr(phone_actions, "_send_batches", send)
+    token = active_queue.set(queue)
+    try:
+        with pytest.raises(iphone.IPhoneError):
+            phone_actions.replace_tracks([(phone, track)], None, home=tmp_path)
+    finally:
+        active_queue.reset(token)
+    reloaded = Pending(tmp_path)
+    assert reloaded.needs_refresh
+    reloaded.recover(present)
+    assert Pending(tmp_path).get(track.path) == {"before": REPLACE, "deleted": SEND, "sent": ""}[stage]
+
+
+def test_failed_final_refresh_keeps_only_missing_upload(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QApplication
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    from myeasymp3toiphone.library import Track
+    from myeasymp3toiphone.pending import Job, file_key
+    from myeasymp3toiphone.tags import TrackTags
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(MainWindow, "_startup", lambda self: None)
+    window = MainWindow()
+    panel = window.iphone_panel
+    panel._connected = True
+    tracks = [Track(tmp_path / f"{name}.mp3", TrackTags(title=name)) for name in ("Uno", "Due")]
+    jobs = [Job(file_key(track.path), SEND, track=track) for track in tracks]
+    for track in tracks:
+        window.pending.set(track.path, SEND)
+
+    def refresh():
+        saved = Pending(window.pending.home)
+        assert saved.total() == 1 and saved.get(tracks[1].path) == SEND
+        raise iphone.IPhoneError("scollegato")
+
+    def run(title, work, done, failed):
+        done(work(lambda *_: None, threading.Event()))
+        return True
+
+    monkeypatch.setattr(window.runner, "run", run)
+    monkeypatch.setattr(iphone, "post_sync_finished", lambda: True)
+    monkeypatch.setattr(iphone, "list_music_app_playlists", refresh)
+    monkeypatch.setattr(phone_actions, "send_tracks", lambda *_: phone_actions.ActionReport(
+        done=1, sent_tracks=tracks[:1], lost_tracks=tracks[1:]))
+    try:
+        panel._run_jobs(jobs, tracks, [], [], [], [], False, None)
+        assert not panel.connected and window.pending.total() == 1
+        assert Pending(window.pending.home).get(tracks[1].path) == SEND
+    finally:
+        window._exit_checked = True
+        window.close()
+        app.processEvents()
 
 
 def test_every_session_uses_the_queued_phone(tmp_path, monkeypatch):

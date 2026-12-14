@@ -220,6 +220,9 @@ suggerimento sull'intestazione dice di quando è l'elenco).
 L'elenco e le azioni in attesa sono legati all'identificativo del dispositivo, non al nome. Al primo collegamento
 lascia collegato un solo iPhone. Se lo cambi durante l'invio, le sessioni successive si fermano: ricollega quello
 iniziale e riapri *Applica*. Per una vecchia coda senza identificativo conferma prima il telefono a cui associarla.
+Gli esiti vengono salvati prima della rilettura finale. Dopo un'interruzione il programma aspetta un elenco
+aggiornato dello stesso dispositivo e confronta gli identificativi vecchi e nuovi. Controlla le azioni rimaste
+in *Applica*: nessuna copia riparte da sola.
 
 **Tutto ciò che cambia l'iPhone va in attesa**: *Copia da PC a iPhone*, *Ricopia da PC a iPhone*, *Usa i tag da PC a
 iPhone*, *Cambia i tag sull'iPhone*, *Elimina dall'iPhone*, le spunte della colonna *iPhone*, *Copia i brani mancanti

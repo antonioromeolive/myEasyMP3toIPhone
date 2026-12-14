@@ -49,7 +49,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
   modifiche in sospeso hanno prodotto «1 file copiati, 1 aggiornati» ma un solo MP3. Distinguere gli aggiornamenti
   di copie precedenti dalle collisioni nello stesso lavoro. Riservare nomi distinti o segnalare il conflitto prima
   di scrivere; provare anche titoli che diventano uguali dopo il taglio o la sostituzione dei caratteri non validi.
-- [ ] **B07 · Se fallisce la rilettura finale, si perde l'esito di Applica.**
+- [x] **B07 · Se fallisce la rilettura finale, si perde l'esito di Applica.**
   In [IPhonePanel._write](./myeasymp3toiphone/gui/iphone_panel.py#L2019), simulando una disconnessione dopo
   l'azione, è comparso l'avviso ma non è partito il passaggio che rimette in coda i brani tolti e non ricopiati.
   Salvare gli esiti già certi indipendentemente dalla rilettura. Alla riconnessione devono restare da copiare solo
@@ -133,7 +133,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
 
 ### Robustezza — interventi consigliati
 
-- [ ] **Rendere recuperabili le interruzioni.** Aggiungere prove con iPhone simulato nei punti B02, B07 e B11:
+- [x] **Rendere recuperabili le interruzioni.** Aggiungere prove con iPhone simulato nei punti B02, B07 e B11:
   prima dell'eliminazione, dopo l'eliminazione e prima della rilettura finale. Riaprire la coda da disco e controllare
   quali file restano da inviare. Non ripetere automaticamente un'operazione dall'esito incerto.
 - [ ] **Non riscrivere dati illeggibili come se fossero nuovi.** [read_json](./myeasymp3toiphone/config.py#L193)

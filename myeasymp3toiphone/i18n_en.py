@@ -7,6 +7,7 @@
 controlla. I testi tecnici restano uguali."""
 
 CATALOG = {
+    "Rilettura non riuscita. Riconnetti l'iPhone: {0}": "Refresh failed. Reconnect the iPhone: {0}",
     "dati dell'edizione non validi": "invalid release data",
     "dati delle tracce non validi": "invalid track data",
     "il catalogo non ha fornito la scaletta": "the catalog returned no track list",

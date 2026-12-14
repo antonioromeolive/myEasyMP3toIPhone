@@ -463,7 +463,8 @@ class MainWindow(QMainWindow):
         """L'ultimo elenco della musica dell'iPhone, per la colonna "iPhone" e la scheda iPhone anche a telefono
         scollegato."""
         listing = load_listing(config_dir())
-        if listing and (not self.pending.total() or self.pending.device_id == listing["device_id"]):
+        if listing and not self.pending.needs_refresh and (
+                not self.pending.total() or self.pending.device_id == listing["device_id"]):
             self.pending.device_id = listing["device_id"]
             self.phone_playlists = listing["playlists"]
             self._show_phone_tracks(listing["tracks"], f"{listing['device']}, elenco del {listing['saved_at']}")
@@ -503,6 +504,8 @@ class MainWindow(QMainWindow):
         if playlists is not None:
             self.phone_playlists = list(playlists)
         try:
+            if self.pending.needs_refresh:
+                self.pending.recover(tracks)
             save_listing(config_dir(), device, tracks, self.phone_playlists, self.pending.device_id)
         except OSError as exc:
             self.statusBar().showMessage(f"Elenco dell'iPhone non salvato: {exc}", 10000)

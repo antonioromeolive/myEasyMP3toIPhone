@@ -39,6 +39,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -71,6 +72,7 @@ PLAYLIST_PREFIX = "playlist:"
 ALBUM_PREFIX = "album_intero:"
 EDIT_FIELDS = ("title", "album", "genre", "year", "track_number", "disc_number", "compilation")
 TIME_FORMAT = "%Y-%m-%d %H:%M:%S"     # "at": quando la voce è entrata in coda (come le date del registro)
+active_queue: ContextVar[Pending | None] = ContextVar("active_queue", default=None)
 
 
 def _now() -> str:
@@ -222,6 +224,8 @@ class Pending:
         self.home = home
         self.device_id = ""
         self.invalid = 0
+        self.recovery = {}
+        self.needs_refresh = False
         self.items = {}
         self._version = 0             # cresce a ogni cambio delle voci (la cache di _phone_paths)
         self._paths_cache = None
@@ -229,6 +233,13 @@ class Pending:
         if isinstance(data, dict) and isinstance(data.get("items"), dict):
             if isinstance(data.get("device_id"), str):
                 self.device_id = data["device_id"]
+            self.needs_refresh = data.get("needs_refresh") is True
+            recovery = data.get("recovery")
+            if isinstance(recovery, dict):
+                for path, record in recovery.items():
+                    if (path and isinstance(record, dict) and type(record.get("old")) is int
+                            and type(record.get("new")) is int and type(record.get("sent")) is bool):
+                        self.recovery[path] = record
             if data.get("version") == OLD_VERSION:
                 for key, action in data["items"].items():
                     if action in (SEND, REMOVE, UPDATE):
@@ -514,7 +525,45 @@ class Pending:
 
     def clear(self) -> None:
         self.items = {}
+        self.recovery.clear()
         self._version += 1
+
+    def checkpoint(self, items: list, sent: bool = False) -> None:
+        """Nel thread di Applica, prima di togliere i vecchi brani e a cavallo di ogni gruppo di invii."""
+        for item in items:
+            self.recovery[str(item.track.path)] = {"old": item.replaces, "new": item.sent_as, "sent": sent}
+        self.needs_refresh = True
+        self.save()
+
+    def recover(self, tracks: list) -> None:
+        """Solo su un elenco fresco del dispositivo previsto. Nessuna scrittura sul telefono."""
+        present = {item.sync_id: item for item in tracks if item.sync_id}
+        for path, record in self.recovery.items():
+            old = present.get(record["old"])
+            if record["sent"] or record["new"] in present:
+                self.set(path, "")
+            elif old is not None:
+                self.set_phone(old.pid, REPLACE, path)
+            else:
+                self.set(path, SEND)
+        self.recovery.clear()
+        self.needs_refresh = False
+        self.save()
+
+    def finish(self, keys: list, report) -> None:
+        """Esito certo: una sola scrittura per azioni riuscite e recuperi, prima di rileggere l'iPhone."""
+        self.remove(keys)
+        self.remove(report.partial_albums)
+        for track in report.lost_tracks:
+            self.set(track.path, SEND)
+        for phone, track in report.retry_pairs:
+            if track is None:
+                self.set_phone(phone.pid, DELETE)
+            else:
+                self.set_phone(phone.pid, REPLACE, track.path)
+        self.recovery.clear()
+        self.needs_refresh = True
+        self.save()
 
     def reconcile(self, tracks: list, status_of) -> int:
         """Toglie le azioni già fatte o non più possibili per i file del PC tra i brani (status_of(track) -> stato); i
@@ -600,4 +649,5 @@ class Pending:
     def save(self) -> None:
         self.home.mkdir(parents=True, exist_ok=True)
         write_json(self.home / PENDING_FILE, {"version": PENDING_VERSION, "device_id": self.device_id,
+                                              "needs_refresh": self.needs_refresh, "recovery": self.recovery,
                                               "items": self.items})
