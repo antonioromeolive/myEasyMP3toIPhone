@@ -231,6 +231,7 @@ class ChipBar(QWidget):
     """I filtri a pulsanti: (testo) con il conteggio a fianco, uno solo scelto. Si usa come una QComboBox."""
 
     currentIndexChanged = Signal(int)
+    scopeReset = Signal()          # Cerca in tutti (set_outside)
 
     def __init__(self, texts: list, parent=None) -> None:
         super().__init__(parent)
@@ -261,7 +262,30 @@ class ChipBar(QWidget):
         layout.addWidget(self._reset)
         self._note.setVisible(False)
         self._reset.setVisible(False)
+        # lo stesso quando la ricerca trova brani fuori dall'artista o album scelto negli elenchi (una scelta
+        # dimenticata): Cerca in tutti toglie la scelta (chi usa la barra collega scopeReset)
+        self._scope_note = QLabel()
+        self._scope_note.setObjectName("chipNote")
+        self._scope_reset = QPushButton("Cerca in tutti")
+        self._scope_reset.setToolTip("Toglie la scelta negli elenchi Artisti e Album: la ricerca vale per tutta la "
+                                     "musica")
+        self._scope_reset.clicked.connect(self.scopeReset.emit)
+        layout.addWidget(self._scope_note)
+        layout.addWidget(self._scope_reset)
+        self._scope_note.setVisible(False)
+        self._scope_reset.setVisible(False)
         self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
+
+    def set_outside(self, chosen: str, outside: int) -> None:
+        """La ricerca trova outside brani fuori dalla scelta degli elenchi (chosen, in parole): lo si dice, con Cerca
+        in tutti; 0 la nasconde."""
+        if outside == 1:
+            self._scope_note.setText(f"Cerchi solo in «{chosen}»: la ricerca trova un altro brano fuori dalla scelta")
+        elif outside > 1:
+            self._scope_note.setText(f"Cerchi solo in «{chosen}»: la ricerca trova altri {outside} brani fuori dalla "
+                                     "scelta")
+        self._scope_note.setVisible(outside > 0)
+        self._scope_reset.setVisible(outside > 0)
 
     def set_shown(self, shown: int, total: int) -> None:
         """Quanti brani si vedono con il filtro scelto, su quanti si vedrebbero con Tutti (stessa ricerca, stesso

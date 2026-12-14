@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 from ..phone_actions import EDITABLE_FIELDS
 from ..tags import BOOL_FIELDS, INT_FIELDS, TAG_FIELDS
 from .tag_editor import COVER_SIZE, MIXED
+from .theme import note_color
 
 NUMBER_FIELDS = ("year", "track_number", "disc_number")    # quelli dell'iPhone che vogliono un numero (0 svuota)
 FIXED_TIP = ("Non si cambia qui: sull'iPhone l'artista si rinominerebbe per tutti i suoi brani. Cambialo nella scheda "
@@ -48,12 +49,14 @@ class PhoneTagPanel(QWidget):
         self._header.setStyleSheet("font-weight: bold;")
         self._kinds = QLabel()
         self._kinds.setWordWrap(True)
-        self._kinds.setStyleSheet("color: gray")
+        self._kinds.setStyleSheet(f"color: {note_color()}")
 
         form = QFormLayout()
         self.compilation = QCheckBox("album di più artisti")
-        self.compilation.setToolTip("Compilation: l'artista dell'album è \"Artisti vari\", quello del brano è il "
-                                    "suo. Senza, l'app Musica dell'iPhone divide l'album in un album per artista.")
+        self.compilation.setToolTip("Compilation: da qui cambia solo la spunta dei brani. Un album che l'app Musica "
+                                    "ha già diviso (un album per artista) non si riunisce, e l'album può non "
+                                    "comparire tra le Compilation. Per riunirlo: nella scheda PC Compilation e "
+                                    "artista dell'album \"Artisti Vari\", poi Ricopia da PC a iPhone.")
         self.compilation.clicked.connect(self._compilation_clicked)
         for name, label in TAG_FIELDS:
             if name in BOOL_FIELDS:
@@ -78,7 +81,7 @@ class PhoneTagPanel(QWidget):
         self._cover_label.setStyleSheet("border: 1px solid palette(mid);")
         self._cover_note = QLabel()
         self._cover_note.setWordWrap(True)
-        self._cover_note.setStyleSheet("color: gray")
+        self._cover_note.setStyleSheet(f"color: {note_color()}")
         cover_layout = QVBoxLayout()
         cover_layout.addWidget(self._cover_label, alignment=Qt.AlignHCenter)
         cover_layout.addWidget(self._cover_note)
@@ -99,12 +102,12 @@ class PhoneTagPanel(QWidget):
         # riquadro oltre lo spazio della scheda (se ne vedeva solo un pezzo)
         self._also_pc_note = QLabel()
         self._also_pc_note.setWordWrap(True)
-        self._also_pc_note.setStyleSheet("color: gray")
+        self._also_pc_note.setStyleSheet(f"color: {note_color()}")
         note = QLabel("Si cambiano titolo (un brano alla volta), album, numeri, anno, genere e Compilation: vanno in "
                       "attesa e l'iPhone cambia con Applica. Un campo vuoto non cambia; anno o numero 0 lo svuota. "
                       "Artista e artista dell'album si cambiano nella scheda PC, poi Ricopia da PC a iPhone.")
         note.setWordWrap(True)
-        note.setStyleSheet("color: gray")
+        note.setStyleSheet(f"color: {note_color()}")
         buttons = QHBoxLayout()
         buttons.addWidget(self._save_button)
         buttons.addWidget(self._revert_button)

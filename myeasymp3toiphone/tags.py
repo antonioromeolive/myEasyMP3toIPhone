@@ -477,7 +477,7 @@ def tag_kinds(path: Path) -> list:
 
 
 UNCOMPRESSED_EXTENSIONS = {".wav", ".aif", ".aiff"}
-BITRATE_MODES = {"CBR": "costante", "VBR": "variabile", "ABR": "media"}
+BITRATE_MODES = {"CBR": "costante", "VBR": "variabile", "ABR": "media (ABR)"}   # non "media": è la gravità
 
 
 def _codec_name(info) -> str:

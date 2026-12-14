@@ -388,6 +388,21 @@ class LibraryBrowser(QWidget):
             result = (artists, albums)
         return result
 
+    def chosen_text(self) -> str:
+        """La scelta degli elenchi in parole (la nota "Cerchi solo in …"): gli album scelti o, senza, gli artisti;
+        i primi due, poi "e altri N"."""
+        names = []
+        for _artist, album in sorted(self.selected_albums()):
+            names.append(album)
+        if not names:
+            names = sorted(self.selected_artists())
+        if not names and self.compilations_chosen():
+            names = [tr("Tutte le compilation")]
+        result = ", ".join(names[:2])
+        if len(names) > 2:
+            result += tr(f" e altri {len(names) - 2}")
+        return result
+
     def choose_albums(self, keys: set) -> None:
         """Sceglie questi album (chiavi (artista, album)) nell'elenco Album, senza artisti scelti, e scorre fino al
         primo: la tabella mostrerà solo i loro brani (Mostra i brani dei Controlli). Senza segnali: chi chiama rifà la

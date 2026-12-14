@@ -20,13 +20,14 @@ from ..scan import CHECK_VARIANTS, CHECKS
 from ..i18n import tr
 from .album_check_dialog import SERVICE_LABEL
 from .icons import icon
+from .theme import note_color, ok_color
 
 
 
 def _note(text: str) -> QLabel:
     label = QLabel(text)
     label.setWordWrap(True)
-    label.setStyleSheet("color: gray")
+    label.setStyleSheet(f"color: {note_color()}")
     return label
 
 
@@ -95,7 +96,7 @@ class CheckOptions(QWidget):
         grid.setColumnStretch(1, 1)
         line = QFrame()
         line.setFrameShape(QFrame.HLine)
-        line.setStyleSheet("color: gray")
+        line.setStyleSheet(f"color: {note_color()}")
         grid.addWidget(line, len(CHECKS) + 1, 0, 1, 2)
 
         self.ai_box = QCheckBox()
@@ -227,11 +228,11 @@ class CheckOptions(QWidget):
                 passed = False
                 text = f"<b>▶ {escape(names[phase])}</b>"
                 if detail:
-                    text += f" <span style='color: gray'>({escape(detail)})</span>"
+                    text += f" <span style='color: {note_color()}'>({escape(detail)})</span>"
             elif passed and current:
-                text = f"<span style='color: #1e8c3c'>✔ {escape(names[phase])}</span>"
+                text = f"<span style='color: {ok_color()}'>✔ {escape(names[phase])}</span>"
             else:
-                text = f"<span style='color: gray'>{escape(names[phase])}</span>"
+                text = f"<span style='color: {note_color()}'>{escape(names[phase])}</span>"
             parts.append(text)
         self.phase_label.setText(" → ".join(parts))
         self.phase_label.setVisible(self._running and bool(current))

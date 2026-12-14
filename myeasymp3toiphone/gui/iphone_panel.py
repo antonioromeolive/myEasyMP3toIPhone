@@ -5,7 +5,7 @@ La scrittura sull'iPhone passa per phone_actions (il servizio di sincronizzazion
 
 import shutil
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from PySide6.QtCore import QRect, Qt, QTimer
@@ -63,6 +63,10 @@ PC_NONE = ""                  #   non trovato
 PC_LOOK = {PC_SAME: ("✔", QColor(30, 140, 60), 4), PC_STALE: ("⟳", QColor(220, 140, 0), 3),
            PC_PROBABLE: ("≈", QColor(130, 130, 130), 2), PC_MISSING: ("✖", QColor(200, 40, 40), 1),
            PC_NONE: ("", None, 0)}
+# la colonna Sul PC a parole, per lo screen reader (Assistente vocale): i segni e i colori non bastano
+PC_WORDS = {PC_SAME: "Sul PC: la sorgente, con gli stessi tag", PC_STALE: "Sul PC: la sorgente, con tag diversi",
+            PC_PROBABLE: "Sul PC: un file probabile, da rivedere", PC_MISSING: "Sul PC: la sorgente non c'è più",
+            PC_NONE: "Non trovato sul PC"}
 # l'origine di un brano dell'iPhone, secondo il registro della provenienza
 ORIGIN_HERE = "questo PC"
 ORIGIN_UNKNOWN = "nessuna"
@@ -321,6 +325,103 @@ def _playlist_report_text(report, phone_playlists: list) -> str:
     return message
 
 
+@dataclass
+class SaveOutcome:
+    """Copia da iPhone a PC, fase per fase: quanti scelti, scaricati, salvati come file nuovi, già presenti con lo
+    stesso audio e non salvati (brano, perché); i brani associati ai file salvati."""
+    requested: int = 0
+    downloaded: int = 0
+    not_downloaded: list = field(default_factory=list)   # (brano, motivo)
+    saved: list = field(default_factory=list)            # (PhoneTrack, file nuovo)
+    present: list = field(default_factory=list)          # (PhoneTrack, file già nella cartella con lo stesso audio)
+    not_saved: list = field(default_factory=list)        # (brano, motivo)
+    linked: int = 0
+    cancelled: bool = False
+
+
+def _phone_name(item) -> str:
+    result = f"{item.display_artist} — {item.tags.title}" if item is not None else "?"
+    return result
+
+
+def classify_saved(by_local: dict, copy_report, prints: dict, placed: dict, outcome: SaveOutcome) -> None:
+    """Dopo la sistemazione nella cartella (copy_organized con overwrite=False), finché i file scaricati ci sono
+    ancora: by_local {file scaricato: PhoneTrack}, prints e placed le impronte dei file scaricati e di quelli nella
+    cartella. Un file con lo stesso nome già nella cartella non si tocca: è "già presente" solo con lo stesso audio
+    (impronta; senza impronta, gli stessi byte), altrimenti il brano non è salvato e si dice perché. Gli errori di
+    sistemazione e i brani non arrivati per un annullamento sono non salvati."""
+    import filecmp
+    handled = set()
+    for source, destination in copy_report.copied + copy_report.updated:
+        handled.add(str(source))
+        outcome.saved.append((by_local.get(str(source)), destination))
+    for source, destination in copy_report.skipped + copy_report.kept_newer:
+        handled.add(str(source))
+        item = by_local.get(str(source))
+        printed = prints.get(str(source), "")
+        there = placed.get(str(destination), "")
+        if printed and there:
+            same = printed == there
+        else:
+            same = filecmp.cmp(source, destination, shallow=False)
+        if same:
+            outcome.present.append((item, destination))
+        else:
+            outcome.not_saved.append((_phone_name(item), f"nella cartella c'è già un file diverso con lo stesso "
+                                                         f"nome: {destination}"))
+    for source, message in copy_report.errors:
+        handled.add(str(source))
+        outcome.not_saved.append((_phone_name(by_local.get(str(source))), message))
+    for local, item in by_local.items():
+        if local not in handled:
+            outcome.not_saved.append((_phone_name(item), "operazione annullata prima di salvarlo nella cartella"))
+
+
+def save_text(outcome: SaveOutcome, target) -> str:
+    """Il riepilogo di Copia da iPhone a PC, per fasi: un brano scaricato ma non salvato non risulta copiato."""
+    lines = [f"Dall'iPhone: {songs(outcome.requested)} scelti, {outcome.downloaded} scaricati.",
+             f"Nella cartella {target}:",
+             f"• salvati come file nuovi: {len(outcome.saved)}",
+             f"• già presenti, con lo stesso audio (non riscritti): {len(outcome.present)}",
+             f"• non salvati: {len(outcome.not_saved)}",
+             f"Associati ai file salvati (sorgente): {outcome.linked}"]
+    for title, problems in (("Non scaricati dall'iPhone:", outcome.not_downloaded),
+                            ("Non salvati nella cartella:", outcome.not_saved)):
+        if problems:
+            lines.append("")
+            lines.append(title)
+            for name, reason in problems[:10]:
+                lines.append(f"{name}: {reason}")
+            if len(problems) > 10:
+                lines.append(f"… e altri {len(problems) - 10}")
+    if outcome.cancelled:
+        lines.append("")
+        lines.append("Operazione annullata.")
+    result = "\n".join(lines)
+    return result
+
+
+def compilation_note(phone_tracks: list) -> str:
+    """Dopo Compilation messa dalla scheda iPhone (Cambia i tag): cosa fa e cosa no. La spunta va sui brani, ma l'app
+    Musica non riunisce un album già diviso in un album per artista e l'elenco Compilation segue l'album (prove del
+    26/11/2026): per questo serve Ricopia con l'artista dell'album, dalla scheda PC."""
+    from ..scan import VARIOUS_ARTISTS
+    albums = set()
+    for item in phone_tracks:
+        if item.from_computer:
+            albums.add(item.album_sync_id or (item.tags.album, item.display_artist))
+    lines = []
+    if len(albums) > 1:
+        lines.append(f"I brani scelti sono in {len(albums)} album diversi sull'iPhone: la spunta Compilation non li "
+                     "riunisce, l'app Musica li lascia divisi.")
+    lines.append("Da qui cambia solo la spunta dei brani (in attesa, parte con Applica): l'album può non comparire "
+                 "tra le Compilation dell'app Musica.")
+    lines.append(f"Per riunire l'album e vederlo tra le Compilation: nella scheda PC metti Compilation e l'artista "
+                 f"dell'album \"{VARIOUS_ARTISTS}\", poi Ricopia da PC a iPhone (i brani perdono ascolti e playlist).")
+    result = "\n\n".join(lines)
+    return result
+
+
 def _playlist_note(phone_tracks: list) -> str:
     """Il promemoria delle playlist fatte sul telefono da sistemare a mano dopo un rimpiazzo ("" se non ce ne sono):
     quelle messe da un computer si rifanno da sole (phone_actions._restore_playlists) e le dice l'esito."""
@@ -507,6 +608,7 @@ class IPhonePanel(QWidget):
 
         self._browser = LibraryBrowser()       # Artisti e Album, come nella scheda PC (senza spunte)
         self._browser.filter_changed.connect(self._apply_search)
+        self._show.scopeReset.connect(self._search_everywhere)
         self._browser.menu_requested.connect(self._browser_menu)
         tracks_box = QWidget()
         tracks_layout = QVBoxLayout(tracks_box)
@@ -549,6 +651,7 @@ class IPhonePanel(QWidget):
         title.setObjectName("panelTitle")
         close = QToolButton()
         close.setText("✕")
+        close.setAccessibleName(tr("Chiudi l'editor dei tag"))
         close.setToolTip("Chiude l'editor dei tag: si riapre con Cambia i tag o il tasto E")
         close.clicked.connect(lambda: self._tag_box.setVisible(False))
         head = QHBoxLayout()
@@ -1041,6 +1144,7 @@ class IPhonePanel(QWidget):
         row.setData(COL_PC, SORT_ROLE, order)
         row.setData(COL_PC, PC_STATE_ROLE, state)
         row.setForeground(COL_PC, QBrush(color) if color is not None else QBrush())
+        row.setData(COL_PC, Qt.AccessibleTextRole, tr(PC_WORDS[state]))
         if state == PC_NONE:
             row.setToolTip(COL_PC, NOT_ON_PC_TIP)
         row.setTextAlignment(COL_PC, Qt.AlignCenter)
@@ -1160,12 +1264,18 @@ class IPhonePanel(QWidget):
             self._window.statusBar().showMessage("I brani del problema non ci sono più nell'elenco dell'iPhone "
                                                  "(riletto dopo il controllo)", 10000)
 
+    def _search_everywhere(self) -> None:
+        """Cerca in tutti (nota della ricerca): toglie la scelta di Artisti e Album, la ricerca resta."""
+        self._browser.clear_selection()
+        self._apply_search()
+
     def _apply_search(self) -> None:
         words = self._search.text().casefold().split()
         chosen_rule = max(0, self._show.currentIndex())
         chosen = self._browser.track_filter()     # None, o (artisti, album) scelti negli elenchi
         shown = 0
         without_rule = 0                          # quanti si vedrebbero con il filtro Tutti
+        outside = 0                               # quanti la ricerca trova fuori dalla scelta di Artisti e Album
         counts = [0] * len(SHOW_FILTERS)          # quanti brani ha ogni filtro a pulsanti (tutti i brani)
         view = self._music_view
         for index in range(view.topLevelItemCount()):
@@ -1184,7 +1294,10 @@ class IPhonePanel(QWidget):
                 if word not in text:
                     matches = False
             if matches and chosen is not None:
-                matches = self._in_chosen(row.data(COL_TITLE, PID_ROLE), chosen)
+                in_chosen = self._in_chosen(row.data(COL_TITLE, PID_ROLE), chosen)
+                if words and not in_chosen:
+                    outside += 1
+                matches = in_chosen
             if matches:
                 without_rule += 1
             visible = matches and SHOW_FILTERS[chosen_rule][1](facts)
@@ -1197,6 +1310,7 @@ class IPhonePanel(QWidget):
             self._mark_duplicates(self._show.currentIndex() == DUPLICATES_FILTER)
             self._update_bands()
             self._show.set_shown(shown, without_rule)
+            self._show.set_outside(self._browser.chosen_text(), outside)
             total = view.topLevelItemCount()
             if words or self._show.currentIndex() > 0 or chosen is not None:
                 self._count.setText(f"{shown} di {total} brani")
@@ -2547,6 +2661,12 @@ class IPhonePanel(QWidget):
             self._window.apply_tag_changes(pairs)
             extra = f"; sul PC gli stessi tag per {songs(len(linked))}, in sospeso (i file non cambiano)"
         self._window.queue_edits(items, values, extra)
+        computer_made = False
+        for item in items:
+            if item.from_computer:
+                computer_made = True
+        if values.get("compilation") is True and computer_made:
+            QMessageBox.information(self, "Compilation", compilation_note(items))
 
     def _delete_selected(self) -> None:
         items = []
@@ -2578,11 +2698,14 @@ class IPhonePanel(QWidget):
             if action:
                 row.setFont(COL_TITLE, italic)
                 row.setForeground(COL_TITLE, QBrush(PENDING_COLOR))
-                row.setToolTip(COL_TITLE, f"In attesa: {PENDING_NAMES.get(action, action)} (Applica)")
+                waiting = f"In attesa: {PENDING_NAMES.get(action, action)} (Applica)"
+                row.setToolTip(COL_TITLE, waiting)
+                row.setData(COL_TITLE, Qt.AccessibleDescriptionRole, tr(waiting))   # il corsivo blu a parole
             elif row.font(COL_TITLE).italic():
                 row.setFont(COL_TITLE, QFont())
                 row.setForeground(COL_TITLE, QBrush())
                 row.setToolTip(COL_TITLE, self._origin_text(item) if item is not None else "")
+                row.setData(COL_TITLE, Qt.AccessibleDescriptionRole, None)
 
     # ------------------------------------------------------------------ collega al PC (adozione)
 
@@ -2916,10 +3039,21 @@ class IPhonePanel(QWidget):
         connected = self._connected
 
         def work(progress, cancel):
-            linked = 0
+            outcome = SaveOutcome(requested=len(items))
             with tempfile.TemporaryDirectory(dir=target, prefix=DOWNLOAD_TEMP_FOLDER + "_") as folder:
                 temp = Path(folder)
                 transfer, downloaded = iphone.download_music(items, temp, progress, cancel)
+                outcome.downloaded = len(downloaded)
+                outcome.not_downloaded = list(transfer.errors)
+                fetched = set()
+                failed = set()
+                for item, _local in downloaded:
+                    fetched.add(id(item))
+                for name, _error in transfer.errors:
+                    failed.add(name)
+                for item in items:
+                    if id(item) not in fetched and (item.tags.title or item.remote_path) not in failed:
+                        outcome.not_downloaded.append((_phone_name(item), "operazione annullata prima di scaricarlo"))
                 tracks = []
                 by_local = {}
                 for item, local in downloaded:
@@ -2928,9 +3062,10 @@ class IPhonePanel(QWidget):
                 prints = provenance.file_fingerprints(list(by_local))
                 copy_report = copy_organized(tracks, target, move=True, progress=progress, cancel=cancel,
                                              overwrite=False)
-                # ogni brano salvato (o già presente con lo stesso audio) si collega al suo file
                 pairs = copy_report.copied + copy_report.skipped
                 placed = provenance.file_fingerprints([str(destination) for _source, destination in pairs])
+                classify_saved(by_local, copy_report, prints, placed, outcome)
+                # ogni brano salvato (o già presente con lo stesso audio) si collega al suo file
                 for source, destination in pairs:
                     item = by_local.get(str(source))
                     printed = prints.get(str(source), "")
@@ -2940,30 +3075,25 @@ class IPhonePanel(QWidget):
                                                         path=str(destination), size=info.st_size,
                                                         mtime=info.st_mtime, fingerprint=printed,
                                                         how=provenance.HOW_SAVED))
-                        linked += 1
-            if linked and connected:
+                        outcome.linked += 1
+            outcome.cancelled = transfer.cancelled or copy_report.cancelled
+            if outcome.linked and connected:
                 iphone.store_registry(config_dir(), registry)
-            elif linked:
+            elif outcome.linked:
                 registry.save(config_dir())
-            value = (transfer, copy_report, target, linked)
+            value = (outcome, target)
             return value
 
         self._window.runner.run("Salvataggio dall'iPhone", work, self._after_save)
 
     def _after_save(self, value) -> None:
-        transfer, copy_report, target, linked = value
-        message = (f"Copiati dall'iPhone: {len(transfer.done)}\n"
-                   f"Nella cartella {target}: {copy_report.summary()}\n"
-                   f"Associati ai file salvati (sorgente): {linked}")
+        outcome, target = value
         self._window.set_registry(self._window.registry)
-        if transfer.errors:
-            details = []
-            for name, error in transfer.errors[:10]:
-                details.append(f"{name}: {error}")
-            message += "\n\nNon copiati:\n" + "\n".join(details)
-        if transfer.cancelled or copy_report.cancelled:
-            message += "\n\nOperazione annullata."
-        QMessageBox.information(self, "Copia da iPhone a PC", message)
+        message = save_text(outcome, target)
+        if outcome.not_downloaded or outcome.not_saved:
+            QMessageBox.warning(self, "Copia da iPhone a PC", message)
+        else:
+            QMessageBox.information(self, "Copia da iPhone a PC", message)
         if self._window.is_open(target):
             self._window.reload_folder()
 

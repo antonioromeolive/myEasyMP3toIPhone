@@ -25,22 +25,31 @@ SELECTION = "#1f6fd6"          # lo sfondo della selezione, con il testo bianco
 # (chiara, scura) per album: azzurro, poi ambra, poi di nuovo azzurro…
 ALBUM_BANDS = ((QColor(47, 111, 179, 34), QColor(47, 111, 179, 70)),
                (QColor(225, 150, 30, 30), QColor(225, 150, 30, 66)))
-BLUE_LIGHT = "#3d82cc"
+# il testo bianco sui pulsanti colorati ha sempre almeno 4,5:1 di contrasto (WCAG AA), anche al passaggio del mouse:
+# per questo il colore "hover" è un po' più scuro, non più chiaro
+BLUE_LIGHT = "#3d82cc"         # solo per i bordi, mai sotto un testo
+BLUE_HOVER = "#2a64a3"
 BLUE_DARK = "#245a93"
-GREEN = "#2e8b57"
-GREEN_LIGHT = "#3aa56a"
-GREEN_DARK = "#226b43"
+GREEN = "#237a4c"
+GREEN_HOVER = "#2a7f50"
+GREEN_DARK = "#1a5c38"
 RED = "#c0392b"
-RED_LIGHT = "#d64a3b"
+RED_HOVER = "#b83226"
 RED_DARK = "#962d22"
 GRAY_BACK = "rgba(128, 128, 128, 0.22)"
-GRAY_TEXT = "rgba(128, 128, 128, 0.95)"
+GRAY_TEXT = "rgba(128, 128, 128, 0.95)"   # nel foglio di stile; apply_theme lo cambia con note_color()
+GRAY_DISABLED = "rgba(128, 128, 128, 0.90)"   # i pulsanti spenti: tenui apposta (WCAG non chiede il contrasto)
+# le note e i testi secondari: un grigio solo non arriva a 4,5:1 sia sul chiaro sia sullo scuro, quindi uno per tema
+NOTE_ON_LIGHT = "#5f5f5f"
+NOTE_ON_DARK = "#a6a6a6"
+AMBER_ON_DARK = "#e0a040"
 GRAY_BORDER = "rgba(128, 128, 128, 0.35)"
 YELLOW = "#ffcc00"             # il pallino e il lampeggio di Applica: ci sono azioni da applicare
 YELLOW_DARK = "#967300"
 YELLOW_MUTED = "#c9a227"       # il pallino a iPhone scollegato: giallo pieno ma più spento (non trasparente: sul verde
                                # o sul grigio diventava color oliva)
-AMBER_TEXT = "#b36b00"        # gli avvisi (non sincronizzare con iTunes): si legge sul chiaro e sullo scuro
+AMBER_TEXT = "#8a5200"        # gli avvisi (non sincronizzare con iTunes) sul chiaro; sullo scuro AMBER_ON_DARK
+_state = {"dark": False}
 
 STYLE_SHEET = f"""
 QPushButton {{
@@ -53,13 +62,13 @@ QPushButton:checked {{ background-color: {BLUE}; color: white; border: 2px solid
 QPushButton:checked:hover {{ background-color: {BLUE_DARK}; }}
 QPushButton:default {{ border: 1px solid {BLUE}; }}
 QPushButton[role="go"] {{ background-color: {GREEN}; color: white; border-color: {GREEN_DARK}; font-weight: 600; }}
-QPushButton[role="go"]:hover {{ background-color: {GREEN_LIGHT}; }}
+QPushButton[role="go"]:hover {{ background-color: {GREEN_HOVER}; }}
 QPushButton[role="go"]:pressed {{ background-color: {GREEN_DARK}; }}
 QPushButton[role="danger"] {{ background-color: {RED}; color: white; border-color: {RED_DARK}; font-weight: 600; }}
-QPushButton[role="danger"]:hover {{ background-color: {RED_LIGHT}; }}
+QPushButton[role="danger"]:hover {{ background-color: {RED_HOVER}; }}
 QPushButton[role="danger"]:pressed {{ background-color: {RED_DARK}; }}
 QPushButton:disabled, QPushButton[role="danger"]:disabled, QPushButton[role="go"]:disabled {{
-    background-color: {GRAY_BACK}; color: {GRAY_TEXT}; border: 1px solid {GRAY_BORDER}; font-weight: normal;
+    background-color: {GRAY_BACK}; color: {GRAY_DISABLED}; border: 1px solid {GRAY_BORDER}; font-weight: normal;
 }}
 QPushButton[flash="true"], QPushButton[role="go"][flash="true"], QPushButton[role="go"][flash="true"]:hover {{
     background-color: {YELLOW}; color: #222222; border: 1px solid {YELLOW_DARK};
@@ -76,7 +85,7 @@ QHeaderView::section {{
     background-color: {BLUE}; color: white; font-weight: bold;
     padding: 4px 6px; border: none; border-right: 1px solid {BLUE_LIGHT};
 }}
-QHeaderView::section:hover {{ background-color: {BLUE_LIGHT}; }}
+QHeaderView::section:hover {{ background-color: {BLUE_HOVER}; }}
 
 QGroupBox {{
     border: 1px solid {BLUE}; border-radius: 5px; margin-top: 16px; padding-top: 10px;
@@ -103,7 +112,7 @@ QToolBar::separator {{ background-color: {GRAY_BORDER}; width: 1px; margin: 6px 
 QToolButton {{ border-radius: 6px; padding: 4px 10px; }}
 QToolButton:hover {{ background-color: rgba(47, 111, 179, 0.25); }}
 QToolButton:pressed {{ background-color: rgba(47, 111, 179, 0.40); }}
-QToolButton:disabled {{ color: {GRAY_TEXT}; }}
+QToolButton:disabled {{ color: {GRAY_DISABLED}; }}
 
 QAbstractItemView {{ selection-background-color: {SELECTION}; selection-color: white; }}
 
@@ -145,7 +154,41 @@ def apply_theme(app) -> None:
         palette.setColor(group, QPalette.Highlight, QColor(SELECTION))
         palette.setColor(group, QPalette.HighlightedText, QColor(255, 255, 255))
     app.setPalette(palette)
-    app.setStyleSheet(STYLE_SHEET)
+    _state["dark"] = palette.color(QPalette.Window).lightness() < 128
+    app.setStyleSheet(style_sheet(_state["dark"]))
+
+
+def style_sheet(dark: bool) -> str:
+    """Il foglio di stile con i grigi e l'ambra del tema (chiaro o scuro di Windows): almeno 4,5:1 su entrambi."""
+    result = STYLE_SHEET.replace(GRAY_TEXT, NOTE_ON_DARK if dark else NOTE_ON_LIGHT)
+    if dark:
+        result = result.replace(AMBER_TEXT, AMBER_ON_DARK)
+    return result
+
+
+def note_color() -> str:
+    """Il colore delle note e dei testi secondari (al posto di "gray", che sul chiaro non arriva a 4,5:1)."""
+    result = NOTE_ON_DARK if _state["dark"] else NOTE_ON_LIGHT
+    return result
+
+
+def ok_color() -> str:
+    """Il verde dei testi "riuscito" (✔ trovato, l'ultima azione messa in attesa), leggibile sul chiaro e sullo
+    scuro."""
+    result = "#5cc48a" if _state["dark"] else "#1d6b3f"
+    return result
+
+
+def error_color() -> str:
+    """Il rosso dei testi di errore (✖ non trovato, Errore AI)."""
+    result = "#ff7b6b" if _state["dark"] else "#a8281e"
+    return result
+
+
+def warn_color() -> str:
+    """L'arancione dei testi di avviso (controllo in corso, da fare a mano)."""
+    result = AMBER_ON_DARK if _state["dark"] else AMBER_TEXT
+    return result
 
 
 def album_bands(keys: list) -> list:

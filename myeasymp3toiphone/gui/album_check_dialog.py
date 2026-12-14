@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
 )
 
 from .pc_write import ALSO_PC, ask_where, offer_pc_write
+from .theme import note_color
 from ..albumcheck import (
     SERVICE_APPLE, SERVICE_DEEZER, SERVICE_DISCOGS, SERVICE_MUSICBRAINZ,
     STATUS_COMPLETE, STATUS_ERROR, STATUS_INCOMPLETE, check_album, corrected_tags,
@@ -64,7 +65,7 @@ class AlbumCheckDialog(QDialog):
         self._status_label.setStyleSheet("font-size: 14px; font-weight: bold;")
         self._tried_label = QLabel()
         self._tried_label.setWordWrap(True)
-        self._tried_label.setStyleSheet("color: gray")
+        self._tried_label.setStyleSheet(f"color: {note_color()}")
         self._edition_combo = QComboBox()
         self._edition_combo.currentIndexChanged.connect(self._edition_changed)
         self._edition_label = QLabel("Edizione:")
@@ -104,7 +105,7 @@ class AlbumCheckDialog(QDialog):
                        "scegliere un'altra edizione e correggere i tag con i suoi dati: restano in sospeso e valgono "
                        "per le copie (iPhone, esportazione), i file del PC non cambiano.")
         intro.setWordWrap(True)
-        intro.setStyleSheet("color: gray")
+        intro.setStyleSheet(f"color: {note_color()}")
         right_layout.addWidget(intro)
         right_layout.addWidget(self._status_label)
         right_layout.addWidget(self._tried_label)

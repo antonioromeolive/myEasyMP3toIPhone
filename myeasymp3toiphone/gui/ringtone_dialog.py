@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 from .. import ringtones
 from ..i18n import tr
 from .worker import BackgroundJob
+from .theme import note_color
 
 log = logging.getLogger(__name__)
 
@@ -283,7 +284,7 @@ class RingtoneDialog(QDialog):
         self._steps.setChecked(True)
         self._rise_step = self._number(1, 20, 5, " s", 1)
         self._rise_text = QLabel()
-        self._rise_text.setStyleSheet("color: gray")
+        self._rise_text.setStyleSheet(f"color: {note_color()}")
         self._rise_text.setWordWrap(True)
         for box in (self._rise, self._steps):
             box.toggled.connect(lambda _on: self._show_rise())
@@ -298,7 +299,7 @@ class RingtoneDialog(QDialog):
         if not Player.available():
             self._play.setToolTip(tr("L'ascolto c'è solo su Windows"))
         where = QLabel(tr(f"Cartella delle suonerie: {folder}"))
-        where.setStyleSheet("color: gray")
+        where.setStyleSheet(f"color: {note_color()}")
         where.setWordWrap(True)
 
         times = QHBoxLayout()

@@ -452,3 +452,61 @@ def test_copy_to_the_clipboard_also_without_files():
     clipboard.actions()[0].trigger()
     assert app.clipboard().text() == "Uno\nDue" and said == ["Copiati negli appunti: Titolo (2)"]
     assert actions[2].text() == "Apri la cartella della sorgente (0)" and not actions[2].isEnabled()
+
+
+def _choose_artist(browser, name):
+    for index in range(browser.artists.topLevelItemCount()):
+        item = browser.artists.topLevelItem(index)
+        if item.data(0, KEY_ROLE) == name:
+            item.setSelected(True)
+
+
+def test_search_outside_a_forgotten_artist_offers_search_everywhere(tmp_path):
+    """Scheda PC: un artista rimasto scelto negli elenchi e una ricerca che trova solo brani di un altro: non "0 brani"
+    in silenzio, ma "Cerchi solo in «Queen»…" con Cerca in tutti, che toglie la scelta e tiene la ricerca."""
+    from myeasymp3toiphone.gui import main_window as mw
+    _app = QApplication.instance() or QApplication([])
+    window = mw.MainWindow()
+    try:
+        window.tracks = _tracks()
+        window._rebuild_views()
+        _choose_artist(window.browser, "Queen")
+        window._search.setText("arrival")
+        chips = window._chips
+        assert window._model.rowCount() == 0
+        assert not chips._scope_note.isHidden() and not chips._scope_reset.isHidden()
+        assert chips._scope_note.text() == ("Cerchi solo in «Queen»: la ricerca trova altri 4 brani fuori dalla "
+                                            "scelta")
+        chips._scope_reset.click()
+        assert window.browser.track_filter() is None and window._search.text() == "arrival"
+        assert window._model.rowCount() == 4 and chips._scope_note.isHidden()
+        _choose_artist(window.browser, "Queen")
+        window._search.setText("innuendo")                              # trova solo nella scelta: niente nota
+        assert window._model.rowCount() == 3 and chips._scope_note.isHidden()
+    finally:
+        window.close()
+
+
+def test_search_outside_a_forgotten_artist_on_the_iphone_tab(tmp_path):
+    """Scheda iPhone: la stessa nota e lo stesso Cerca in tutti."""
+    from myeasymp3toiphone.gui import main_window as mw
+    from myeasymp3toiphone.phone_library import PhoneTrack
+    _app = QApplication.instance() or QApplication([])
+    window = mw.MainWindow()
+    try:
+        phone = []
+        for pid, (artist, album) in enumerate([("Queen", "Innuendo"), ("ABBA", "Arrival"), ("ABBA", "Arrival")]):
+            tags = TrackTags(title=f"{album} {pid}", artist=artist, album=album)
+            phone.append(PhoneTrack(pid=pid + 1, remote_path=f"/iTunes_Control/Music/F01/{pid}.mp3", size=100,
+                                    length=200.0, tags=tags))
+        window.set_phone_tracks(phone, "iPhone di prova")
+        panel = window.iphone_panel
+        _choose_artist(panel._browser, "Queen")
+        panel._search.setText("arrival")
+        assert panel._count.text() == "0 di 3 brani"
+        assert panel._show._scope_note.text() == ("Cerchi solo in «Queen»: la ricerca trova altri 2 brani fuori "
+                                                  "dalla scelta")
+        panel._show._scope_reset.click()
+        assert panel._count.text() == "2 di 3 brani" and panel._show._scope_note.isHidden()
+    finally:
+        window.close()

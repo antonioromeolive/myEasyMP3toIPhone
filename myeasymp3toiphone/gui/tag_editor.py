@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 from ..tags import (
     BOOL_FIELDS, COVER_EXTENSIONS, INT_FIELDS, READ_ONLY_EXTENSIONS, TAG_FIELDS, audio_format, read_cover, tag_kinds,
 )
+from .theme import note_color
 
 MIXED = "(valori diversi)"
 COVER_SIZE = 180
@@ -48,7 +49,7 @@ class TagEditor(QWidget):
         self._header.setStyleSheet("font-weight: bold;")
         self._kinds = QLabel()
         self._kinds.setWordWrap(True)
-        self._kinds.setStyleSheet("color: gray")
+        self._kinds.setStyleSheet(f"color: {note_color()}")
 
         form = QFormLayout()
         for name, label in TAG_FIELDS:
@@ -78,7 +79,7 @@ class TagEditor(QWidget):
         self._format_label = QLabel()          # formato, codec e compressione, in piccolo (tags.audio_format)
         self._format_label.setAlignment(Qt.AlignHCenter)
         self._format_label.setWordWrap(True)
-        self._format_label.setStyleSheet("color: gray; font-size: 8pt;")
+        self._format_label.setStyleSheet(f"color: {note_color()}; font-size: 8pt;")
         cover_layout = QVBoxLayout()
         cover_layout.addWidget(self._cover_label, alignment=Qt.AlignHCenter)
         cover_layout.addWidget(self._format_label)
@@ -102,7 +103,7 @@ class TagEditor(QWidget):
         note = QLabel("I file sul PC sono in sola lettura: le modifiche restano in sospeso e valgono per le copie "
                       "inviate all'iPhone (ed esportate).")
         note.setWordWrap(True)
-        note.setStyleSheet("color: gray")
+        note.setStyleSheet(f"color: {note_color()}")
         # spenta di serie, e di nuovo spenta dopo ogni salvataggio: l'iPhone cambia solo se lo chiedi
         # una casella non va a capo: il testo resta corto, la spiegazione è nel suggerimento e nella nota sotto
         self.also_phone = QCheckBox("Anche sull'iPhone (va in attesa)")

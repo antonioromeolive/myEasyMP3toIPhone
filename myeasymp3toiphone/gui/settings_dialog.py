@@ -29,7 +29,7 @@ from ..config import (
     variable_in,
 )
 from ..overlay import path_key
-from .theme import mark_danger
+from .theme import error_color, mark_danger, note_color, ok_color
 
 NO_AI = "(nessuna: solo le regole)"
 VARIABLE_TIP = ("$NOME legge il valore dalla variabile d'ambiente NOME: si salva solo il nome. La variabile si imposta "
@@ -93,7 +93,7 @@ class SettingsDialog(QDialog):
         remove = QPushButton("Togli quelli selezionati")
         remove.clicked.connect(self._remove_accepted)
         self.c_empty = QLabel("Nessun album segnato.")
-        self.c_empty.setStyleSheet("color: gray")
+        self.c_empty.setStyleSheet(f"color: {note_color()}")
         self.c_empty.setVisible(self.c_accepted.topLevelItemCount() == 0)
         row = QHBoxLayout()
         row.addWidget(remove)
@@ -158,7 +158,7 @@ class SettingsDialog(QDialog):
         row.addLayout(buttons)
         self.f_open_note = QLabel()
         self.f_open_note.setWordWrap(True)
-        self.f_open_note.setStyleSheet("color: gray")
+        self.f_open_note.setStyleSheet(f"color: {note_color()}")
         title = QLabel(f"<b>Cartelle della musica su {computer_name()}</b>")
         intro = QLabel("La scheda PC le mostra insieme (<i>La mia musica</i>, Ctrl+L) e <i>Associa sorgenti</i> cerca in "
                        "tutte. L'ordine conta: tra due copie dello stesso brano vince quella più in alto (le "
@@ -171,7 +171,7 @@ class SettingsDialog(QDialog):
         other_label = QLabel(("Altri computer (si vedono, non si usano qui):\n" + "\n".join(others)) if others else
                              "Altri computer: nessuno.")
         other_label.setWordWrap(True)
-        other_label.setStyleSheet("color: gray")
+        other_label.setStyleSheet(f"color: {note_color()}")
         layout = QVBoxLayout()
         layout.addWidget(title)
         layout.addWidget(intro)
@@ -409,7 +409,7 @@ class SettingsDialog(QDialog):
                       "degli album (artisti, titoli, numeri di traccia, nomi delle cartelle) e propone altri problemi e "
                       "le correzioni. Con un'AI nel cloud questi dati escono dal computer; con Ollama restano qui.")
         note.setWordWrap(True)
-        note.setStyleSheet("color: gray")
+        note.setStyleSheet(f"color: {note_color()}")
         form = QFormLayout()
         form.addRow("AI della scansione", self.g_scan_profile)
         form.addRow("Lingua dell'interfaccia", self.g_language)
@@ -452,13 +452,13 @@ class SettingsDialog(QDialog):
         found = find_tagscan(self.g_tagscan.text())
         if found is not None:
             self.g_tagscan_state.setText(tr(f"✔ trovato: {found}"))
-            self.g_tagscan_state.setStyleSheet("color: #2e8b57")
+            self.g_tagscan_state.setStyleSheet(f"color: {ok_color()}")
         elif self.g_tagscan.text().strip():
             self.g_tagscan_state.setText(tr("✖ non trovato: scegli il file Tagscan.exe"))
-            self.g_tagscan_state.setStyleSheet("color: #c0392b")
+            self.g_tagscan_state.setStyleSheet(f"color: {error_color()}")
         else:
             self.g_tagscan_state.setText(tr("✖ TagScanner non è in Programmi: installalo o scegli il file Tagscan.exe"))
-            self.g_tagscan_state.setStyleSheet("color: #c0392b")
+            self.g_tagscan_state.setStyleSheet(f"color: {error_color()}")
 
     def _build_ringtones_tab(self) -> QWidget:
         """La cartella delle suonerie e ffmpeg (che l'utente installa da sé: il programma non lo contiene)."""
@@ -486,7 +486,7 @@ class SettingsDialog(QDialog):
                       "programma non contiene: installalo tu (per esempio <i>winget install ffmpeg</i>). Le suonerie "
                       "si vedono e si inviano all'iPhone dalla scheda Suonerie.")
         note.setWordWrap(True)
-        note.setStyleSheet("color: gray")
+        note.setStyleSheet(f"color: {note_color()}")
         form = QFormLayout()
         form.addRow("Cartella delle suonerie", folder_row)
         form.addRow("ffmpeg", ffmpeg_row)
@@ -513,13 +513,13 @@ class SettingsDialog(QDialog):
         found = ringtones.find_ffmpeg(self.r_ffmpeg.text())
         if found is not None:
             self.r_ffmpeg_state.setText(tr(f"✔ trovato: {found}"))
-            self.r_ffmpeg_state.setStyleSheet("color: #2e8b57")
+            self.r_ffmpeg_state.setStyleSheet(f"color: {ok_color()}")
         elif self.r_ffmpeg.text().strip():
             self.r_ffmpeg_state.setText(tr("✖ non trovato: scegli il file ffmpeg.exe"))
-            self.r_ffmpeg_state.setStyleSheet("color: #c0392b")
+            self.r_ffmpeg_state.setStyleSheet(f"color: {error_color()}")
         else:
             self.r_ffmpeg_state.setText(tr("✖ ffmpeg non è nel PATH: installalo o scegli il file ffmpeg.exe"))
-            self.r_ffmpeg_state.setStyleSheet("color: #c0392b")
+            self.r_ffmpeg_state.setStyleSheet(f"color: {error_color()}")
 
     def _fill_scan_profiles(self) -> None:
         chosen = self.g_scan_profile.currentText() or self.settings.scan_profile
@@ -617,7 +617,7 @@ class SettingsDialog(QDialog):
         self.test_button.clicked.connect(self._test)
         self.hint = QLabel()
         self.hint.setWordWrap(True)
-        self.hint.setStyleSheet("color: gray")
+        self.hint.setStyleSheet(f"color: {note_color()}")
 
         form = QFormLayout()
         form.addRow("Nome", self.f_name)

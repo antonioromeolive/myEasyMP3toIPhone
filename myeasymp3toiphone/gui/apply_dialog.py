@@ -121,6 +121,15 @@ def describe(job) -> tuple:
     return result
 
 
+def becomes_replace(job) -> bool:
+    """Un Usa i tag da PC a iPhone che ad Applica diventa Ricopia: artista o artista dell'album diversi, o un titolo,
+    album o genere da svuotare (la stessa regola di phone_actions.plan_updates, che decide davvero)."""
+    from ..phone_actions import plan_updates
+    _edits, replacements = plan_updates([(job.phone, job.track)])
+    result = bool(replacements)
+    return result
+
+
 def _describe_track(job, compared_fields, changed_fields) -> tuple:
     if job.phone is not None:
         tags = job.phone.tags
@@ -137,6 +146,8 @@ def _describe_track(job, compared_fields, changed_fields) -> tuple:
         for field_name in changed_fields(job.track.tags, tags):
             fields.append(tr(labels.get(field_name, field_name)))
         detail = tr(f"tag diversi: {', '.join(fields)}") if fields else tags.album
+        if job.action == UPDATE and job.phone is not None and becomes_replace(job):
+            detail += " · " + tr("diventa Ricopia: perde ascolti e playlist")
     elif job.action == EDIT:
         changes = []
         for field_name, value in job.values.items():
@@ -245,6 +256,7 @@ class ApplyDialog(QDialog):
                     row.setToolTip(0, name)
                     row.setToolTip(1, detail)
                     row.setToolTip(2, tr("Togli questa azione: non parte"))
+                    row.setData(2, Qt.AccessibleTextRole, tr("Togli questa azione"))   # non "✕" allo screen reader
                     row.setData(2, Qt.UserRole, [key])
                     row.setForeground(2, QBrush(REMOVE_COLOR))
                     row.setTextAlignment(2, Qt.AlignCenter)

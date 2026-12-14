@@ -7,6 +7,82 @@
 controlla. I testi tecnici restano uguali."""
 
 CATALOG = {
+    "Togli questa azione": "Remove this action",
+    "Chiudi l'editor dei tag": "Close the tag editor",
+    "Sull'iPhone, con gli stessi tag": "On the iPhone, with the same tags",
+    "Sull'iPhone, con tag diversi": "On the iPhone, with different tags",
+    "Non è sull'iPhone": "Not on the iPhone",
+    "Sull'iPhone c'è un brano con gli stessi tag, non associato a questo file: da rivedere":
+        "The iPhone has a track with the same tags, not linked to this file: to review",
+    "In attesa: copia da PC a iPhone": "Pending: copy from PC to iPhone",
+    "In attesa: eliminazione dall'iPhone": "Pending: delete from the iPhone",
+    "In attesa: aggiornamento dei tag": "Pending: tag update",
+    "In attesa: Ricopia": "Pending: Copy again",
+    "In attesa: Ricopia dell'album intero": "Pending: Copy the whole album again",
+    "Sul PC: la sorgente, con gli stessi tag": "On the PC: the source, with the same tags",
+    "Sul PC: la sorgente, con tag diversi": "On the PC: the source, with different tags",
+    "Sul PC: un file probabile, da rivedere": "On the PC: a likely file, to review",
+    "Sul PC: la sorgente non c'è più": "On the PC: the source is gone",
+    "Non trovato sul PC": "Not found on the PC",
+    "nella cartella c'è già un file diverso con lo stesso nome: {0}":
+        "the folder already has a different file with the same name: {0}",
+    "operazione annullata prima di salvarlo nella cartella": "operation cancelled before saving it in the folder",
+    "operazione annullata prima di scaricarlo": "operation cancelled before downloading it",
+    "Dall'iPhone: {0} scelti, {1} scaricati.": "From the iPhone: {0} chosen, {1} downloaded.",
+    "Nella cartella {0}:": "In the folder {0}:",
+    "• salvati come file nuovi: {0}": "• saved as new files: {0}",
+    "• già presenti, con lo stesso audio (non riscritti): {0}":
+        "• already there, with the same audio (not rewritten): {0}",
+    "• non salvati: {0}": "• not saved: {0}",
+    "Associati ai file salvati (sorgente): {0}": "Linked to the saved files (source): {0}",
+    "Non scaricati dall'iPhone:": "Not downloaded from the iPhone:",
+    "Non salvati nella cartella:": "Not saved in the folder:",
+    "Operazione annullata.": "Operation cancelled.",
+    "I brani scelti sono in {0} album diversi sull'iPhone: la spunta Compilation non li riunisce, l'app Musica li "
+    "lascia divisi.":
+        "The chosen tracks are in {0} different albums on the iPhone: the Compilation tick does not merge them, the "
+        "Music app keeps them apart.",
+    "Da qui cambia solo la spunta dei brani (in attesa, parte con Applica): l'album può non comparire tra le "
+    "Compilation dell'app Musica.":
+        "From here only the tracks' tick changes (pending, it starts with Apply): the album may not appear among the "
+        "Compilations of the Music app.",
+    "Per riunire l'album e vederlo tra le Compilation: nella scheda PC metti Compilation e l'artista dell'album "
+    "\"{0}\", poi Ricopia da PC a iPhone (i brani perdono ascolti e playlist).":
+        "To merge the album and see it among the Compilations: in the PC tab set Compilation and the album artist "
+        "\"{0}\", then Copy again from PC to iPhone (the tracks lose play counts and playlists).",
+    "Compilation: da qui cambia solo la spunta dei brani. Un album che l'app Musica ha già diviso (un album per "
+    "artista) non si riunisce, e l'album può non comparire tra le Compilation. Per riunirlo: nella scheda PC "
+    "Compilation e artista dell'album \"Artisti Vari\", poi Ricopia da PC a iPhone.":
+        "Compilation: from here only the tracks' tick changes. An album the Music app has already split (one album "
+        "per artist) is not merged, and the album may not appear among the Compilations. To merge it: in the PC tab "
+        "Compilation and album artist \"Artisti Vari\", then Copy again from PC to iPhone.",
+    "Tutte le compilation": "All compilations",
+    "Cerca in tutti": "Search everything",
+    "Toglie la scelta negli elenchi Artisti e Album: la ricerca vale per tutta la musica":
+        "Clears the choice in the Artists and Albums lists: the search covers all the music",
+    "Cerchi solo in «{0}»: la ricerca trova un altro brano fuori dalla scelta":
+        "You are searching only in «{0}»: the search finds one more track outside the choice",
+    "Cerchi solo in «{0}»: la ricerca trova altri {1} brani fuori dalla scelta":
+        "You are searching only in «{0}»: the search finds {1} more tracks outside the choice",
+    "diventa Ricopia: perde ascolti e playlist": "becomes Copy again: it loses play counts and playlists",
+    "Anche sull'iPhone": "Also on the iPhone",
+    "• {0}: il file non si legge": "• {0}: the file cannot be read",
+    "• {0}: la musica dell'iPhone non è ancora letta: connetti l'iPhone e riprova":
+        "• {0}: the iPhone's music has not been read yet: connect the iPhone and try again",
+    "• {0}: non sono sull'iPhone: per mandarli usa Copia da PC a iPhone":
+        "• {0}: they are not on the iPhone: to send them use Copy from PC to iPhone",
+    "• {0}: sono abbinati solo per i tag: prima associa la sorgente (scheda iPhone, tasto destro)":
+        "• {0}: they are matched by tags only: link the source first (iPhone tab, right click)",
+    "• {0}: sull'iPhone non li ha messi un computer: da qui non si cambiano":
+        "• {0}: they were not put on the iPhone by a computer: they cannot be changed from here",
+    "• {0}: sull'iPhone hanno già questi tag: niente da cambiare":
+        "• {0}: they already have these tags on the iPhone: nothing to change",
+    "In attesa per l'iPhone (partono con Applica): {0}.": "Pending for the iPhone (they start with Apply): {0}.",
+    "Non in attesa: {0}.": "Not pending: {0}.",
+    "Nessun brano è andato in attesa per l'iPhone: l'iPhone resta com'è.":
+        "No track was queued for the iPhone: the iPhone stays as it is.",
+    "Le modifiche dei tag sono salvate; i file sul PC non cambiano.":
+        "The tag changes are saved; the files on the PC do not change.",
     "File da spostare nel Cestino": "Files to move to the Recycle Bin",
     "Solo in questa copia": "Only in this copy",
     "controlla sotto quali brani richiedono Ricopia": "check below which tracks need to be copied again",
@@ -357,8 +433,8 @@ CATALOG = {
         "{0} tracks already had their source.",
     "{0} brani acquistati o scaricati sul telefono: non hanno una sorgente.":
         "{0} tracks bought or downloaded on the phone: they have no source.",
-    "<span style='color:#c33'>AI non riuscita: {0}</span>":
-        "<span style='color:#c33'>AI failed: {0}</span>",
+    "<span style='color:{0}'>AI non riuscita: {1}</span>":
+        "<span style='color:{0}'>AI failed: {1}</span>",
     "Associa sorgenti: i file del PC dei brani dell'iPhone":
         "Link sources: the PC files of the iPhone tracks",
     "Brano sull'iPhone":
@@ -745,10 +821,6 @@ CATALOG = {
         "Where to save the tracks (in Artist/Album folders)",
     "Salvataggio dall'iPhone":
         "Saving from the iPhone",
-    "Copiati dall'iPhone: {0}\nNella cartella {1}: {2}\nAssociati ai file salvati (sorgente): {3}":
-        "Copied from the iPhone: {0}\nIn the folder {1}: {2}\nLinked to the saved files (source): {3}",
-    "\n\nNon copiati:\n":
-        "\n\nNot copied:\n",
     "\n\nOperazione annullata.":
         "\n\nOperation cancelled.",
     "danger":
@@ -985,8 +1057,8 @@ CATALOG = {
         " — AI analysis with {0}",
     " — <b>controllo interrotto: risultati parziali</b>":
         " — <b>check interrupted: partial results</b>",
-    "<br><span style='color:#c33'>Errore AI: {0}</span>":
-        "<br><span style='color:#c33'>AI error: {0}</span>",
+    "<br><span style='color:{0}'>Errore AI: {1}</span>":
+        "<br><span style='color:{0}'>AI error: {1}</span>",
     "Problema":
         "Problem",
     "Gravità":
@@ -1199,6 +1271,8 @@ CATALOG = {
         "rgba(128, 128, 128, 0.22)",
     "rgba(128, 128, 128, 0.95)":
         "rgba(128, 128, 128, 0.95)",
+    "rgba(128, 128, 128, 0.90)":
+        "rgba(128, 128, 128, 0.90)",
     "rgba(128, 128, 128, 0.35)":
         "rgba(128, 128, 128, 0.35)",
     "Fusion":
@@ -1817,8 +1891,6 @@ CATALOG = {
         "Problems fixed here (with the boxes) and problems to sort out by hand (What to do, in the details below)",
     "automatica ({0})":
         "automatic ({0})",
-    "a mano":
-        "by hand",
     "si corregge nell'altro album":
         "fixed in the other album",
     "nell'altro album":
@@ -1832,11 +1904,10 @@ CATALOG = {
         "<p>Select an album or a problem to see its details and what to do.</p><p><b>Automatic fix</b> (green): "
         "the problem has rows with a box; leave on the ones you want and press <i>Apply the chosen fixes</i>. <b>By "
         "hand</b> (orange): the program does not fix it by itself; <i>What to do</i> says how.</p>",
-    "<p style='color:#1e8c3c'><b>Si correggono qui</b>: lascia accese le caselle delle righe che vuoi e premi <i>Applica le correzioni scelte</i>.</p><ul>{0}</ul>":
-        "<p style='color:#1e8c3c'><b>Fixed here</b>: leave on the boxes of the rows you want and press <i>Apply the "
-        "chosen fixes</i>.</p><ul>{0}</ul>",
-    "<p style='color:#d28200'><b>Da fare a mano</b> (nessuna correzione automatica):</p><ul>{0}</ul>":
-        "<p style='color:#d28200'><b>To do by hand</b> (no automatic fix):</p><ul>{0}</ul>",
+    "<p style='color:{0}'><b>Si correggono qui</b>: lascia accese le caselle delle righe che vuoi e premi <i>Applica le correzioni scelte</i>.</p><ul>{1}</ul>":
+        "<p style='color:{0}'><b>Fixed here</b>: leave on the boxes of the rows you want and press <i>Apply the chosen fixes</i>.</p><ul>{1}</ul>",
+    "<p style='color:{0}'><b>Da fare a mano</b> (nessuna correzione automatica):</p><ul>{1}</ul>":
+        "<p style='color:{0}'><b>To do by hand</b> (no automatic fix):</p><ul>{1}</ul>",
     "AI disattivata dopo {0} errori di fila (si può cambiare nel profilo AI: Errori di fila prima di smettere)":
         "AI turned off after {0} errors in a row (it can be changed in the AI profile: Errors in a row before "
         "stopping)",
@@ -1856,9 +1927,8 @@ CATALOG = {
         "check (and the ones already applied)",
     "Ferma la Verifica online (e l'Analisi AI che verrebbe dopo): le regole vanno comunque fino in fondo":
         "Stops the Online check (and the AI analysis that would come after): the rules still run to the end",
-    "<b style='color:#d28200'>Analisi AI in corso, in background:</b> i suoi risultati si aggiungono man mano. Intanto puoi già applicare le correzioni.<br>":
-        "<b style='color:#d28200'>AI analysis running in the background:</b> its results are added as they arrive. "
-        "Meanwhile you can already apply the fixes.<br>",
+    "<b style='color:{0}'>Analisi AI in corso, in background:</b> i suoi risultati si aggiungono man mano. Intanto puoi già applicare le correzioni.<br>":
+        "<b style='color:{0}'>AI analysis running in the background:</b> its results are added as they arrive. Meanwhile you can already apply the fixes.<br>",
     "Aspetta la fine dell'operazione in corso (o fermala).":
         "Wait for the end of the operation in progress (or stop it).",
     "Analisi AI fermata: i risultati sono quelli delle regole e della Verifica online":
@@ -1867,12 +1937,12 @@ CATALOG = {
         "Wait for the end of the AI analysis in progress (or stop it).",
     "<b>▶ {0}</b>":
         "<b>▶ {0}</b>",
-    " <span style='color: gray'>({0})</span>":
-        " <span style='color: gray'>({0})</span>",
-    "<span style='color: #1e8c3c'>✔ {0}</span>":
-        "<span style='color: #1e8c3c'>✔ {0}</span>",
-    "<span style='color: gray'>{0}</span>":
-        "<span style='color: gray'>{0}</span>",
+    " <span style='color: {0}'>({1})</span>":
+        " <span style='color: {0}'>({1})</span>",
+    "<span style='color: {0}'>✔ {1}</span>":
+        "<span style='color: {0}'>✔ {1}</span>",
+    "<span style='color: {0}'>{1}</span>":
+        "<span style='color: {0}'>{1}</span>",
     "Ferma il controllo":
         "Stop the check",
     "Ferma l'Analisi AI e la Verifica online: le regole vanno comunque fino in fondo, e i risultati sono come se AI e Verifica online non fossero scelte":
@@ -1880,9 +1950,8 @@ CATALOG = {
         "and Online check had not been chosen",
     "Mi fermo…":
         "Stopping…",
-    "<b style='color:#d28200'>Controllo in corso: i risultati arrivano man mano.</b> Applica le correzioni scelte si può usare alla fine.<br>":
-        "<b style='color:#d28200'>Check in progress: the results arrive as they are found.</b> Apply the chosen "
-        "fixes can be used at the end.<br>",
+    "<b style='color:{0}'>Controllo in corso: i risultati arrivano man mano.</b> Applica le correzioni scelte si può usare alla fine.<br>":
+        "<b style='color:{0}'>Check in progress: the results arrive as they are found.</b> Apply the chosen fixes can be used at the end.<br>",
     "mai":
         "never",
     "In un controllo, dopo tanti errori di fila (nessuna risposta, risposta vuota…) l'AI smette: il resto del controllo va avanti senza, senza aspettare il server. 0 = non smette mai.":
@@ -2144,8 +2213,8 @@ CATALOG = {
         "Fixes saved as pending on {0} PC tracks: the files do not change",
     "Correzione applicata":
         "Fix applied",
-    "Controlla la musica  <span style='color: gray; font-weight: normal'>F6</span>":
-        "Check the music  <span style='color: gray; font-weight: normal'>F6</span>",
+    "Controlla la musica  <span style='color: {0}; font-weight: normal'>F6</span>":
+        "Check the music  <span style='color: {0}; font-weight: normal'>F6</span>",
     "Qui compaiono i risultati del controllo, per album: i problemi, cosa fare e le correzioni da applicare.":
         "The results of the check appear here, by album: the problems, what to do and the fixes to apply.",
     "verifica online: {0} — {1}":
@@ -2435,8 +2504,8 @@ CATALOG = {
         '{0} with the audio fingerprint (certain).',
     "{0} dal nome della cartella, senza leggere l'audio.":
         '{0} from the folder name, without reading the audio.',
-    "<span style='color:#c33'><b>{0}</b> brani non trovati</span> (in rosso): restano <i>senza sorgente</i>, a meno che non scegli tu il file.":
-        "<span style='color:#c33'><b>{0}</b> tracks not found</span> (in red): they stay <i>without a source</i>, unless you choose the file.",
+    "<span style='color:{0}'><b>{1}</b> brani non trovati</span> (in rosso): restano <i>senza sorgente</i>, a meno che non scegli tu il file.":
+        "<span style='color:{0}'><b>{1}</b> tracks not found</span> (in red): they stay <i>without a source</i>, unless you choose the file.",
     'Certezza':
         'Certainty',
     'Per la riga selezionata: scegli tu il file del PC (anche per un brano non trovato)':
@@ -3291,8 +3360,8 @@ CATALOG = {
         'constant',
     'variabile':
         'variable',
-    'media':
-        'average',
+    'media (ABR)':
+        'average (ABR)',
     'ALAC':
         'ALAC',
     'AAC':
@@ -4219,8 +4288,8 @@ CATALOG = {
         " The file names instead have a different number for each track (\"05 - …\"): the fix writes that as the track number.",
     "Numero di traccia dal nome del file":
         "Track number from the file name",
-    "<br><span style='color: gray'>{0} album non trovati nei cataloghi online: non sono problemi, l'elenco è nel rapporto (Apri il rapporto).</span>":
-        "<br><span style='color: gray'>{0} albums not found in the online catalogs: they are not problems, the list is in the report (Open the report).</span>",
+    "<br><span style='color: {0}'>{1} album non trovati nei cataloghi online: non sono problemi, l'elenco è nel rapporto (Apri il rapporto).</span>":
+        "<br><span style='color: {0}'>{1} albums not found in the online catalogs: they are not problems, the list is in the report (Open the report).</span>",
     "Verifica online: {0} album non trovati nei cataloghi (non sono problemi)":
         "Online check: {0} albums not found in the catalogs (they are not problems)",
     "copia dell'album in qualità peggiore":

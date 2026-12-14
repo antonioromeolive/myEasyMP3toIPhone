@@ -646,6 +646,100 @@ def test_only_linked_tracks_are_updated_from_the_pc(tmp_path):
         app.processEvents()
 
 
+def test_also_on_the_iphone_says_why_nothing_was_queued(tmp_path, monkeypatch):
+    """Anche sull'iPhone (editor della scheda PC) quando nessun brano va in attesa: non tace, dice per ogni brano
+    perché (già con questi tag, abbinato solo per i tag, non sull'iPhone). Con tutti in attesa non chiede niente."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    from myeasymp3toiphone import provenance
+    from myeasymp3toiphone.gui import main_window
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    from myeasymp3toiphone.pending import UPDATE
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    try:
+        linked = _pc("Canzone A", "Artista Uno", "Album Primo", year="1991")
+        by_tags = _pc("Canzone B", "Artista Uno", "Album Primo", year="1991")
+        absent = _pc("Canzone C", "Artista Uno", "Album Primo", year="1991")
+        window.tracks = [linked, by_tags, absent]
+        window._rebuild_views()
+        phone = [_phone(1, "Canzone A", "Artista Uno", "Album Primo", year="1990"),
+                 _phone(2, "Canzone B", "Artista Uno", "Album Primo", year="1990")]
+        phone[0].sync_id = 11
+        phone[1].sync_id = 22
+        window.set_phone_tracks(phone, "iPhone di prova")
+        registry = provenance.Registry()
+        registry.record(provenance.Link(sync_id=11, pc=provenance.computer_name(), path=str(linked.path)))
+        window.set_registry(registry)
+        shown = []
+        monkeypatch.setattr(QMessageBox, "information", lambda parent, title, text: shown.append((title, text)))
+        monkeypatch.setattr(window.editor, "editable", lambda tracks: True)
+        monkeypatch.setattr(window.editor, "targets", lambda: [linked, by_tags, absent])
+        window.editor.also_phone.setChecked(True)
+        window._apply_tag_changes({"year": "1990"}, None)          # sull'iPhone il brano associato ha già il 1990
+        assert not window.pending.get(linked.path) and not window.editor.also_phone.isChecked()
+        title, text = shown[0]
+        assert title == "Anche sull'iPhone" and text.startswith("Nessun brano è andato in attesa")
+        assert main_window.skip_line(main_window.SKIP_SAME, 1) in text
+        assert main_window.skip_line(main_window.SKIP_BY_TAGS, 1) in text
+        assert main_window.skip_line(main_window.SKIP_ABSENT, 1) in text
+        shown.clear()
+        monkeypatch.setattr(window.editor, "targets", lambda: [linked])
+        window.editor.also_phone.setChecked(True)
+        window._apply_tag_changes({"year": "2001"}, None)          # ora è diverso: va in attesa, nessuna finestra
+        assert window.pending.get(linked.path) == UPDATE and shown == []
+    finally:
+        window.close()
+        app.processEvents()
+
+
+def test_compilation_from_the_iphone_tab_says_it_does_not_merge_albums(monkeypatch):
+    """Compilation dalla scheda iPhone (prove del 26/11/2026): va in attesa, ma non riunisce un album che l'app
+    Musica ha diviso in un album per artista; lo si dice, con la strada giusta (scheda PC, Ricopia)."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    from myeasymp3toiphone.gui.iphone_panel import compilation_note
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    from myeasymp3toiphone.pending import EDIT
+    split = []
+    for pid, artist in enumerate(["Cantante Uno", "Cantante Due", "Cantante Tre"], start=1):
+        item = _phone(pid, f"Brano {pid}", artist, "Raccolta Finta")
+        item.sync_id = 100 + pid
+        item.album_sync_id = 200 + pid                           # un album per cantante
+        split.append(item)
+    assert compilation_note(split).startswith("I brani scelti sono in 3 album diversi sull'iPhone")
+    assert "Ricopia da PC a iPhone" in compilation_note(split)
+    for item in split:
+        item.album_sync_id = 200
+    assert not compilation_note(split).startswith("I brani scelti")   # un album solo: solo la spunta e la strada
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    try:
+        window.set_phone_tracks(split, "iPhone di prova")
+        shown = []
+        monkeypatch.setattr(QMessageBox, "information", lambda parent, title, text: shown.append(title))
+        window.iphone_panel._queue_tag_edit(split, {"compilation": True}, False)
+        assert window.pending.get_phone(split[0].pid, include_edit=True) == EDIT and shown == ["Compilation"]
+        window.iphone_panel._queue_tag_edit(split, {"year": 1999}, False)      # un altro campo: niente avviso
+        assert shown == ["Compilation"]
+    finally:
+        window.close()
+        app.processEvents()
+
+
+def test_apply_row_says_when_use_tags_becomes_copy_again():
+    """Nella finestra di Applica, un Usa i tag da PC a iPhone che cambia l'artista diventa Ricopia: lo dice già la
+    riga; con solo l'anno no."""
+    from myeasymp3toiphone.gui.apply_dialog import describe
+    from myeasymp3toiphone.pending import UPDATE, Job
+    phone = _phone(1, "Canzone A", "Artista Uno", "Album Primo", year="1990")
+    phone.sync_id = 11
+    year_only = Job("a", UPDATE, _pc("Canzone A", "Artista Uno", "Album Primo", year="1991"), phone)
+    artist = Job("b", UPDATE, _pc("Canzone A", "Artista Due", "Album Primo", year="1990"), phone)
+    assert "Ricopia" not in describe(year_only)[1]
+    assert describe(artist)[1].endswith("· diventa Ricopia: perde ascolti e playlist")
+
+
 def test_red_proposal_from_folder_name_without_whole_album(tmp_path):
     """Un brano che l'album intero non trova (l'altro brano dell'album sull'iPhone non è sul PC) ha comunque la
     proposta in rosso dal nome della cartella."""

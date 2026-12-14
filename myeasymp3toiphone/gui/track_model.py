@@ -15,7 +15,7 @@ from PySide6.QtGui import QBrush, QColor, QFont
 
 from ..library import album_folder, short_folder, track_sort_key
 from ..i18n import tr
-from ..pending import wanted
+from ..pending import ALBUM, DELETE, REMOVE, REPLACE, SEND, UPDATE, wanted
 from ..phone_library import DEVICE_ABSENT, DEVICE_SAME, DEVICE_STALE
 from .theme import album_band, album_bands
 
@@ -33,6 +33,14 @@ ERROR_COLOR = QColor(200, 40, 40)
 EDITED_COLOR = QColor(60, 130, 230)
 DIFFERENT_COLOR = QColor(230, 180, 0)    # il file è la sorgente di un brano dell'iPhone, ma i tag sono diversi
 STRAY_COLOR = QColor(205, 70, 195)       # il brano sta fuori dalla cartella del resto del suo album
+# la colonna iPhone a parole, per lo screen reader (Assistente vocale): i segni e i colori non bastano, e ⟳ vuol dire
+# "tag diversi" in arancione ma "in attesa" in blu
+DEVICE_WORDS = {DEVICE_SAME: "Sull'iPhone, con gli stessi tag", DEVICE_STALE: "Sull'iPhone, con tag diversi",
+                DEVICE_ABSENT: "Non è sull'iPhone"}
+PROBABLE_WORDS = "Sull'iPhone c'è un brano con gli stessi tag, non associato a questo file: da rivedere"
+PENDING_WORDS = {SEND: "In attesa: copia da PC a iPhone", REMOVE: "In attesa: eliminazione dall'iPhone",
+                 DELETE: "In attesa: eliminazione dall'iPhone", UPDATE: "In attesa: aggiornamento dei tag",
+                 REPLACE: "In attesa: Ricopia", ALBUM: "In attesa: Ricopia dell'album intero"}
 
 
 def format_length(seconds: float) -> str:
@@ -174,6 +182,24 @@ class TrackTableModel(QAbstractTableModel):
                 result = QBrush(color) if color is not None else None
         return result
 
+    def _device_words(self, track) -> str:
+        """La cella della colonna iPhone a parole (Qt.AccessibleTextRole): l'azione in attesa, poi lo stato."""
+        status, _phone_track, linked = self.owner.device_state(track)
+        if track.error or not self.owner.phone_known():
+            state = ""
+        elif status != DEVICE_ABSENT and not linked:
+            state = tr(PROBABLE_WORDS)
+        else:
+            state = tr(DEVICE_WORDS[status])
+        action = self._action(track)
+        if action and state:
+            result = tr(PENDING_WORDS.get(action, action)) + ". " + state
+        elif action:
+            result = tr(PENDING_WORDS.get(action, action))
+        else:
+            result = state
+        return result
+
     def _linked_but_different(self, track) -> bool:
         """Il file è la sorgente certa di un brano dell'iPhone (registro) e i tag sono diversi (⟳)."""
         result = False
@@ -227,6 +253,8 @@ class TrackTableModel(QAbstractTableModel):
             elif role == Qt.CheckStateRole and column == COL_DEVICE and self.owner.phone_known() and not track.error:
                 status = self.owner.device_state(track)[0]
                 result = Qt.Checked if wanted(status, self._action(track)) else Qt.Unchecked
+            elif role == Qt.AccessibleTextRole and column == COL_DEVICE:
+                result = self._device_words(track)
             elif role == Qt.BackgroundRole:
                 result = self._background(index.row(), track)
         return result

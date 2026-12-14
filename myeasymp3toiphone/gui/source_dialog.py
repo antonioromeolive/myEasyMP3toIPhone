@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 from .. import provenance
 from ..i18n import tr
 from ..tags import AUDIO_EXTENSIONS
+from .theme import note_color
 
 HOW_TEXT = {provenance.HOW_RULES: "regole", provenance.HOW_AI: "AI", provenance.HOW_FINGERPRINT: "impronta",
             provenance.HOW_MANUAL: "a mano", provenance.HOW_SENT: "inviato", provenance.HOW_SAVED: "salvato"}
@@ -44,7 +45,7 @@ def _phone_text(item) -> str:
 def _note_label() -> QLabel:
     result = QLabel(NOTE)
     result.setWordWrap(True)
-    result.setStyleSheet("color: gray")
+    result.setStyleSheet(f"color: {note_color()}")
     return result
 
 

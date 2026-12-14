@@ -33,6 +33,7 @@ from ..tags import OLD_TAG_NAMES
 from .file_actions import add_file_entries
 from .pc_write import offer_pc_write, shown_value
 from .widgets import TrashDialog
+from .theme import error_color, note_color, ok_color, warn_color
 
 COLUMNS = ["Album, problema, brano", "Correzione", "Dove", "Campo", "Ora", "Diventa", "Gravità", "Origine"]
 COL_NAME, COL_FIX, COL_SIDE, COL_FIELD, COL_OLD, COL_NEW, COL_SEVERITY, COL_ORIGIN = range(len(COLUMNS))
@@ -236,7 +237,7 @@ def _albums_text(keys: list) -> str:
 def _gray(text: str) -> QLabel:
     label = QLabel(text)
     label.setWordWrap(True)
-    label.setStyleSheet("color: gray")
+    label.setStyleSheet(f"color: {note_color()}")
     return label
 
 
@@ -345,15 +346,15 @@ class CheckResultsView(QWidget):
             text += (f" e {information} informazioni (in grigio: album incompleti, dettagli che sull'iPhone non "
                      "cambiano niente; le loro correzioni partono spente)")
         if self.live:
-            text = ("<b style='color:#d28200'>Controllo in corso: i risultati arrivano man mano.</b> Applica le "
+            text = (f"<b style='color:{warn_color()}'>Controllo in corso: i risultati arrivano man mano.</b> Applica le "
                     "correzioni scelte si può usare alla fine.<br>") + text
         elif self.ai_running:
-            text = ("<b style='color:#d28200'>Analisi AI in corso, in background:</b> i suoi risultati si aggiungono "
+            text = (f"<b style='color:{warn_color()}'>Analisi AI in corso, in background:</b> i suoi risultati si aggiungono "
                     "man mano. Intanto puoi già applicare le correzioni.<br>") + text
         if report.ai_profile:
             text += f" — analisi AI con {escape(report.ai_profile)}"
         if report.online_notes:
-            text += (f"<br><span style='color: gray'>{len(report.online_notes)} album non trovati nei cataloghi "
+            text += (f"<br><span style='color: {note_color()}'>{len(report.online_notes)} album non trovati nei cataloghi "
                      "online: non sono problemi, l'elenco è nel rapporto (Apri il rapporto).</span>")
         if report.cancelled:
             text += " — <b>controllo interrotto: risultati parziali</b>"
@@ -364,7 +365,7 @@ class CheckResultsView(QWidget):
             text += (f"<br><b>Annullati: {escape(', '.join(names))}</b> — i risultati sono quelli senza "
                      "(tasto destro sugli album: Controlla con l'AI, Controlla online)")
         for error in report.ai_errors[:3]:
-            text += f"<br><span style='color:#c33'>Errore AI: {escape(error)}</span>"
+            text += f"<br><span style='color:{error_color()}'>Errore AI: {escape(error)}</span>"
         self.header.setText(text)
 
     def _problem_count(self) -> int:
@@ -890,10 +891,10 @@ class CheckResultsView(QWidget):
                 manual += line
         html = f"<h3>{escape(entry.title)}</h3><p>{escape(tr(SIDE_LABELS.get(entry.side, '')))}</p>"
         if automatic:
-            html += ("<p style='color:#1e8c3c'><b>Si correggono qui</b>: lascia accese le caselle delle righe che vuoi "
+            html += (f"<p style='color:{ok_color()}'><b>Si correggono qui</b>: lascia accese le caselle delle righe che vuoi "
                      f"e premi <i>Applica le correzioni scelte</i>.</p><ul>{automatic}</ul>")
         if manual:
-            html += (f"<p style='color:#d28200'><b>Da fare a mano</b> (nessuna correzione automatica):</p>"
+            html += (f"<p style='color:{warn_color()}'><b>Da fare a mano</b> (nessuna correzione automatica):</p>"
                      f"<ul>{manual}</ul>")
         if elsewhere:
             html += ("<p style='color:gray'><b>Si correggono nell'altro album</b> (qui c'è già la forma giusta, niente "

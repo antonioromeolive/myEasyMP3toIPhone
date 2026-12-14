@@ -55,6 +55,7 @@ from .scan_dialog import ScanLauncher
 from .settings_dialog import SettingsDialog
 from .tag_editor import TagEditor
 from .icons import icon
+from .theme import ok_color
 from .track_model import COL_DEVICE, COL_TITLE, COLUMNS, TrackTableModel
 from .worker import BackgroundJob, TaskRunner, waiting
 
@@ -66,6 +67,14 @@ FORMATS = (("Tutti i formati", None), ("MP3", (".mp3",)), ("FLAC", (".flac",)), 
 DEVICE_TIP = {DEVICE_SAME: "Nell'app Musica dell'iPhone c'è questo brano, con gli stessi tag",
               DEVICE_STALE: "Nell'app Musica dell'iPhone c'è questo brano, ma con tag diversi:",
               DEVICE_ABSENT: "Non è nell'app Musica dell'iPhone"}
+# "Anche sull'iPhone" dell'editor: perché un brano non è andato in attesa, nell'ordine in cui si dice
+SKIP_ERROR = 1
+SKIP_UNKNOWN = 2
+SKIP_ABSENT = 3
+SKIP_BY_TAGS = 4
+SKIP_OTHER = 5
+SKIP_SAME = 6
+SKIP_ORDER = (SKIP_ERROR, SKIP_UNKNOWN, SKIP_ABSENT, SKIP_BY_TAGS, SKIP_OTHER, SKIP_SAME)
 # le modifiche in attesa (passo 5): segno, colore del segno, tinta della riga; diversi da quelli "fatti"
 FINGERPRINT_SUFFIXES = {".mp3", ".flac", ".m4a", ".m4b", ".mp4"}   # provenance.fingerprint li sa leggere
 FINGERPRINT_BATCH = 200       # impronte per giro: annullare (nuova cartella, uscita) aspetta al massimo un giro
@@ -122,6 +131,24 @@ class WholeAlbum:
     singles: list
     name: str
     removed: int = 0
+
+
+def skip_line(reason: int, count: int) -> str:
+    """Una riga del messaggio di "Anche sull'iPhone": quanti brani non sono andati in attesa per un motivo e perché."""
+    number = songs(count)
+    if reason == SKIP_ERROR:
+        result = f"• {number}: il file non si legge"
+    elif reason == SKIP_UNKNOWN:
+        result = f"• {number}: la musica dell'iPhone non è ancora letta: connetti l'iPhone e riprova"
+    elif reason == SKIP_ABSENT:
+        result = f"• {number}: non sono sull'iPhone: per mandarli usa Copia da PC a iPhone"
+    elif reason == SKIP_BY_TAGS:
+        result = f"• {number}: sono abbinati solo per i tag: prima associa la sorgente (scheda iPhone, tasto destro)"
+    elif reason == SKIP_OTHER:
+        result = f"• {number}: sull'iPhone non li ha messi un computer: da qui non si cambiano"
+    else:
+        result = f"• {number}: sull'iPhone hanno già questi tag: niente da cambiare"
+    return result
 
 
 def _format_length(seconds: float) -> str:
@@ -327,6 +354,7 @@ class MainWindow(QMainWindow):
 
         self.browser = LibraryBrowser()
         self.browser.filter_changed.connect(self._fill_table)
+        self._chips.scopeReset.connect(self._search_everywhere)
         self.browser.phone_state = self._browser_phone_state
         self.browser.phone_toggled.connect(self.set_wanted)
         self.browser.menu_requested.connect(self._browser_menu)
@@ -390,6 +418,7 @@ class MainWindow(QMainWindow):
         editor_title.setObjectName("panelTitle")
         close_editor = QToolButton()
         close_editor.setText("✕")
+        close_editor.setAccessibleName(tr("Chiudi l'editor dei tag"))
         close_editor.setToolTip("Chiude l'editor dei tag: si riapre con Cambia i tag o il tasto E")
         close_editor.clicked.connect(lambda: self._editor_panel.setVisible(False))
         editor_head = QHBoxLayout()
@@ -436,7 +465,7 @@ class MainWindow(QMainWindow):
         self._pending_label.setWordWrap(True)
         self._pending_last = QLabel()
         self._pending_last.setWordWrap(True)
-        self._pending_last.setStyleSheet("color: #2e8b57")
+        self._pending_last.setStyleSheet(f"color: {ok_color()}")
         texts = QVBoxLayout()
         texts.setSpacing(2)
         texts.addWidget(self._pending_label)
@@ -1226,12 +1255,17 @@ class MainWindow(QMainWindow):
         chip = PC_CHIPS[self._chips.currentIndex()][0]
         visible = []
         without_chip = 0                          # quanti si vedrebbero con il filtro Tutti
+        outside = 0                               # quanti la ricerca trova fuori dalla scelta di Artisti e Album
         for track in self.format_tracks():
-            shown = self._passes(track, track_filter)
-            if shown and needle:
+            chosen = self._passes(track, track_filter)
+            shown = chosen
+            if needle:
                 haystack = " ".join([track.title, track.tags.artist, track.tags.album_artist,
                                      track.tags.album]).lower()
-                shown = needle in haystack
+                found = needle in haystack
+                shown = chosen and found
+                if found and not chosen:
+                    outside += 1
             if shown:
                 without_chip += 1
             if shown and chip != "all":
@@ -1239,11 +1273,17 @@ class MainWindow(QMainWindow):
             if shown:
                 visible.append(track)
         self._chips.set_shown(len(visible), without_chip)
+        self._chips.set_outside(self.browser.chosen_text(), outside)
         # lo stesso album in due copie (due cartelle, o FLAC e MP3 nella stessa cartella): prima tutta una copia, poi
         # l'altra, non mescolate
         visible.sort(key=lambda t: (t.album_key[0].lower(), t.album_key[1].lower(), album_folder(t.path).lower(),
                                     t.path.suffix.lower()) + track_sort_key(t))
         return visible
+
+    def _search_everywhere(self) -> None:
+        """Cerca in tutti (nota della ricerca): toglie la scelta di Artisti e Album, la ricerca resta."""
+        self.browser.clear_selection()
+        self._fill_table()
 
     def _fill_table(self, keep_tracks: Optional[set] = None) -> None:
         if keep_tracks is None:
@@ -1354,10 +1394,11 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------------ mettere in attesa
 
-    def queue_files(self, tracks: list, action: str) -> None:
+    def queue_files(self, tracks: list, action: str) -> list:
         """Mette in attesa un'azione per file del PC (Copia, Ricopia, Usa i tag, Elimina dall'iPhone): parte con
         Applica. Usa i tag vale solo per i brani ⟳ associati, Ricopia ed Elimina per quelli con la sorgente certa
-        (registro); un brano abbinato solo per i tag non si tocca: prima si associa la sorgente."""
+        (registro); un brano abbinato solo per i tag non si tocca: prima si associa la sorgente. Restituisce i brani
+        andati in attesa."""
         queued = []
         albums = set()
         for track in tracks:
@@ -1378,6 +1419,46 @@ class MainWindow(QMainWindow):
         else:
             text = f"Appena aggiunti: {songs(len(queued))} {tr(PHRASES[action])}"
         self.pending_changed(text if queued else "")
+        return queued
+
+    def _skip_reason(self, track) -> int:
+        """Perché un brano non è andato in attesa per Usa i tag o Ricopia da PC a iPhone (queue_files)."""
+        status, phone_track, linked = self._device_state(track)
+        if track.error:
+            result = SKIP_ERROR
+        elif self._phone_index is None:
+            result = SKIP_UNKNOWN
+        elif status == DEVICE_ABSENT:
+            result = SKIP_ABSENT
+        elif not linked:
+            result = SKIP_BY_TAGS
+        elif not phone_track.from_computer:
+            result = SKIP_OTHER
+        else:
+            result = SKIP_SAME
+        return result
+
+    def _explain_also_phone(self, tracks: list, queued: list) -> None:
+        """"Anche sull'iPhone" senza tutti i brani in attesa: dice quanti ci sono andati e perché gli altri no,
+        invece di non fare niente in silenzio."""
+        queued_ids = set()
+        for track in queued:
+            queued_ids.add(id(track))
+        counts = {}
+        for track in tracks:
+            if id(track) not in queued_ids:
+                reason = self._skip_reason(track)
+                counts[reason] = counts.get(reason, 0) + 1
+        if queued:
+            lines = [f"In attesa per l'iPhone (partono con Applica): {songs(len(queued))}.",
+                     f"Non in attesa: {songs(len(tracks) - len(queued))}."]
+        else:
+            lines = ["Nessun brano è andato in attesa per l'iPhone: l'iPhone resta com'è."]
+        for reason in SKIP_ORDER:
+            if reason in counts:
+                lines.append(skip_line(reason, counts[reason]))
+        lines.append("Le modifiche dei tag sono salvate; i file sul PC non cambiano.")
+        QMessageBox.information(self, "Anche sull'iPhone", "\n".join(lines))
 
     def queue_lost(self, tracks: list) -> None:
         """Dopo Applica: i brani tolti dall'iPhone per ricopiarli la cui copia nuova non è partita
@@ -2281,7 +2362,9 @@ class MainWindow(QMainWindow):
             self.editor.also_phone.setChecked(False)
             self.apply_tag_changes(pairs, cover)
             if also_phone:
-                self.queue_files(tracks, REPLACE if cover is not None else UPDATE)
+                queued = self.queue_files(tracks, REPLACE if cover is not None else UPDATE)
+                if len(queued) < len(tracks):
+                    self._explain_also_phone(tracks, queued)
 
     def _renumber_selection(self) -> None:
         tracks = self._selected_table_tracks()

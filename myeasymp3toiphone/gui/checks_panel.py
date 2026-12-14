@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QLabel, QSplitter, QVBoxLayout, QWidget
 
 from .check_options import CheckOptions
+from .theme import note_color
 
 
 def _placeholder(text: str) -> QLabel:
@@ -30,7 +31,7 @@ class ChecksPanel(QWidget):
         self.options.start_requested.connect(lambda: window.scan_launcher.run())
         card = QFrame()
         card.setObjectName("checkCard")
-        heading = QLabel("Controlla la musica  <span style='color: gray; font-weight: normal'>F6</span>")
+        heading = QLabel(f"Controlla la musica  <span style='color: {note_color()}; font-weight: normal'>F6</span>")
         heading.setObjectName("cardTitle")
         heading.setTextFormat(Qt.RichText)
         card_layout = QVBoxLayout(card)

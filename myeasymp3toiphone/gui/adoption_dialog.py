@@ -25,6 +25,7 @@ from .. import adoption, provenance
 from ..i18n import tr
 from ..library import load_track
 from .source_dialog import choose_audio_file
+from .theme import error_color, note_color
 
 HOW_TEXT = {provenance.HOW_RULES: "regole", provenance.HOW_AI: "AI", provenance.HOW_FINGERPRINT: "impronta",
             provenance.HOW_FOLDER: "cartella", provenance.HOW_MANUAL: "a mano"}
@@ -100,7 +101,7 @@ class AdoptOptionsDialog(QDialog):
         self.fingerprint_box.setChecked(True)
         print_note = QLabel(print_text)
         print_note.setWordWrap(True)
-        print_note.setStyleSheet("color: gray; margin-left: 22px;")
+        print_note.setStyleSheet(f"color: {note_color()}; margin-left: 22px;")
         self.ai_box = QCheckBox(f"AI per i dubbi ({ai_name})" if ai_name else
                                 "AI per i dubbi (scegli l'AI della scansione in Impostazioni)")
         self.ai_box.setChecked(bool(ai_name))
@@ -118,7 +119,7 @@ class AdoptOptionsDialog(QDialog):
         note = QLabel("Alla fine vedi tutte le proposte, con la loro certezza e le spunte, prima di associare. Un "
                       "brano senza spunta resta com'è; né i brani dell'iPhone né i file del PC cambiano.")
         note.setWordWrap(True)
-        note.setStyleSheet("color: gray")
+        note.setStyleSheet(f"color: {note_color()}")
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.button(QDialogButtonBox.Ok).setText("Cerca")
         buttons.button(QDialogButtonBox.Cancel).setText("Annulla")
@@ -176,7 +177,7 @@ def summary_text(outcome) -> str:
     if outcome.by_folder:
         lines.append(f"{outcome.by_folder} dal nome della cartella, senza leggere l'audio.")
     if outcome.foreign:
-        lines.append(f"<span style='color:#c33'><b>{len(outcome.foreign)}</b> brani non trovati</span> (in rosso): "
+        lines.append(f"<span style='color:{error_color()}'><b>{len(outcome.foreign)}</b> brani non trovati</span> (in rosso): "
                      "restano <i>senza sorgente</i>, a meno che non scegli tu il file.")
     if outcome.already:
         lines.append(f"{outcome.already} brani avevano già la sorgente.")
@@ -184,7 +185,7 @@ def summary_text(outcome) -> str:
         lines.append(f"{outcome.not_from_computer} brani acquistati o scaricati sul telefono: non hanno una "
                      "sorgente.")
     for error in outcome.ai_errors[:2]:
-        lines.append(f"<span style='color:#c33'>AI non riuscita: {error}</span>")
+        lines.append(f"<span style='color:{error_color()}'>AI non riuscita: {error}</span>")
     result = "<br>".join(lines)
     return result
 
@@ -244,7 +245,7 @@ class AdoptionDialog(QDialog):
         note = QLabel("Associare scrive solo il registro della provenienza (sul PC e sull'iPhone): né i brani "
                       "dell'iPhone né i file del PC cambiano. Un brano senza spunta resta com'è.")
         note.setWordWrap(True)
-        note.setStyleSheet("color: gray")
+        note.setStyleSheet(f"color: {note_color()}")
 
         layout = QVBoxLayout(self)
         layout.addWidget(header)

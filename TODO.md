@@ -156,13 +156,21 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
 - [x] **Mostrare tutti i file prima del Cestino.** Per [copie doppie](./myeasymp3toiphone/gui/check_results.py#L687)
   e [suonerie](./myeasymp3toiphone/gui/ringtones_panel.py#L415) sostituire «… e altri N» dopo il quindicesimo file
   con un elenco completo scorrevole e copiabile. Per gli album evidenziare i brani presenti solo nella copia scelta.
-- [ ] **Distinguere le fasi della copia.** Nel [riepilogo da iPhone a PC](./myeasymp3toiphone/gui/iphone_panel.py#L2880)
+- [x] **Distinguere le fasi della copia.** Nel [riepilogo da iPhone a PC](./myeasymp3toiphone/gui/iphone_panel.py#L2880)
   separare *Scaricati*, *Salvati*, *Già presenti* e *Non salvati*. Includere gli errori di sistemazione finale con
   percorso e motivo. Un brano scaricato ma non salvato non deve essere presentato come copiato.
-- [ ] **Rendere gli stati leggibili senza colore o mouse.** Affiancare a ⟳ una descrizione accessibile che distingua
+- [x] **Rendere gli stati leggibili senza colore o mouse.** Affiancare a ⟳ una descrizione accessibile che distingua
   *Tag diversi*, *Aggiornamento in attesa* e *Ricopia in attesa*. Dare un nome accessibile alle ✕. Nel
   [tema](./myeasymp3toiphone/gui/theme.py) il testo bianco sul verde ha contrasto 4,25:1, al passaggio del mouse
   3,10:1: puntare ad almeno 4,5:1 per il testo normale. Provare con tastiera, Assistente vocale e temi chiaro/scuro.
+  **Fatto** (14/12/2026): colonna iPhone (scheda PC) e Sul PC (scheda iPhone) a parole per lo screen reader, con
+  l'azione in attesa; i titoli in corsivo blu della scheda iPhone hanno la descrizione; ✕ di Applica e dell'editor
+  con il loro nome. Contrasto almeno 4,5:1 (`tests/test_accessibility.py`): verde, rosso e blu anche al passaggio
+  del mouse, e le note grigie e i testi verdi, rossi e arancioni con un colore per il tema chiaro e uno per lo scuro
+  (`theme.note_color`, `ok_color`, `error_color`, `warn_color`). **Da provare a mano**: Assistente vocale sulle
+  tabelle e il tema scuro di Windows.
+- Dopo Applica la scheda **resta com'è** (scelta dell'utente del 14/12/2026): niente ritorno automatico su
+  "(Tutti)" né selezione dei brani toccati.
 
 ## Ricopia, album interi, sync_id (02/12/2026)
 
@@ -219,16 +227,24 @@ sono tutti AAC.
   attivo e la ricerca dice "0 di N brani" senza dire perché. Dire "0 brani di <artista>: cerca in
   tutti" con un clic che toglie la scelta (o una ricerca nuova la toglie da sola: da decidere). Proposta
   dell'utente: dopo Applica, o tornando sulla scheda, mostrare "(Tutti)" o selezionare i brani appena toccati.
+  **Fatto** (14/12/2026): nelle due schede, se la ricerca trova brani fuori dalla scelta, la barra dei filtri dice
+  "Cerchi solo in «…»: la ricerca trova altri N brani fuori dalla scelta" con **Cerca in tutti**, che toglie la
+  scelta e tiene la ricerca. Dopo Applica la scheda resta com'è (deciso il 14/12/2026: niente "(Tutti)").
 - **Compilation dalla scheda iPhone non riunisce un album diviso**: "PROVA Raccolta Due" (3 artisti, senza artista
   dell'album) inviata così diventa 3 album sull'iPhone (un album e un artista dell'album per cantante); *Cambia i tag →
   Compilation* mette `compilation` vero ma gli album restano 3, anche riaprendo l'app. Per riunirli serve lo stesso
   artista dell'album, cioè Ricopia. Correggere il suggerimento della casella (oggi fa credere che la spunta riunisca)
   e, se i brani scelti sono in album diversi dell'iPhone, proporre Ricopia con "Artisti Vari".
+  **Fatto** (14/12/2026): il suggerimento dice cosa fa davvero; dopo Compilation dalla scheda iPhone un messaggio
+  dice in quanti album sono i brani e la strada giusta (scheda PC: Compilation e artista dell'album "Artisti Vari",
+  poi Ricopia). La Ricopia non parte da sola: va scelta dalla scheda PC.
 - **"Anche sull'iPhone" che non fa niente in silenzio** (editor della scheda PC): con la sola spunta Compilation, già
   presente sull'iPhone, `queue_files(…, UPDATE)` non trova differenze e non mette niente in attesa senza dirlo.
   Dire "Anche sull'iPhone: niente da fare, sull'iPhone hanno già questi tag" (o quanti sono andati in attesa e
   perché gli altri no). Nella finestra di Applica, un *Usa i tag* che cambia artista o artista dell'album diventa
   Ricopia (`plan_updates`): dirlo già nella riga, non solo al momento di applicare.
+  **Fatto** (14/12/2026): se non tutti i brani vanno in attesa, un messaggio dice quanti e perché gli altri no
+  (già con questi tag, abbinati solo per i tag, non sull'iPhone…); in Applica la riga dice "diventa Ricopia".
 - **Album doppio "AA.VV." / "Artisti Vari"** (letto nel database dell'iPhone il 26/11/2026): "100 Greatest Male
   Voices" ha **due righe `album` con lo stesso `sync_id` 3526**: una con artista dell'album "Artisti Vari" (93 brani),
   una con "AA.VV." (7 brani). I 7 brani hanno come artista dell'album del brano "Artisti Vari": solo la riga dell'album
@@ -243,7 +259,7 @@ sono tutti AAC.
   Compilation* (`update_track`) cambia `item.is_compilation` ma non l'album ("PROVA Album Uno": brani 1, album 0, non
   compare tra le Compilation). Un invio o una Ricopia con Compilation e artista dell'album lo fa ricalcolare
   ("PROVA Raccolta Due" riunita: `all_compilations` 1). Quindi Compilation dalla scheda iPhone dovrebbe diventare
-  una Ricopia (o dirlo).
+  una Ricopia (o dirlo). **Fatto** (14/12/2026): lo dice (vedi sopra, Compilation dalla scheda iPhone).
 - Prova 3 del 26/11/2026: "PROVA Raccolta Due" (3 album, uno per cantante) con artista dell'album e Compilation
   cambiati nella scheda PC, *Anche sull'iPhone* → Applica (Usa i tag diventato Ricopia): un album solo. Restano 3 righe
   `album` vuote (una per cantante), invisibili nell'app.

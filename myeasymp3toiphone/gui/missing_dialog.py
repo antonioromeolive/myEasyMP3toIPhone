@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 
 from ..library import short_folder
 from ..relocate import FolderCandidate
-from .theme import set_role
+from .theme import note_color, set_role
 
 CHOICE_FOLDER = "scelta_cartella"
 CHOICE_BROWSE = "scelta_sfoglia"
@@ -110,7 +110,7 @@ class MissingSourcesDialog(QDialog):
                       "va in attesa e parte con Applica (barra blu); sul PC non cambia niente. Li ritrovi quando vuoi "
                       "nella scheda iPhone con il filtro \"File del PC non trovato\".")
         note.setWordWrap(True)
-        note.setStyleSheet("color: gray")
+        note.setStyleSheet(f"color: {note_color()}")
         layout = QVBoxLayout(self)
         layout.addWidget(header)
         layout.addWidget(self.tree, 1)
