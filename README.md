@@ -632,8 +632,9 @@ accenti non sono evidenziati: sull'iPhone sono lo stesso gruppo.
     in attesa, come nella scheda PC;
   - **Usa i tag da iPhone a PC…** (⟳; subito) mostra l'elenco dei file e, per ognuno, i campi che cambiano (*ora sul
     PC → diventa*); con **Modifica N file** li scrive nei file (MP3 in ID3v2.3; WMA, WAV e AIFF no), senza
-    annullamento. Le modifiche in sospeso di quei file entrano nel file insieme; una copertina in sospeso resta in
-    sospeso;
+    possibilità di ripristino automatico. Scrive solo i campi spuntati: gli altri valori e la copertina restano
+    in sospeso. *Annulla* ferma il lavoro dopo il file in corso. Le rimozioni di vecchi tag nei Controlli
+    risultano eseguite solo dopo la rilettura del file;
   - **Cambia i tag…** (tasto **E**, nel riquadro a destra): titolo (un brano alla volta), album, genere, anno, numeri,
     *Compilation*; va in attesa. La casella **Anche sul PC** (spenta, si rispegne dopo ogni volta) mette gli stessi tag sui file del PC associati, come modifiche in
     sospeso (i file non cambiano);

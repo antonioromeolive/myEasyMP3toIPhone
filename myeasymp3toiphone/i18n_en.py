@@ -7,6 +7,9 @@
 controlla. I testi tecnici restano uguali."""
 
 CATALOG = {
+    "I tag sono cambiati: rileggi il file e riprova.": "Tags have changed: reload the file and try again.",
+    "File del PC modificati: {0}. Non riusciti: {1}. Non iniziati: {2}.":
+        "PC files modified: {0}. Failed: {1}. Not started: {2}.",
     "Elenco dell'iPhone non salvato: {0}": "iPhone listing not saved: {0}",
     "L'elenco è cambiato. Riapri Applica per controllare le azioni.":
         "The listing changed. Reopen Apply to review the actions.",

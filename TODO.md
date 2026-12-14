@@ -33,7 +33,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
 
 ### Bug — gravità alta
 
-- [ ] **B04 · Usa i tag da iPhone a PC scrive anche campi non mostrati.**
+- [x] **B04 · Usa i tag da iPhone a PC scrive anche campi non mostrati.**
   Con *Genere* Pop nel file e Jazz in sospeso e sull'iPhone, la finestra mostrava solo *Titolo*, ma dopo la conferma
   anche il genere dell'MP3 era Jazz. [Il confronto](./myeasymp3toiphone/gui/iphone_panel.py#L1653) e
   [il piano di scrittura](./myeasymp3toiphone/gui/pc_write.py#L94) partono dai tag con le modifiche in sospeso.
@@ -59,7 +59,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
   promettendo che sull'iPhone non cambia niente. [Il lavoro già avviato](./myeasymp3toiphone/gui/iphone_panel.py#L2325)
   usa invece un elenco separato. Bloccare lo svuotamento e le modifiche alle voci in corso; lasciare *Ferma* e
   verificare che le azioni non eseguite siano ancora in attesa dopo il riavvio.
-- [ ] **B09 · Annulla non ferma la scrittura dei tag sul PC.**
+- [x] **B09 · Annulla non ferma la scrittura dei tag sul PC.**
   [write_pc_tags](./myeasymp3toiphone/gui/pc_write.py#L205) ignora la richiesta: con annullamento già segnalato
   ha richiesto entrambe le scritture simulate. Finire il solo file in corso, non iniziare il successivo e distinguere
   nel riepilogo file modificati, non riusciti e non iniziati. Mantenere in sospeso i campi non scritti.
@@ -76,7 +76,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
 
 ### Bug — gravità media
 
-- [ ] **B12 · Controlli R2/R3: approvato non significa eseguito.**
+- [x] **B12 · Controlli R2/R3: approvato non significa eseguito.**
   [La vista](./myeasymp3toiphone/gui/check_results.py#L985) ha nascosto la correzione APE prima che il lavoro
   partisse, anche se poi la scrittura è fallita. Segnare come tolti solo i vecchi tag di cui la rilettura conferma
   l'assenza; lasciare visibili e riprovabili le righe non riuscite.
@@ -92,7 +92,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
   Con due cartelle e annullamento prima della lettura, [reload_paths](./myeasymp3toiphone/gui/main_window.py#L856)
   è passato da due brani a zero e ha richiamato il controllo successivo. Non confondere «non letto» con «vuoto»:
   conservare la vista precedente e non avviare il controllo. Verificare anche *Rileggi* su più cartelle.
-- [ ] **B16 · Selezionare una correzione grigia genera un errore.** In *Mostra anche quelli che vanno bene così*,
+- [x] **B16 · Selezionare una correzione grigia genera un errore.** In *Mostra anche quelli che vanno bene così*,
   [le righe di dettaglio](./myeasymp3toiphone/gui/check_results.py#L723) non hanno tipo né indice:
   [la selezione](./myeasymp3toiphone/gui/check_results.py#L803) usa `None` come indice e solleva `TypeError`.
   Risalire al problema padre per dettagli e menu; provare clic e tastiera senza rendere applicabile la correzione.
@@ -107,7 +107,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
 - [ ] **B19 · Suonerie in attesa perse a disco scollegato.** Nella stessa prova la coda ha mantenuto l'MP3 ma
   [reconcile_ringtones](./myeasymp3toiphone/pending.py#L383) ha scartato il file `.m4r`. Distinguere il disco
   assente dal file eliminato come per la musica. Ricollegando il disco, l'invio deve tornare disponibile una volta sola.
-- [ ] **B20 · La conferma dei tag può essere più larga dello schermo.**
+- [x] **B20 · La conferma dei tag può essere più larga dello schermo.**
   [PcWriteDialog](./myeasymp3toiphone/gui/pc_write.py#L47) dispone tutte le caselle su una riga. Con 11 campi
   Qt ha richiesto una larghezza minima di 2.908 pixel nella prova fuori schermo. Usare il
   [FlowLayout già disponibile](./myeasymp3toiphone/gui/widgets.py) o un'area scorrevole. Verificare in italiano e

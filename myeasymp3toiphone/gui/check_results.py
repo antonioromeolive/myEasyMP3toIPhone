@@ -726,6 +726,8 @@ class CheckResultsView(QWidget):
             leaf = _item(len(COLUMNS), {COL_NAME: row.target.name, COL_SIDE: tr(SIDE_LABELS[row.target.side]),
                                         COL_FIELD: tr(FIELD_LABELS.get(row.name, row.name)),
                                         COL_OLD: shown_value(row.name, row.old), COL_NEW: shown_value(row.name, row.new)})
+            leaf.setData(COL_NAME, KIND_ROLE, ROW_PROBLEM)
+            leaf.setData(COL_NAME, REF_ROLE, child.data(COL_NAME, REF_ROLE))
             leaf.setFlags(leaf.flags() & ~Qt.ItemIsUserCheckable)
             for column in range(len(COLUMNS)):
                 leaf.setForeground(column, QBrush(GREY))
@@ -988,24 +990,17 @@ class CheckResultsView(QWidget):
         for index, item in enumerate(self._row_items):
             if index not in self._applied and item.checkState(COL_NAME) == Qt.Checked:
                 chosen.append(self._rows[index])
-                indexes.append(index)
+                if self._rows[index].name not in OLD_TAG_NAMES:
+                    indexes.append(index)
         plan = plan_apply(chosen)
         dialog = ApplyDestinationsDialog(self, plan)
         if chosen and dialog.exec():
-            removed = self._run_plan(plan, dialog)
-            done = []
-            for index in indexes:
-                row = self._rows[index]
-                # un vecchio tag è fatto solo se è stato tolto davvero (l'elenco approvato con la sua casella)
-                if row.name not in OLD_TAG_NAMES or (id(row.target.pc), row.name) in removed:
-                    done.append(index)
-            self._mark_applied(done)
+            self._run_plan(plan, dialog)
+            self._mark_applied(indexes)
 
-    def _run_plan(self, plan, dialog) -> set:
+    def _run_plan(self, plan, dialog) -> None:
         """Le correzioni dalla parte giusta: sul PC in sospeso (e nei file, dopo l'elenco da approvare), sull'iPhone
-        in attesa (Usa i tag da PC a iPhone per i collegati, Cambia i tag per quelli solo sull'iPhone). Restituisce
-        i vecchi tag tolti dai file, {(id del brano del PC, tags.OLD_ID3V1 / OLD_APE)}."""
-        removed = set()
+        in attesa (Usa i tag da PC a iPhone per i collegati, Cambia i tag per quelli solo sull'iPhone)."""
         window = self.window
         pairs = []
         for track, values in plan.pc:
@@ -1038,17 +1033,27 @@ class CheckResultsView(QWidget):
                     written.add(id(track))
                     to_write.append(track)
         if to_write:
-            approved = offer_pc_write(window, self, to_write, "Applica le correzioni",
-                                      "si scrivono nel file le correzioni dei campi scelti", old_tags)
-            for track, _tags, fields in approved:
-                for name in fields:
-                    if name in OLD_TAG_NAMES:
-                        removed.add((id(track), name))
+            offer_pc_write(window, self, to_write, "Applica le correzioni",
+                           "si scrivono nel file le correzioni dei campi scelti", old_tags, self._mark_removed)
         elif pairs:
             window.statusBar().showMessage(f"Correzioni salvate in sospeso su {len(pairs)} brani del PC: i file non "
                                            "cambiano", 8000)
-        result = removed
-        return result
+
+    def _mark_removed(self, removed: set) -> None:
+        """R2/R3: conta la rilettura. Nel frattempo i risultati dell'AI possono aver sostituito la vista."""
+        current = self.window.checks_panel.results
+        view = current if isinstance(current, CheckResultsView) else self
+        if view.report is self.report:
+            keys = set()
+            for row in self._rows:
+                if row.name in OLD_TAG_NAMES and (id(row.target.pc), row.name) in removed:
+                    keys.add(_row_key(row))
+            self.launcher.applied.update(keys)
+            indexes = []
+            for index, row in enumerate(view._rows):
+                if _row_key(row) in keys:
+                    indexes.append(index)
+            view._mark_applied(indexes)
 
     def _mark_applied(self, indexes: list) -> None:
         self.tree.blockSignals(True)

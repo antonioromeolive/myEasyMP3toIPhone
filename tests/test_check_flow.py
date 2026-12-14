@@ -681,6 +681,53 @@ def test_fine_as_they_are_in_the_results_and_skipped_online(monkeypatch):
         app.processEvents()
 
 
+def test_grey_fix_selects_its_problem_without_becoming_applicable():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QMenu
+    from myeasymp3toiphone.gui.check_results import CheckResultsView
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    tracks = _album(["Uno", "Due"], album="Disco")
+    first = tracks[0].path
+    issue = scan.Issue(scan.KIND_SPLIT, scan.SEVERITY_MEDIUM, "Grafia", "Dettaglio di prova", [first],
+                       scan.Fix(scan.FIX_TAGS, "Correggi", changes=[(first, {"album": "Altro"})]), rule_id="R24.1")
+    report = scan.ScanReport(target="prova", issues=[issue], tracks_scanned=2, albums_scanned=1)
+    launcher = window.scan_launcher
+    launcher.accepted.accept(tracks[0].album_key, "R24")
+    entries = check_flow.group_by_album([issue], launcher._resolver(check_flow.SIDE_PC, tracks, []))
+    shown, hidden = check_flow.filter_accepted(entries, launcher.accepted, True)
+    view = CheckResultsView(launcher, report, shown, None, {}, check_flow.SIDE_PC, hidden=hidden)
+    view.setParent(None)
+    try:
+        view.show()
+        tree = view.tree
+        tree.expandAll()
+        app.processEvents()
+        problem = tree.topLevelItem(0).child(0)
+        leaf = problem.child(0)
+        point = tree.visualItemRect(leaf).center()
+        QTest.mouseClick(tree.viewport(), Qt.LeftButton, pos=point)
+        assert tree.currentItem() == leaf and "Dettaglio di prova" in view.detail.toPlainText()
+        QTest.keyClick(tree, Qt.Key_Up)
+        assert tree.currentItem() == problem
+        QTest.keyClick(tree, Qt.Key_Down)
+        QTest.keyClick(tree, Qt.Key_Space)
+        assert tree.currentItem() == leaf and view._pc_paths() == [first]
+        menu = QMenu(view)
+        view._accept_entries(menu)
+        assert 'Togli "va bene così"' in [action.text() for action in menu.actions()]
+        assert not leaf.flags() & Qt.ItemIsUserCheckable
+        assert not view.chosen_rows() and not view.apply_button.isEnabled()
+    finally:
+        view.close()
+        window._exit_checked = True
+        window.close()
+        app.processEvents()
+
+
 def test_the_ai_runs_after_the_online_check_in_background(monkeypatch):
     """Regole e Verifica online, poi i risultati sono già usabili e l'Analisi AI va in un lavoro a parte: il programma
     resta libero (runner non occupato), il pulsante è Ferma l'AI, alla fine i problemi dell'AI entrano nel rapporto."""

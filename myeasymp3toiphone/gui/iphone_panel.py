@@ -1654,15 +1654,15 @@ class IPhonePanel(QWidget):
 
     def _align_to_pc(self, pairs: list) -> None:
         """Usa i tag da iPhone a PC: i tag diversi dell'iPhone si SCRIVONO nei file del PC, dopo che l'utente ha
-        visto l'elenco dei file e dei campi e l'ha approvato (AlignToPcDialog). Le modifiche in sospeso di quei file
-        entrano nel file insieme; la copertina in sospeso resta in sospeso."""
+        visto l'elenco dei file e dei campi e l'ha approvato (AlignToPcDialog). Gli altri campi restano in sospeso."""
         from ..phone_library import changed_fields
         from ..tags import READ_ONLY_EXTENSIONS
         plan = []
         for item, track in pairs:
-            fields = changed_fields(track.tags, item.tags)
+            base = track.original_tags or track.tags
+            fields = changed_fields(base, item.tags)
             if fields and track.path.suffix.lower() not in READ_ONLY_EXTENSIONS:
-                new_tags = track.tags.copy()
+                new_tags = base.copy()
                 for name in fields:
                     setattr(new_tags, name, getattr(item.tags, name))
                 plan.append((track, new_tags, fields))
