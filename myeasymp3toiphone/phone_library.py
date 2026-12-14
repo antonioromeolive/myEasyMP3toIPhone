@@ -328,7 +328,8 @@ def empty_computer_playlists(playlists: Optional[list]) -> list:
     return result
 
 
-def save_listing(home: Path, device: str, tracks: list, phone_playlists: Optional[list] = None) -> None:
+def save_listing(home: Path, device: str, tracks: list, phone_playlists: Optional[list] = None,
+                 device_id: str = "") -> None:
     """L'elenco della musica dell'iPhone nella cartella dati; phone_playlists (PhonePlaylist, anche quelle vuote), se
     lette."""
     rows = []
@@ -351,7 +352,8 @@ def save_listing(home: Path, device: str, tracks: list, phone_playlists: Optiona
             misfiled[str(item.pid)] = item.album_row_artist
     # playlist, fantasmi, album senza immagine e brani nell'album sbagliato a parte: le righe restano quelle che le
     # versioni precedenti sanno leggere
-    data = {"version": LISTING_VERSION, "device": device, "saved_at": time.strftime("%Y-%m-%d %H:%M"),
+    data = {"version": LISTING_VERSION, "device": device, "device_id": device_id,
+            "saved_at": time.strftime("%Y-%m-%d %H:%M"),
             "tracks": rows, "playlists": playlists, "computer_playlists": sorted(from_computer),
             "missing_files": missing, "albums_without_cover": coverless, "album_row_artists": misfiled}
     if phone_playlists is not None:
@@ -407,7 +409,7 @@ def load_listing(home: Path) -> dict:
                 for pid, sync_id, name, count in data["playlist_list"]:
                     listed.append(PhonePlaylist(pid=int(pid), sync_id=int(sync_id), name=str(name), count=int(count)))
             result = {"device": str(data.get("device", "")), "saved_at": str(data.get("saved_at", "")),
-                      "tracks": tracks, "playlists": listed}
+                      "tracks": tracks, "playlists": listed, "device_id": str(data.get("device_id") or "")}
     except (OSError, ValueError, TypeError, AttributeError):
         result = {}
     return result

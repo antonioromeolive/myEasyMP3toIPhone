@@ -462,7 +462,8 @@ class MainWindow(QMainWindow):
         """L'ultimo elenco della musica dell'iPhone, per la colonna "iPhone" e la scheda iPhone anche a telefono
         scollegato."""
         listing = load_listing(config_dir())
-        if listing:
+        if listing and (not self.pending.total() or self.pending.device_id == listing["device_id"]):
+            self.pending.device_id = listing["device_id"]
             self.phone_playlists = listing["playlists"]
             self._show_phone_tracks(listing["tracks"], f"{listing['device']}, elenco del {listing['saved_at']}")
 
@@ -501,9 +502,9 @@ class MainWindow(QMainWindow):
         if playlists is not None:
             self.phone_playlists = list(playlists)
         try:
-            save_listing(config_dir(), device, tracks, self.phone_playlists)
-        except OSError:
-            pass  # la colonna funziona lo stesso fino alla chiusura
+            save_listing(config_dir(), device, tracks, self.phone_playlists, self.pending.device_id)
+        except OSError as exc:
+            self.statusBar().showMessage(f"Elenco dell'iPhone non salvato: {exc}", 10000)
         self._show_phone_tracks(tracks, f"{device}, letto ora")
 
     def _show_phone_tracks(self, tracks: list, label: str) -> None:
@@ -1613,10 +1614,14 @@ class MainWindow(QMainWindow):
                                     "aperti o l'iPhone non è ancora stato letto.")
         else:
             panel = self.iphone_panel
+            preview = self.phone_tracks
             ready, _reason = self._apply_status()
             dialog = ApplyDialog(self, jobs, self._remove_pending, panel.jobs_seconds, panel.jobs_notes, ready,
                                  panel.device_name, self._apply_status, self.runner.busy_changed)
-            if dialog.exec() and dialog.jobs:
+            approved = dialog.exec() and dialog.jobs
+            if approved and preview is not self.phone_tracks:
+                QMessageBox.warning(self, "Applica", "L'elenco è cambiato. Riapri Applica per controllare le azioni.")
+            elif approved:
                 panel.apply_jobs(dialog.jobs)
                 self._applying = self.runner.is_busy       # partito: il pulsante diventa Ferma
                 self._stopping = False

@@ -216,6 +216,10 @@ suggerimento sull'intestazione dice di quando è l'elenco).
 
 ### Le azioni in attesa e Applica
 
+L'elenco e le azioni in attesa sono legati all'identificativo del dispositivo, non al nome. Al primo collegamento
+lascia collegato un solo iPhone. Se lo cambi durante l'invio, le sessioni successive si fermano: ricollega quello
+iniziale e riapri *Applica*. Per una vecchia coda senza identificativo conferma prima il telefono a cui associarla.
+
 **Tutto ciò che cambia l'iPhone va in attesa**: *Copia da PC a iPhone*, *Ricopia da PC a iPhone*, *Usa i tag da PC a
 iPhone*, *Cambia i tag sull'iPhone*, *Elimina dall'iPhone*, le spunte della colonna *iPhone*, *Copia i brani mancanti
 degli album*, *Ricopia le copertine* ed *Elimina dall'iPhone le playlist vuote* (Strumenti della scheda iPhone, Controlli). Si mettono in attesa anche a iPhone scollegato; non parte niente finché non

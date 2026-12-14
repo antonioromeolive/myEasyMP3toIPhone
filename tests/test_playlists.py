@@ -422,7 +422,7 @@ def test_rebuild_album_skips_tracks_not_from_a_computer(monkeypatch):
         seen["pairs"] = [(a.tags.title, b.tags.title if b else None) for a, b in pairs]
         seen["extra"] = [t.tags.title for t in extra]
         report = phone_actions.ActionReport()
-        report.sent_tracks = [object()]
+        report.sent_tracks = [track for _phone, track in pairs if track is not None] + list(extra)
         return report
 
     monkeypatch.setattr(phone_actions, "align_spelling", fake_align)

@@ -24,7 +24,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
   dei 2 previsti. Preparare e verificare le copie prima di togliere gli originali dall'iPhone, anche per la grafia
   e gli album interi. Se manca una sorgente prevista o il codec non è supportato, bloccare la sostituzione
   interessata, indicare il file e non inviare alcuna eliminazione per quel brano o album.
-- [ ] **B03 · La destinazione può cambiare durante Applica.**
+- [x] **B03 · La destinazione può cambiare durante Applica.**
   [_open_lockdown](./myeasymp3toiphone/iphone.py#L130) sceglie il primo dispositivo a ogni apertura. Invertendo
   l'ordine di due iPhone USB simulati, due aperture consecutive hanno scelto prima A e poi B.
   Legare elenco, coda e sessioni allo stesso identificativo stabile, non al nome. Se il dispositivo cambia, fermarsi

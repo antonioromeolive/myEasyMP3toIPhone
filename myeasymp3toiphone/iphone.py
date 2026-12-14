@@ -14,12 +14,14 @@ Tutte le funzioni pubbliche sono bloccanti: vanno chiamate da un thread di lavor
 """
 
 import asyncio
+import hashlib
 import logging
 import posixpath
 import shutil
 import socket
 import tempfile
 import threading
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -44,6 +46,8 @@ MUSIC_FOLDER = "/iTunes_Control/Music"
 # il database e il suo registro delle ultime modifiche; il file -shm no: SQLite lo ricostruisce dal registro
 MUSIC_DATABASE_FILES = (DATABASE_NAME, DATABASE_NAME + "-wal")
 PAIR_TIMEOUT = 60
+target_device = ContextVar("target_device", default="")
+WRONG_DEVICE = "L'iPhone dell'anteprima non è collegato. Ricollegalo e riapri Applica."
 
 DRIVER_MESSAGE = (
     "Il servizio Apple per i dispositivi non è attivo.\n\n"
@@ -66,6 +70,7 @@ class DeviceInfo:
     name: str
     model: str
     ios_version: str
+    device_id: str
 
     def label(self) -> str:
         result = f"{self.name} — {self.model}, iOS {self.ios_version}"
@@ -127,30 +132,50 @@ def _run(coroutine):
     return result
 
 
-async def _open_lockdown():
+def _device_id(serial: str) -> str:
+    result = hashlib.sha256(serial.encode("utf-8")).hexdigest()
+    return result
+
+
+async def _select_device(expected: str):
     if not driver_available():
         raise IPhoneError(DRIVER_MESSAGE)
     devices = await list_devices()
-    usb_devices = [device for device in devices if device.is_usb]
-    if not usb_devices:
-        usb_devices = devices
-    if not usb_devices:
+    candidates = [device for device in devices if device.serial]
+    if not candidates:
         raise IPhoneError(NO_DEVICE_MESSAGE)
-    lockdown = await create_using_usbmux(serial=usb_devices[0].serial, autopair=True,
-                                         pair_timeout=PAIR_TIMEOUT)
+    if expected:
+        candidates = [device for device in candidates if _device_id(device.serial) == expected]
+        if not candidates:
+            raise IPhoneError(WRONG_DEVICE)
+    usb = [device for device in candidates if device.is_usb]
+    choices = usb or candidates
+    if len({device.serial for device in choices}) != 1:
+        raise IPhoneError("Collega un solo iPhone per scegliere la destinazione.")
+    return choices[0].serial
+
+
+async def _open_lockdown():
+    expected = target_device.get()
+    if not expected:
+        raise IPhoneError(WRONG_DEVICE)
+    serial = await _select_device(expected)
+    lockdown = await create_using_usbmux(serial=serial, autopair=True, pair_timeout=PAIR_TIMEOUT)
     return lockdown
 
 
 # --------------------------------------------------------------------------- operazioni asincrone
 
-async def _device_info() -> DeviceInfo:
-    lockdown = await _open_lockdown()
+async def _device_info(expected: str) -> DeviceInfo:
+    serial = await _select_device(expected)
+    lockdown = await create_using_usbmux(serial=serial, autopair=True, pair_timeout=PAIR_TIMEOUT)
     try:
         info = lockdown.short_info
         result = DeviceInfo(
             name=info.get("DeviceName") or "iPhone",
             model=lockdown.display_name or info.get("ProductType") or "",
             ios_version=info.get("ProductVersion") or "?",
+            device_id=_device_id(serial),
         )
     finally:
         await lockdown.close()
@@ -253,8 +278,9 @@ def device_present():
     return result
 
 
-def get_device_info() -> DeviceInfo:
-    result = _run(_device_info())
+def get_device_info(expected: str = "") -> DeviceInfo:
+    result = _run(_device_info(expected))
+    target_device.set(result.device_id)
     return result
 
 

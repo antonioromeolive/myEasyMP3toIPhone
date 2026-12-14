@@ -7,6 +7,13 @@
 controlla. I testi tecnici restano uguali."""
 
 CATALOG = {
+    "Elenco dell'iPhone non salvato: {0}": "iPhone listing not saved: {0}",
+    "L'elenco è cambiato. Riapri Applica per controllare le azioni.":
+        "The listing changed. Reopen Apply to review the actions.",
+    "L'iPhone dell'anteprima non è collegato. Ricollegalo e riapri Applica.":
+        "The iPhone in the preview is not connected. Reconnect it and reopen Apply.",
+    "Collega un solo iPhone per scegliere la destinazione.": "Connect just one iPhone to select the destination.",
+    "La coda non identifica il telefono. Associarla a {0}?": "The queue has no device ID. Link it to {0}?",
     "• Album incompleto: {0} di {1} brani copiati.": "• Incomplete album: {0} of {1} tracks copied.",
     "impronte dei brani dell'iPhone: {0} di {1}":
         "iPhone track fingerprints: {0} of {1}",

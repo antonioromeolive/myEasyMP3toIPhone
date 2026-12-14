@@ -57,6 +57,7 @@ class RingtonesPanel(QWidget):
         self._by_key = {}             # path_key -> RingtoneFile
         self._phone = None            # [PhoneRingtone] lette dall'iPhone; None = non ancora lette
         self._phone_read_for = ""     # il nome dell'iPhone da cui sono state lette
+        self._device_id = ""
         self._player = Player(lambda _seconds: None, lambda: None,
                               lambda message: QMessageBox.warning(self, tr("Ascolta"), message))
 
@@ -277,6 +278,13 @@ class RingtonesPanel(QWidget):
         self.refresh_pc()
         if self._window.iphone_panel.connected and not self._window.runner.is_busy:
             self.refresh_phone()
+
+    def device_changed(self, device_id: str) -> None:
+        if self._device_id != device_id:
+            self._device_id = device_id
+            self._phone = None
+            self._fill_phone()
+            self._fill_pc()
 
     def _phone_listed(self, items: list) -> None:
         self._phone = list(items)

@@ -3001,9 +3001,12 @@ class IPhonePanel(QWidget):
         self._update_enabled()
 
     def connect_device(self, auto: bool = False) -> None:
+        pending = self._window.pending
+        expected = pending.device_id if pending.total() else ""
+
         def work(progress, _cancel):
             progress(0, 0, "se l'iPhone lo chiede, tocca Autorizza e inserisci il codice")
-            info = iphone.get_device_info()
+            info = iphone.get_device_info(expected)
             progress(0, 0, "lettura della musica dell'app Musica")
             tracks, phone_playlists = iphone.list_music_app_playlists()
             progress(0, 0, "registro della provenienza")
@@ -3024,6 +3027,21 @@ class IPhonePanel(QWidget):
 
     def _connected_ok(self, value) -> None:
         info, tracks, registry, phone_playlists = value
+        pending = self._window.pending
+        if pending.total() and pending.device_id and pending.device_id != info.device_id:
+            self._show_error(iphone.WRONG_DEVICE)
+        elif pending.total() and not pending.device_id and QMessageBox.question(
+                self, "iPhone", f"La coda non identifica il telefono. Associarla a {info.label()}?",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            self.disconnect_device()
+        else:
+            self._use_device(info, tracks, registry, phone_playlists)
+
+    def _use_device(self, info, tracks, registry, phone_playlists) -> None:
+        self._window.runner.device_id = info.device_id
+        self._window.pending.device_id = info.device_id
+        self._window._save_pending()
+        self._window.ringtones_panel.device_changed(info.device_id)
         self._window.registry = registry
         self._connected = True
         self._device_name = info.name

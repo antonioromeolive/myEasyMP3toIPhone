@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, Signal, 
 from PySide6.QtWidgets import QApplication, QLabel, QProgressBar, QPushButton, QStatusBar
 
 from ..i18n import tr
-from ..iphone import IPhoneError
+from ..iphone import IPhoneError, target_device
 
 log = logging.getLogger(__name__)
 
@@ -44,6 +44,7 @@ class _Task(QRunnable):
         self.cancel = cancel
         self.items = items
         self.signals = _Signals()
+        self.device_id = ""
 
     def _progress(self, index: int, total: int, text: str) -> None:
         self.signals.progress.emit(index, total, text)
@@ -53,6 +54,7 @@ class _Task(QRunnable):
 
     @Slot()
     def run(self) -> None:
+        token = target_device.set(self.device_id)
         try:
             if self.items:
                 value = self.fn(self._progress, self.cancel, self._item)
@@ -65,6 +67,8 @@ class _Task(QRunnable):
             # nel log, non su una console: l'eseguibile a finestra non ne ha (sys.stderr è None)
             log.exception("Operazione non riuscita")
             self._emit(self.signals.failed, f"{type(exc).__name__}: {exc}")
+        finally:
+            target_device.reset(token)
 
     @staticmethod
     def _emit(signal, value) -> None:
@@ -87,6 +91,7 @@ class TaskRunner(QObject):
         super().__init__()
         self._pool = QThreadPool.globalInstance()
         self._task: Optional[_Task] = None
+        self.device_id = ""
         self._title = ""
         self._label = QLabel()
         self._label.setStyleSheet("font-weight: 600")     # l'operazione in corso: si deve notare
@@ -124,6 +129,7 @@ class TaskRunner(QObject):
             started = False
         else:
             task = _Task(fn, threading.Event(), on_item is not None)
+            task.device_id = self.device_id
             task.setAutoDelete(False)
             task.signals.progress.connect(self._on_progress)
             if on_item is not None:

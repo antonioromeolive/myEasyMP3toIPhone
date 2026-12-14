@@ -200,11 +200,14 @@ class Pending:
 
     def __init__(self, home: Path) -> None:
         self.home = home
+        self.device_id = ""
         self.items = {}
         self._version = 0             # cresce a ogni cambio delle voci (la cache di _phone_paths)
         self._paths_cache = None
         data = read_json(home / PENDING_FILE)
         if isinstance(data, dict) and isinstance(data.get("items"), dict):
+            if isinstance(data.get("device_id"), str):
+                self.device_id = data["device_id"]
             if data.get("version") == OLD_VERSION:
                 for key, action in data["items"].items():
                     if action in (SEND, REMOVE, UPDATE):
@@ -571,4 +574,5 @@ class Pending:
 
     def save(self) -> None:
         self.home.mkdir(parents=True, exist_ok=True)
-        write_json(self.home / PENDING_FILE, {"version": PENDING_VERSION, "items": self.items})
+        write_json(self.home / PENDING_FILE, {"version": PENDING_VERSION, "device_id": self.device_id,
+                                              "items": self.items})
