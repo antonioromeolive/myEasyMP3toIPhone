@@ -43,7 +43,7 @@ from ..tags import prepare_copy, protect_folder, read_cover
 from ..version import app_version
 from .about import AboutDialog
 from .checks_panel import ChecksPanel
-from .apply_dialog import ApplyDialog, job_estimate, songs, summary
+from .apply_dialog import EXIT_WITHOUT_APPLY, GROUPS, ApplyDialog, songs, summary
 from .widgets import ICON_COLOR, ActionBar, ChipBar, CornerDot, Flasher
 from .browser import LibraryBrowser
 from .compare_tip import comparison_html, show_on_tooltip
@@ -1513,9 +1513,39 @@ class MainWindow(QMainWindow):
                         jobs.append(Job(key, EDIT, phone=phone_track, values=dict(entry.get("values", {}))))
                     else:
                         track = self.track_for_path(entry.get("path", ""))
-                        if track is not None:
+                        if track is not None and not track.error:
                             jobs.append(Job(key, action, track=track, phone=phone_track))
         return jobs
+
+    def _preview_jobs(self) -> list:
+        """Controlla i file anche se sono ancora in memoria, senza accedere al disco a ogni spunta."""
+        jobs = []
+        for job in self.pending_jobs():
+            if job.action not in (SEND, REPLACE, UPDATE) or job.track.path.is_file():
+                jobs.append(job)
+        return jobs
+
+    def _blocked_jobs(self, jobs: list) -> list:
+        ready = {job.key for job in jobs}
+        labels = {action: tr(label) for action, label, _sub, _phrase in GROUPS}
+        labels[REMOVE] = labels[DELETE]
+        blocked = []
+        for key, entry in self.pending.entries():
+            if key not in ready:
+                path = key[len(FILE_PREFIX):] if key.startswith(FILE_PREFIX) else entry.get("path", "")
+                paths = entry.get("paths", [path] if path else [])
+                name = entry.get("name") or path or key
+                missing = next((p for p in paths if not Path(p).is_file()), "")
+                if missing:
+                    reason = tr("File non disponibile. Ricollega il disco o ripristina il file.") + " " + missing
+                elif key.startswith(FILE_PREFIX) and path not in self._by_path:
+                    reason = tr("Cartella chiusa. Usa Apri cartella.") + " " + str(Path(path).parent)
+                elif self._phone_index is None or not self.iphone_panel.connected:
+                    reason = tr("Elenco non aggiornato. Connetti l'iPhone.")
+                else:
+                    reason = tr("Controlla la sorgente e l'associazione, poi rileggi l'iPhone.")
+                blocked.append((key, f"{labels[entry['action']]}: {name}", reason))
+        return blocked
 
     def _restyle_rows(self, _tracks: list) -> None:
         """Le spunte e i segni della colonna iPhone da ridisegnare (il modello ricalcola solo le righe visibili)."""
@@ -1580,10 +1610,12 @@ class MainWindow(QMainWindow):
                 self._apply_flash.stop()
                 self._apply_dot.set_state(CornerDot.OFF)
             else:
-                self._apply_button.setText(f"Applica {len(jobs)} azioni…" if len(jobs) != 1 else "Applica 1 azione…")
-                self._apply_button.setEnabled(bool(jobs))
+                ready = bool(jobs) and self.iphone_panel.connected
+                label = f"Applica {len(jobs)} azioni…" if len(jobs) != 1 else "Applica 1 azione…"
+                self._apply_button.setText(label if ready else "Vedi coda…")
+                self._apply_button.setEnabled(bool(total))
                 # verde solo quando può partire davvero; a iPhone scollegato neutro (si guarda l'elenco)
-                self._set_apply_look("go" if self.iphone_panel.connected else "")
+                self._set_apply_look("go" if ready else "")
                 if not jobs:
                     self._apply_dot.set_state(CornerDot.OFF)
                     self._apply_button.setToolTip("")
@@ -1637,7 +1669,7 @@ class MainWindow(QMainWindow):
         removed = 0 if self._applying else self.pending.remove(keys)
         if removed:
             self.pending_changed(f"Tolte {removed} azioni dalla coda: non partono.")
-        result = self.pending_jobs()
+        result = self._preview_jobs()
         return result
 
     def _set_apply_look(self, role: str) -> None:
@@ -1671,22 +1703,26 @@ class MainWindow(QMainWindow):
 
     def _apply_pending(self) -> None:
         """Applica: la finestra con tutte le azioni (ognuna si toglie), poi le fa tutte insieme."""
-        jobs = self.pending_jobs()
-        if not jobs:
-            QMessageBox.information(self, "Applica", "Nessuna azione da fare ora: quelle in attesa sono per brani non "
-                                    "aperti o l'iPhone non è ancora stato letto.")
-        else:
-            panel = self.iphone_panel
-            preview = self.phone_tracks
-            ready, _reason = self._apply_status()
-            dialog = ApplyDialog(self, jobs, self._remove_pending, panel.jobs_seconds, panel.jobs_notes, ready,
-                                 panel.device_name, self._apply_status, self.runner.busy_changed)
-            approved = dialog.exec() and dialog.jobs
-            if approved and preview is not self.phone_tracks:
+        _answer, jobs = self._preview_pending()
+        if jobs:
+            self.iphone_panel.apply_jobs(jobs)
+            self._lock_apply()
+
+    def _preview_pending(self, closing: bool = False) -> tuple:
+        panel = self.iphone_panel
+        preview = self.phone_tracks
+        ready, _reason = self._apply_status()
+        dialog = ApplyDialog(self, self._preview_jobs(), self._remove_pending, panel.jobs_seconds, panel.jobs_notes,
+                             ready, panel.device_name, self._apply_status, self.runner.busy_changed,
+                             blocked=self._blocked_jobs, closing=closing)
+        answer = dialog.exec()
+        jobs = []
+        if answer == QDialog.Accepted and dialog.jobs:
+            if preview is not self.phone_tracks or not self._apply_status()[0] or dialog.jobs != self._preview_jobs():
                 QMessageBox.warning(self, "Applica", "L'elenco è cambiato. Riapri Applica per controllare le azioni.")
-            elif approved:
-                panel.apply_jobs(dialog.jobs)
-                self._lock_apply()
+            else:
+                jobs = dialog.jobs
+        return answer, jobs
 
     def _lock_apply(self) -> None:
         self._applying = self.runner.is_busy
@@ -2371,46 +2407,27 @@ class MainWindow(QMainWindow):
         elif self._exit_checked:
             event.accept()
         else:
-            choice = self._ask_pending_on_exit()
+            choice, jobs = self._ask_pending_on_exit()
             if choice == EXIT_NOW:
                 event.accept()
             elif choice == EXIT_AFTER_APPLY:
                 event.ignore()
                 self._exit_checked = True        # alla fine di Applica si esce, senza chiedere di nuovo
-                self.iphone_panel.apply_jobs(self.pending_jobs(), closing=True, then=self.close)
+                self.iphone_panel.apply_jobs(jobs, closing=True, then=self.close)
                 self._lock_apply()
             else:
                 event.ignore()
 
-    def _ask_pending_on_exit(self) -> str:
-        """Con azioni in attesa per l'iPhone che si possono fare chiede se applicarle prima di uscire, con il tempo
-        stimato. EXIT_NOW, EXIT_AFTER_APPLY o EXIT_CANCEL."""
-        jobs = self.pending_jobs()
-        count = len(jobs)
-        if not count:
+    def _ask_pending_on_exit(self) -> tuple:
+        jobs = []
+        if not self.pending.total():
             result = EXIT_NOW
         else:
-            seconds = self.iphone_panel.jobs_seconds(jobs)
-            text = (f"Ci sono azioni in attesa per l'iPhone non ancora applicate: {summary(jobs)}.\n\n"
-                    + job_estimate(jobs, seconds))
-            box = QMessageBox(QMessageBox.Warning, APP_NAME, "", QMessageBox.NoButton, self)
-            apply_button = None
-            if self.iphone_panel.connected:
-                text += "\n\nApplicarle prima di uscire? Il programma si chiude alla fine."
-                apply_button = box.addButton("Applica ed esci", QMessageBox.AcceptRole)
-            else:
-                text += ("\n\nL'iPhone non è collegato, quindi ora non si possono applicare. Se esci restano in attesa "
-                         "per la prossima volta; per applicarle ora collega l'iPhone e premi Applica.")
-            exit_button = box.addButton("Esci senza applicare", QMessageBox.DestructiveRole)
-            cancel_button = box.addButton("Annulla", QMessageBox.RejectRole)
-            box.setText(text)
-            box.setDefaultButton(apply_button if apply_button is not None else cancel_button)
-            box.exec()
-            clicked = box.clickedButton()
-            if apply_button is not None and clicked is apply_button:
+            answer, jobs = self._preview_pending(closing=True)
+            if jobs:
                 result = EXIT_AFTER_APPLY
-            elif clicked is exit_button:
+            elif answer == EXIT_WITHOUT_APPLY:
                 result = EXIT_NOW
             else:
                 result = EXIT_CANCEL
-        return result
+        return result, jobs

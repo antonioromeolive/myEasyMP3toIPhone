@@ -235,8 +235,10 @@ per artista*.
   da PC a iPhone · 1 brano da eliminare dall'iPhone*) e, sotto, in verde, l'ultima cosa appena aggiunta (già contata
   nel totale). Le azioni per brani di cartelle non aperte, o con l'iPhone non ancora letto, si contano a parte:
   partono quando ci sono. Il titolo della scheda iPhone lo ripete: **iPhone ● · 5 in attesa**.
-- **Il pulsante Applica** è **verde** solo a iPhone connesso, quando può partire davvero; a iPhone scollegato è
-  neutro (si apre l'elenco delle azioni, non parte niente). Ha un **pallino giallo** nell'angolo quando ci sono azioni
+- **Il pulsante Applica** è **verde** solo a iPhone connesso; se è scollegato o nessuna azione è pronta,
+  **Vedi coda…** apre l'elenco senza avviare niente. **Azioni bloccate** indica per ogni voce come sbloccarla
+  (per esempio riaprire la cartella o ricollegare il disco); puoi toglierla anche da sola.
+  Il pulsante ha un **pallino giallo** nell'angolo quando ci sono azioni
   da applicare: giallo pieno a iPhone connesso, **giallo scuro** a iPhone scollegato (connettilo per applicarle). A
   ogni azione aggiunta il pulsante **lampeggia giallo** tre volte, così si vede dove partirà.
 - **Annulla tutto** toglie tutte le azioni (sull'iPhone non cambia niente). Durante *Applica* la coda è
@@ -248,7 +250,9 @@ per artista*.
   con il brano e cosa cambia (il formato, i campi diversi, i valori nuovi). La **✕** di una riga, o **Togli il
   gruppo**, toglie le azioni dalla coda subito: non partono, il brano resta com'è e le rimetti dalle schede; per
   molte righe insieme selezionale e premi **Togli le selezionate** (o Canc). Un gruppo di più di 300 azioni si apre
-  chiuso (si apre con la freccia). In fondo il tempo stimato, gli album da ricopiare interi per la grafia, le playlist da sistemare dopo un rimpiazzo.
+  chiuso (si apre con la freccia). In fondo trovi il tempo stimato e un riepilogo scorrevole: quando *Usa i tag*
+  o *Copia* diventano *Ricopia*, i brani coinvolti anche se non selezionati, le copie eliminate senza sostituzione
+  e le playlist ricreate dal programma o da sistemare a mano.
   La finestra si apre anche a iPhone scollegato, per guardare e togliere; **Applica N azioni** si preme a iPhone
   connesso e fa tutto insieme (copia, elimina, cambia i tag, poi *Usa i tag* e *Ricopia*). Alla fine un messaggio
   dice cosa è stato fatto, per specie (*12 brani copiati da PC a iPhone*, *3 brani eliminati dall'iPhone*…), e quali
@@ -267,7 +271,7 @@ per artista*.
   non più possibili, si tolgono da sole a ogni lettura dell'iPhone. Anche quelle di un file del PC che non c'è più
   (spostato o rinominato, con il suo disco collegato): non partirebbero mai, e la barra le conterebbe per sempre
   "per brani non aperti ora"; la barra di stato dice quante ne ha tolte, e le rifai dal nuovo posto.
-- **Uscendo dal programma** con azioni in attesa che si possono fare un avviso dice quali sono e il tempo stimato:
+- **Uscendo dal programma** con azioni in attesa si apre la stessa anteprima, con **Annulla** preselezionato:
   **Applica ed esci** (a iPhone connesso: il programma si chiude alla fine, con un messaggio solo se qualcosa non
   riesce), **Esci senza applicare** (restano in attesa per la prossima volta) o **Annulla**.
 
@@ -706,8 +710,8 @@ Tutte vanno **in attesa** e partono con **Applica** (vedi [Le azioni in attesa](
   quell'album e ne prende l'artista dell'album. Quindi ad *Applica*, se dei brani da ricopiare (*Ricopia*, o *Usa
   i tag* quando serve ricopiare) sul PC hanno un altro album o un altro artista dell'album (non solo un'altra
   grafia: per esempio il nome del gruppo sul PC e "Artisti Vari" sull'iPhone), un avviso elenca gli album e chiede: **Ricopia
-  gli album interi** (scelta predefinita: si tolgono tutti i brani dell'album, si controlla che l'iPhone li abbia
-  tolti, come per *La grafia* sotto, e si ricopiano dal PC), **Solo i brani scelti** o **Annulla**. Un album con
+  gli album interi** (vedi i brani e le playlist nei dettagli: si tolgono tutti i brani dell'album, si controlla che
+  l'iPhone li abbia tolti e si ricopiano dal PC), **Solo i brani scelti** o **Annulla** (predefinito). Un album con
   brani senza sorgente associata non si può ricopiare intero. All'uscita (*Applica ed esci*) l'avviso non compare
   e si ricopiano solo i brani.
 - **Album interi.** Se in un *Applica* si ricopiano tutti i brani che un album ha sull'iPhone, l'album si ricopia

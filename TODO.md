@@ -146,11 +146,11 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
 
 ### Interfaccia — miglioramenti di usabilità
 
-- [ ] **Mostrare prima le conseguenze di Applica.** Completare la proposta del 26/11 su *Usa i tag*: indicare
+- [x] **Mostrare prima le conseguenze di Applica.** Completare la proposta del 26/11 su *Usa i tag*: indicare
   nella [finestra](./myeasymp3toiphone/gui/apply_dialog.py) quali azioni diventano *Ricopia*, quali altri brani
   saranno coinvolti e quali playlist richiederanno un intervento. Usare la stessa anteprima per *Applica ed esci*,
   con *Annulla* come scelta predefinita.
-- [ ] **Rendere gestibili anche le azioni bloccate.** Se nessuna voce è pronta, sostituire *Applica 0 azioni*
+- [x] **Rendere gestibili anche le azioni bloccate.** Se nessuna voce è pronta, sostituire *Applica 0 azioni*
   con *Vedi coda*. Mostrare per ogni voce il motivo e il rimedio (*Apri cartella*, *Ricollega disco*, *Connetti
   iPhone*). Permettere di rimuovere una sola voce senza dover usare *Annulla tutto*.
 - [ ] **Mostrare tutti i file prima del Cestino.** Per [copie doppie](./myeasymp3toiphone/gui/check_results.py#L687)

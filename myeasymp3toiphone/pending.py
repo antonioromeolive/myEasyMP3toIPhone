@@ -509,9 +509,20 @@ class Pending:
     def remove(self, keys) -> int:
         removed = 0
         self._version += 1
+        forgotten = set()
         for key in keys:
-            if self.items.pop(key, None) is not None:
+            entry = self.items.pop(key, None)
+            if entry is not None:
                 removed += 1
+                if self.recovery:
+                    if key.startswith(FILE_PREFIX):
+                        forgotten.add(key[len(FILE_PREFIX):])
+                    elif entry["action"] == ALBUM:
+                        forgotten.update(path_key(path) for path in entry["paths"])
+                    elif entry.get("path"):
+                        forgotten.add(path_key(entry["path"]))
+        if forgotten:
+            self.recovery = {path: info for path, info in self.recovery.items() if path_key(path) not in forgotten}
         return removed
 
     def entries(self) -> list:

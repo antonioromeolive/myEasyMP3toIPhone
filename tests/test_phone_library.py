@@ -1014,21 +1014,98 @@ def test_exit_with_pending_changes_asks_first(tmp_path, monkeypatch):
     app = QApplication.instance() or QApplication([])
     window = MainWindow()
     try:
-        assert window._ask_pending_on_exit() == main_window.EXIT_NOW              # niente in attesa
+        assert window._ask_pending_on_exit() == (main_window.EXIT_NOW, [])
         from myeasymp3toiphone.pending import SEND, Job
         track = _pc("Nuovo", "Gruppo Finto", "Disco Uno")
+        track.path = tmp_path / "Nuovo.mp3"
+        write_mp3(track.path)
+        window.pending.set(track.path, SEND)
         monkeypatch.setattr(window, "pending_jobs", lambda: [Job("file:nuovo", SEND, track=track)])
-        # iPhone non collegato: solo "Esci senza applicare" e "Annulla" (i test scelgono il primo)
-        assert window._ask_pending_on_exit() == main_window.EXIT_NOW
+        answers = iter([main_window.EXIT_WITHOUT_APPLY, 0, 1, 1])
+
+        def preview(dialog):
+            assert dialog._apply.text() == "Applica ed esci"
+            assert dialog._apply.isEnabled() == window.iphone_panel.connected
+            assert [b.text() for b in dialog._buttons.buttons() if b.isDefault()] == ["Annulla"]
+            return next(answers)
+
+        monkeypatch.setattr(main_window.ApplyDialog, "exec", preview)
+        assert window._ask_pending_on_exit() == (main_window.EXIT_NOW, [])
         monkeypatch.setattr(type(window.iphone_panel), "connected", property(lambda self: True))
         applied = []
         monkeypatch.setattr(window.iphone_panel, "apply_jobs",
                             lambda *args, **kwargs: applied.append(kwargs))
-        assert window._ask_pending_on_exit() == main_window.EXIT_AFTER_APPLY       # "Applica ed esci"
+        assert window._ask_pending_on_exit() == (main_window.EXIT_CANCEL, [])
+        assert window._ask_pending_on_exit() == (main_window.EXIT_AFTER_APPLY, window.pending_jobs())
         window.close()
         assert applied and applied[0]["closing"] and window._exit_checked
     finally:
         window._exit_checked = True
+        window.close()
+        app.processEvents()
+
+
+def test_blocked_queue_removes_only_selected_even_after_recovery(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QApplication
+    from myeasymp3toiphone.gui.main_window import MainWindow, ApplyDialog
+    from myeasymp3toiphone.pending import SEND, Pending
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    try:
+        closed = tmp_path / "non aperto.mp3"
+        missing = tmp_path / "assente.mp3"
+        write_mp3(closed)
+        window.pending.set(closed, SEND)
+        window.pending.set(missing, SEND)
+        window.pending.recovery[str(closed)] = {"old": 0, "new": 5, "sent": False}
+        window.pending_changed()
+        assert window._apply_button.text() == "Vedi coda…" and window._apply_button.isEnabled()
+
+        def inspect(dialog):
+            group = dialog._tree.topLevelItem(0)
+            assert not dialog._apply.isEnabled() and group.childCount() == 2
+            assert "Apri cartella" in group.child(0).text(1)
+            assert "Ricollega il disco" in group.child(1).text(1)
+            dialog._clicked(group.child(0), 2)
+            assert dialog._tree.topLevelItem(0).childCount() == 1
+            return 0
+
+        monkeypatch.setattr(ApplyDialog, "exec", inspect)
+        window._apply_pending()
+        saved = Pending(window.pending.home)
+        saved.recover([])
+        assert saved.total() == 1 and saved.get(missing) == SEND
+    finally:
+        window._exit_checked = True
+        window.close()
+        app.processEvents()
+
+
+def test_preview_implicit_replace_and_album_tracks(monkeypatch):
+    from PySide6.QtWidgets import QApplication
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    from myeasymp3toiphone.pending import ALBUM, UPDATE, Job
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    try:
+        item = _phone(1, "Brano", "Vecchio", "Album")
+        item.sync_id = 1
+        item.playlists = ("Auto", "Manuale")
+        item.computer_playlists = ("Auto",)
+        track = _pc("Brano", "Nuovo", "Album")
+        panel = window.iphone_panel
+        job = Job("a", UPDATE, track, item)
+        note = panel.jobs_notes([job])
+        assert "Usa i tag → Ricopia" in note and str(track.path) in note
+        assert "Auto: Brano" in note and "Manuale: Brano" in note
+        other = _phone(2, "Altro", "Vecchio", "Album")
+        other.sync_id = 2
+        note = panel.jobs_notes([Job("album", ALBUM, [track], [item, other])])
+        assert "Elimina senza ricopiare" in note and "Altro" in note
+        monkeypatch.setattr(panel, "split_for_spelling",
+                            lambda *_: ([], [(item, track), (other, _pc("Altro", "Nuovo", "Album"))], 0))
+        assert "Altro" in panel.jobs_notes([job])
+    finally:
         window.close()
         app.processEvents()
 
@@ -1796,6 +1873,9 @@ def test_everything_for_the_iphone_waits_for_apply(tmp_path, monkeypatch):
     try:
         here = [_pc("Uno", "Gruppo Finto", "Disco"), _pc("Due", "Gruppo Finto", "Disco", year="2001"),
                 _pc("Tre", "Gruppo Finto", "Disco")]
+        for track in here:
+            track.path = tmp_path / track.path.name
+            write_mp3(track.path)
         window.tracks = here
         phone = [_phone(1, "Uno", "Gruppo Finto", "Disco"), _phone(2, "Due", "Gruppo Finto", "Disco", year="2000"),
                  _phone(3, "Solo qui", "Altro Gruppo", "Altro Disco")]
@@ -1819,7 +1899,7 @@ def test_everything_for_the_iphone_waits_for_apply(tmp_path, monkeypatch):
         assert summary(jobs).startswith("1 brano da copiare da PC a iPhone · 1 brano da ricopiare")
         tab = window._tabs.indexOf(panel)
         assert window._tabs.tabText(tab) == "iPhone · 4 in attesa"
-        assert window._apply_button.isEnabled() and window._apply_button.text() == "Applica 4 azioni…"
+        assert window._apply_button.isEnabled() and window._apply_button.text() == "Vedi coda…"
         dialog = ApplyDialog(window, jobs, window._remove_pending, panel.jobs_seconds, panel.jobs_notes, False,
                              "iPhone di prova")
         assert not dialog._apply.isEnabled()                         # iPhone non connesso: si guarda soltanto
@@ -2054,7 +2134,7 @@ def test_apply_removes_done_actions_and_tells_what_it_did(tmp_path):
         assert "1 azione non è riuscita: resta in attesa" in text and "Due.mp3: non è un MP3 leggibile" in text
         window.pending_done([job.key for job in done], len(jobs) - len(done))
         assert window.pending.total() == 1 and window.pending.get(here[1].path) == SEND
-        assert window._apply_button.text() == "Applica 1 azione…"
+        assert window._apply_button.text() == "Vedi coda…"
         assert window._pending_last.text() == "Applicate 2 azioni sull'iPhone; 1 non riuscita resta in attesa."
     finally:
         window._exit_checked = True
@@ -2126,7 +2206,7 @@ def _button_color(app, button):
     return result
 
 
-def test_apply_button_turns_red_while_applying(monkeypatch):
+def test_apply_button_turns_red_while_applying(monkeypatch, tmp_path):
     """Durante Applica il pulsante dice Ferma ed è rosso davvero (non solo il testo), alla fine torna verde."""
     import threading
     import time
@@ -2145,6 +2225,8 @@ def test_apply_button_turns_red_while_applying(monkeypatch):
     release = threading.Event()
     try:
         here = [_pc("Uno", "Gruppo Finto", "Disco")]
+        here[0].path = tmp_path / "Uno.mp3"
+        write_mp3(here[0].path)
         window.tracks = here
         window.set_phone_tracks([], "iPhone di prova")
         window._rebuild_views()

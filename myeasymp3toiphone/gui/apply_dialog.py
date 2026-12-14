@@ -11,7 +11,8 @@ from __future__ import annotations
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
-    QAbstractItemView, QDialog, QDialogButtonBox, QLabel, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
+    QAbstractItemView, QDialog, QDialogButtonBox, QLabel, QPlainTextEdit, QPushButton, QTreeWidget, QTreeWidgetItem,
+    QVBoxLayout,
 )
 
 from .. import estimate
@@ -28,7 +29,7 @@ GROUPS = (
      "da ricopiare interi da PC a iPhone"),
     (REPLACE, "Ricopia da PC a iPhone",
      "il file sull'iPhone è sostituito da quello del PC: perde ascolti e playlist", "da ricopiare da PC a iPhone"),
-    (UPDATE, "Usa i tag da PC a iPhone", "solo i tag: sull'iPhone diventano quelli del PC",
+    (UPDATE, "Usa i tag da PC a iPhone", "controlla sotto quali brani richiedono Ricopia",
      "con i tag da portare da PC a iPhone"),
     (EDIT, "Cambia i tag sull'iPhone", "i tag scritti con Cambia i tag nella scheda iPhone",
      "con i tag da cambiare sull'iPhone"),
@@ -42,6 +43,7 @@ GROUPS = (
 )
 REMOVE_COLOR = QColor(192, 57, 43)     # la ✕ e "Togli il gruppo"
 MAX_EXPANDED = 300                     # un gruppo più grande si apre chiuso (si apre con la freccia)
+EXIT_WITHOUT_APPLY = 2
 EDIT_LABELS = {"title": "Titolo", "album": "Album", "genre": "Genere", "year": "Anno", "track_number": "N. traccia",
                "disc_number": "N. disco", "compilation": "Compilation"}
 
@@ -153,12 +155,14 @@ class ApplyDialog(QDialog):
     esempio la fine di un'operazione): il pulsante si accende da solo, e quando è spento il motivo si legge accanto."""
 
     def __init__(self, parent, jobs: list, remove, seconds, notes, ready: bool, device: str, status=None,
-                 changed=None) -> None:
+                 changed=None, *, blocked=None, closing=False) -> None:
         super().__init__(parent)
         self.setWindowTitle(tr("Applica le azioni in attesa sull'iPhone"))
         self.resize(900, 600)
         self.jobs = list(jobs)
         self._remove = remove
+        self._blocked = blocked
+        self._closing = closing
         self._seconds = seconds
         self._notes = notes
         self._ready = ready
@@ -177,15 +181,20 @@ class ApplyDialog(QDialog):
         self._tree.itemClicked.connect(self._clicked)
         self._tree.itemSelectionChanged.connect(
             lambda: self._remove_selected.setEnabled(bool(self._selected_keys())))
-        self._footer = QLabel()
-        self._footer.setWordWrap(True)
-        self._footer.setStyleSheet("color: gray")
+        self._footer = QPlainTextEdit()
+        self._footer.setReadOnly(True)
+        self._footer.setAccessibleName(tr("Conseguenze delle azioni"))
         self._why = QLabel()
         self._why.setWordWrap(True)
         self._why.setStyleSheet("color: rgb(210, 130, 0); font-weight: bold")
         self._buttons = QDialogButtonBox()
         self._apply = self._buttons.addButton(tr("Applica"), QDialogButtonBox.AcceptRole)
         self._apply.setProperty("role", "go")
+        self._apply.setAutoDefault(False)
+        if closing:
+            leave = self._buttons.addButton(tr("Esci senza applicare"), QDialogButtonBox.ActionRole)
+            leave.setAutoDefault(False)
+            leave.clicked.connect(lambda: self.done(EXIT_WITHOUT_APPLY))
         cancel = self._buttons.addButton(tr("Annulla"), QDialogButtonBox.RejectRole)
         cancel.setDefault(True)
         self._remove_selected = QPushButton("Togli le selezionate")
@@ -196,8 +205,8 @@ class ApplyDialog(QDialog):
         self._buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
         layout.addWidget(self._header)
-        layout.addWidget(self._tree, 1)
-        layout.addWidget(self._footer)
+        layout.addWidget(self._tree, 3)
+        layout.addWidget(self._footer, 2)
         layout.addWidget(self._why)
         layout.addWidget(self._buttons)
         if changed is not None:
@@ -214,15 +223,14 @@ class ApplyDialog(QDialog):
         self._tree.setUpdatesEnabled(False)
         self._tree.clear()
         bold = None
-        for action, label, sub, _phrase in GROUPS:
-            members = []
-            for job in self.jobs:
-                if job.action == action:
-                    members.append(job)
+        blocked = self._blocked(self.jobs) if self._blocked else []
+        groups = list(GROUPS)
+        if blocked:
+            groups.append((None, "Azioni bloccate", "Restano in attesa: vedi il rimedio per ogni voce", ""))
+        for action, label, sub, _phrase in groups:
+            members = [(job.key, *describe(job)) for job in self.jobs if job.action == action] if action else blocked
             if members:
-                keys = []
-                for job in members:
-                    keys.append(job.key)
+                keys = [row[0] for row in members]
                 group = QTreeWidgetItem([f"{tr(label)} ({len(members)})", tr(sub), tr("Togli il gruppo")])
                 if bold is None:
                     bold = group.font(0)
@@ -232,13 +240,12 @@ class ApplyDialog(QDialog):
                 group.setToolTip(2, tr("Togli tutte le azioni di questo gruppo"))
                 group.setForeground(2, QBrush(REMOVE_COLOR))
                 rows = []
-                for job in members:
-                    name, detail = describe(job)
+                for key, name, detail in members:
                     row = QTreeWidgetItem([name, detail, "✕"])
                     row.setToolTip(0, name)
                     row.setToolTip(1, detail)
                     row.setToolTip(2, tr("Togli questa azione: non parte"))
-                    row.setData(2, Qt.UserRole, [job.key])
+                    row.setData(2, Qt.UserRole, [key])
                     row.setForeground(2, QBrush(REMOVE_COLOR))
                     row.setTextAlignment(2, Qt.AlignCenter)
                     rows.append(row)
@@ -247,17 +254,20 @@ class ApplyDialog(QDialog):
                 group.setExpanded(len(members) <= MAX_EXPANDED)
         self._tree.setUpdatesEnabled(True)
         count = len(self.jobs)
-        if count:
-            self._header.setText(f"<b>Azioni in attesa per {self._device}: {count}</b>. La ✕ (o Canc sulle righe "
+        total = count + len(blocked)
+        if total:
+            self._header.setText(f"<b>Azioni in attesa per {self._device}: {total}</b>. La ✕ (o Canc sulle righe "
                                  "selezionate) toglie un'azione: non parte, il brano resta com'è e la rimetti dalle "
                                  "schede.")
         else:
             self._header.setText("<b>Nessuna azione</b>: le hai tolte tutte.")
         footer = job_estimate(self.jobs, self._seconds(self.jobs)) if count else ""
         notes = self._notes(self.jobs) if count else ""
-        footer += notes + "\n\n" + SYNC_WARNING
-        self._footer.setText(footer.strip())
-        self._apply.setText(f"Applica {count} azioni" if count != 1 else "Applica 1 azione")
+        self._footer.setPlainText(tr((footer + notes + "\n\n" + SYNC_WARNING).strip()))
+        self._footer.setVisible(bool(count))
+        label = f"Applica {count} azioni" if count != 1 else "Applica 1 azione"
+        self._apply.setText("Applica ed esci" if self._closing else label)
+        self._apply.setVisible(bool(count))
         self._remove_selected.setEnabled(False)
         self._update_ready()
 
@@ -269,7 +279,9 @@ class ApplyDialog(QDialog):
             self._reason = "Per applicarle connetti l'iPhone (e aspetta la fine dell'operazione in corso)."
         count = len(self.jobs)
         self._apply.setEnabled(bool(count) and self._ready)
-        if not count:
+        if not count and self._tree.topLevelItemCount():
+            why = "Nessuna azione pronta. Puoi togliere singole voci con Canc."
+        elif not count:
             why = "Non c'è niente da applicare: le azioni sono state tolte tutte."
         elif not self._ready:
             why = f"Applica è spento. {self._reason}"

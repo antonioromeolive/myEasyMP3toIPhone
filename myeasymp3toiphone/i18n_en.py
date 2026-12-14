@@ -7,6 +7,22 @@
 controlla. I testi tecnici restano uguali."""
 
 CATALOG = {
+    "controlla sotto quali brani richiedono Ricopia": "check below which tracks need to be copied again",
+    "Conseguenze delle azioni": "Effects of the actions",
+    "Azioni bloccate": "Blocked actions",
+    "Restano in attesa: vedi il rimedio per ogni voce": "Still pending: see how to fix each item",
+    "Nessuna azione pronta. Puoi togliere singole voci con Canc.": "No actions ready. Press Delete to remove individual items.",
+    "Usa i tag → Ricopia": "Use tags → Copy again",
+    "Copia → Ricopia": "Copy → Copy again",
+    "Ricopia": "Copy again",
+    "Elimina senza ricopiare": "Delete without replacing",
+    "Sostituzioni ed eliminazioni: si perdono gli ascolti.": "Replacements and deletions: play counts will be lost.",
+    "Brani eliminati anche dalle playlist, senza sostituzione:": "Tracks also removed from playlists, without replacement:",
+    "File non disponibile. Ricollega il disco o ripristina il file.": "File unavailable. Reconnect the drive or restore the file.",
+    "Cartella chiusa. Usa Apri cartella.": "Folder closed. Use Open folder.",
+    "Elenco non aggiornato. Connetti l'iPhone.": "List not up to date. Connect the iPhone.",
+    "Controlla la sorgente e l'associazione, poi rileggi l'iPhone.": "Check the source and the link, then refresh the iPhone.",
+    "Vedi coda…": "View queue…",
     "File illeggibile o di formato sconosciuto: {0}": "Unreadable file or unknown format: {0}",
     "{0}\n\nIl file resta intatto. Prima di riavviare, conservane una copia e ripristina il file dall'ultimo archivio valido in Backup oppure correggilo.":
         "{0}\n\nThe file has not been changed. Before restarting, keep a copy and restore the file from the last valid archive in Backup or repair it.",

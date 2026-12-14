@@ -2158,13 +2158,13 @@ class IPhonePanel(QWidget):
                 text += (f"\n\n{blocked} album hanno brani senza sorgente associata su questo PC: non si possono "
                          "ricopiare interi, per quelli si ricopiano solo i brani scelti.")
             box = QMessageBox(QMessageBox.Warning, "Brani che cambiano album", text, QMessageBox.NoButton, self)
+            if whole:
+                box.setDetailedText(self._replacement_notes(whole, [], [], []).strip())
             entire = box.addButton(f"Ricopia gli album interi ({songs(len(whole))})", QMessageBox.AcceptRole)
             only = box.addButton(f"Solo i brani scelti ({songs(len(pairs))})", QMessageBox.ActionRole)
-            box.addButton("Annulla", QMessageBox.RejectRole)
-            box.setDefaultButton(entire)
+            cancel = box.addButton("Annulla", QMessageBox.RejectRole)
+            box.setDefaultButton(cancel)
             entire.setEnabled(bool(whole))
-            if not whole:
-                box.setDefaultButton(only)
             box.exec()
             clicked = box.clickedButton()
             if clicked is entire:
@@ -2218,17 +2218,31 @@ class IPhonePanel(QWidget):
                                   edits=len(tag_edits) + len(edits))
         return result
 
-    def jobs_notes(self, jobs: list) -> str:
-        """Le righe in più della finestra di Applica: gli album da ricopiare interi per la grafia, le playlist da
-        sistemare a mano dopo un rimpiazzo."""
-        _sends, _removes, updates, replaces, _edits = self._split_jobs(jobs)
-        plan = self.send_plan(jobs)
-        replaces = replaces + plan.replaces
-        _rest, whole, blocked = self.split_for_spelling(updates + replaces, self.full_albums(replaces))
-        text = self._spelling_text(whole, blocked) + self._send_plan_text(plan)
+    @staticmethod
+    def _replacement_notes(pairs: list, updates: list, copies: list, removed: list) -> str:
+        tag_ids = {item.pid for item, _track in updates}
+        copy_ids = {item.pid for item, _track in copies}
         replaced = []
-        for phone_track, _track in replaces + whole:
-            replaced.append(phone_track)
+        removed = list(removed)
+        lines = []
+        for item, track in pairs:
+            if track is None:
+                removed.append(item)
+            else:
+                replaced.append(item)
+                if item.pid in tag_ids:
+                    label = tr("Usa i tag → Ricopia")
+                elif item.pid in copy_ids:
+                    label = tr("Copia → Ricopia")
+                else:
+                    label = tr("Ricopia")
+                lines.append(f"• {label}: {item.display_artist} — {item.tags.title} ({item.tags.album}) → {track.path}")
+        for item in removed:
+            lines.append(f"• {tr('Elimina senza ricopiare')}: {item.display_artist} — {item.tags.title} "
+                         f"({item.tags.album}) · {item.remote_path}")
+        text = ""
+        if lines:
+            text = "\n\n" + tr("Sostituzioni ed eliminazioni: si perdono gli ascolti.") + "\n" + "\n".join(lines)
         automatic = playlist_reminder(replaced, from_computer=True)
         if automatic:
             text += ("\n\nI brani da ricopiare sono in playlist messe da un computer: si rifanno da sole, con i "
@@ -2237,6 +2251,29 @@ class IPhonePanel(QWidget):
         if reminder:
             text += ("\n\nI brani da ricopiare sono in playlist fatte sul telefono: il computer non le può cambiare, "
                      "andranno sistemate a mano (alla fine te le ricordo):\n" + reminder)
+        lost = "\n".join(filter(None, [playlist_reminder(removed), playlist_reminder(removed, from_computer=True)]))
+        if lost:
+            text += "\n\n" + tr("Brani eliminati anche dalle playlist, senza sostituzione:") + "\n" + lost
+        return text
+
+    def jobs_notes(self, jobs: list) -> str:
+        """Le stesse sostituzioni di _run_jobs, comprese quelle implicite e gli album interi."""
+        _sends, removes, updates, replaces, _edits = self._split_jobs(jobs)
+        plan = self.send_plan(jobs)
+        replaces += plan.replaces
+        _rest, whole, blocked = self.split_for_spelling(updates + replaces, self.full_albums(replaces))
+        taken = {item.pid for item, _track in whole}
+        _edits, pairs = phone_actions.plan_updates([pair for pair in updates if pair[0].pid not in taken])
+        pairs.extend(pair for pair in replaces if pair[0].pid not in taken)
+        pairs.extend(whole)
+        text = self._spelling_text(whole, blocked) + self._send_plan_text(plan)
+        for job in jobs:
+            if job.action == ALBUM:
+                album, extra = phone_actions.album_pairs([item for item in job.phone if item.from_computer], job.track)
+                pairs.extend(album)
+                for track in extra:
+                    text += "\n• " + tr("Copia da PC a iPhone") + ": " + str(track.path)
+        text += self._replacement_notes(pairs, updates, plan.replaces, removes + plan.removes)
         return text
 
     def send_plan(self, jobs: list):
