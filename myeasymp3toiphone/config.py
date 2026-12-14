@@ -190,16 +190,27 @@ def setting_value(text: str) -> str:
 
 # --------------------------------------------------------------------------- JSON
 
-def read_json(path: Path):
-    """I dati del file; None se manca o non è leggibile."""
+class UnreadableData(OSError):
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        super().__init__(f"File illeggibile o di formato sconosciuto: {path}")
+
+
+def read_json(path: Path, *, protected: bool = False):
+    """None se manca. Per i dati non ricostruibili un file illeggibile impedisce di ripartire da zero."""
     result = None
     try:
         result = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         result = None
     except (OSError, ValueError) as exc:
+        if protected:
+            raise UnreadableData(path) from exc
         log.warning("File illeggibile ignorato %s: %s", path, exc)
         result = None
+    else:
+        if protected and not isinstance(result, dict):
+            raise UnreadableData(path)
     return result
 
 
@@ -618,12 +629,15 @@ class AppSettings:
     def load(cls, folder: Path | None = None) -> "AppSettings":
         if folder is None:
             folder = config_dir()
-        data = read_json(folder / SETTINGS_FILE)
+        data = read_json(folder / SETTINGS_FILE, protected=True)
         known = {f.name for f in fields(cls)}
+        defaults = cls()
         values = {}
         if isinstance(data, dict):
             for key, value in data.items():
                 if key in known:
+                    if type(value) is not type(getattr(defaults, key)):
+                        raise UnreadableData(folder / SETTINGS_FILE)
                     values[key] = value
         result = cls(**values)
         return result

@@ -18,7 +18,7 @@ from pathlib import Path
 
 from .config import (
     DEFAULT_SCAN_PROFILE, HOME_ENV_VAR, KEYRING_SERVICE, OLD_KEYRING_SERVICE, OLD_PRODUCT, SETTINGS_FILE, AppSettings,
-    config_dir, home_env_ignored, load_profiles, move_old_secret, server_entry,
+    UnreadableData, config_dir, home_env_ignored, load_profiles, move_old_secret, server_entry,
 )
 from .version import app_version
 
@@ -108,6 +108,10 @@ def prepare(tick: Callable[[], None] = lambda: None, announce: Callable[[str], N
     version = app_version().split(" ", 1)[0]
     _adopt_old_record(home)
     home_backup.backup_if_needed(home, version, tick, announce)
+    from .pending import Pending
+    from .overlay import TagOverlay
+    Pending(home)
+    TagOverlay(home)
     migrate_from_old_name(home)
     variables_file = env_file.env_file_path(home)
     _notices.extend(env_file.load(variables_file))
@@ -184,6 +188,22 @@ def ready(in_console: bool = False) -> bool:
     except home_backup.BackupError as exc:
         result = False
         _show_failure(str(exc), in_console)
+    except UnreadableData as exc:
+        result = False
+        message = (f"{exc}\n\nIl file resta intatto. Prima di riavviare, conservane una copia e ripristina il file "
+                   "dall'ultimo archivio valido in Backup oppure correggilo.")
+        if in_console:
+            _show_failure(message, True)
+        else:
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QDesktopServices
+            from PySide6.QtWidgets import QApplication, QMessageBox
+            _app = QApplication.instance() or QApplication(sys.argv)
+            box = QMessageBox(QMessageBox.Warning, "Recupero dati", message, QMessageBox.Close)
+            folder = box.addButton("Apri cartella dati", QMessageBox.ActionRole)
+            box.exec()
+            if box.clickedButton() is folder and not QDesktopServices.openUrl(QUrl.fromLocalFile(str(exc.path.parent))):
+                _show_failure(message, False)
     except OSError as exc:
         result = False
         _show_failure(f"La cartella dati non si può usare ({type(exc).__name__}: {exc}): il programma si ferma. "

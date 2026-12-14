@@ -136,7 +136,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
 - [x] **Rendere recuperabili le interruzioni.** Aggiungere prove con iPhone simulato nei punti B02, B07 e B11:
   prima dell'eliminazione, dopo l'eliminazione e prima della rilettura finale. Riaprire la coda da disco e controllare
   quali file restano da inviare. Non ripetere automaticamente un'operazione dall'esito incerto.
-- [ ] **Non riscrivere dati illeggibili come se fossero nuovi.** [read_json](./myeasymp3toiphone/config.py#L193)
+- [x] **Non riscrivere dati illeggibili come se fossero nuovi.** [read_json](./myeasymp3toiphone/config.py#L193)
   restituisce lo stesso risultato per file assente e file illeggibile. Per impostazioni, coda e modifiche in sospeso
   distinguere i due casi, conservare il file originale e offrire il recupero prima del prossimo salvataggio.
 - [x] **Evitare scansioni ripetute durante la selezione.** Per 100 album e 1.000 brani sull'iPhone,

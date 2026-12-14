@@ -21,7 +21,7 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from .config import read_json, write_json
+from .config import UnreadableData, read_json, write_json
 from .tags import TAG_FIELDS, TrackTags
 
 log = logging.getLogger(__name__)
@@ -60,11 +60,14 @@ class TagOverlay:
     def __init__(self, home: Path) -> None:
         self.home = home
         self.entries = {}
-        data = read_json(home / OVERLAY_FILE)
+        data = read_json(home / OVERLAY_FILE, protected=True)
+        if data is not None and not isinstance(data.get("files"), dict):
+            raise UnreadableData(home / OVERLAY_FILE)
         if isinstance(data, dict) and isinstance(data.get("files"), dict):
             for key, entry in data["files"].items():
-                if isinstance(entry, dict):
-                    self.entries[key] = entry
+                if not isinstance(entry, dict) or not isinstance(entry.get("tags", {}), dict):
+                    raise UnreadableData(home / OVERLAY_FILE)
+                self.entries[key] = entry
 
     # ------------------------------------------------------------------ lettura
 

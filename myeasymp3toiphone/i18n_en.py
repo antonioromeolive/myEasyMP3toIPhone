@@ -7,6 +7,11 @@
 controlla. I testi tecnici restano uguali."""
 
 CATALOG = {
+    "File illeggibile o di formato sconosciuto: {0}": "Unreadable file or unknown format: {0}",
+    "{0}\n\nIl file resta intatto. Prima di riavviare, conservane una copia e ripristina il file dall'ultimo archivio valido in Backup oppure correggilo.":
+        "{0}\n\nThe file has not been changed. Before restarting, keep a copy and restore the file from the last valid archive in Backup or repair it.",
+    "Recupero dati": "Data recovery",
+    "Apri cartella dati": "Open data folder",
     "Azioni: {0} · Album: {1} · Brani: {2} · Playlist: {3} · Suonerie: {4}. Tempo stimato: {5}.":
         "Actions: {0} · Albums: {1} · Tracks: {2} · Playlists: {3} · Ringtones: {4}. Estimated time: {5}.",
     "Rilettura non riuscita. Riconnetti l'iPhone: {0}": "Refresh failed. Reconnect the iPhone: {0}",

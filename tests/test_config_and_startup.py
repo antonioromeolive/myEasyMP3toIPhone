@@ -9,10 +9,27 @@ import re
 import zipfile
 from pathlib import Path
 
+import pytest
+
 from myeasymp3toiphone import config, env_file, environment, home_backup, startup
 from myeasymp3toiphone.config import (
     ANTHROPIC, KEYRING_SERVICE, SERVER_IN_STORE, ProviderProfile, load_profiles, save_profiles, set_secret,
 )
+
+
+@pytest.mark.parametrize("name,content", [
+    (config.SETTINGS_FILE, b'{"language":7}'),
+    ("iphone_in_attesa.json", b'{"version":99,"items":{}}'),
+    ("modifiche_tag.json", b'{"files":null}'),
+    ("iphone_in_attesa.json", b"non json"),
+    (config.SETTINGS_FILE, b"\xff"),
+])
+def test_startup_stops_before_overwriting_unreadable_data(name, content, capsys):
+    path = config.config_dir() / name
+    path.write_bytes(content)
+    assert not startup.ready(in_console=True)
+    assert path.read_bytes() == content
+    assert "Backup" in capsys.readouterr().err
 
 
 def test_private_server_and_key_never_in_file(isolated):

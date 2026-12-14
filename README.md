@@ -1172,6 +1172,10 @@ chiave nelle Impostazioni (Gestione credenziali di Windows).
 
 ## La cartella dati
 
+Se le impostazioni, la coda o le modifiche in sospeso non si leggono, il programma si ferma senza
+sostituirle con dati vuoti. Usa **Apri cartella dati**, conserva una copia del file indicato e correggilo
+oppure estrai la sua ultima versione valida da un archivio in `Backup`. Poi riavvia il programma.
+
 `%USERPROFILE%\.myEasyMP3toIPhone` (o `MYEASYMP3TOIPHONE_HOME`): tutto quello che il programma conserva, mai nella cartella del
 programma. La musica invece sta nella Libreria.
 

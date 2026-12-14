@@ -73,8 +73,6 @@ def test_saved_and_reconciled(tmp_path):
     assert again.reconcile(tracks, lambda track: statuses[track.tags.title]) == 1
     assert again.get(tracks[0].path) == "" and again.get(tracks[1].path) == REMOVE
     assert again.get(Path("D:/altro/x.mp3")) == UPDATE
-    (tmp_path / PENDING_FILE).write_text("non json", encoding="utf-8")
-    assert Pending(tmp_path).total() == 0
 
 
 def test_entries_of_missing_files_are_dropped(tmp_path):

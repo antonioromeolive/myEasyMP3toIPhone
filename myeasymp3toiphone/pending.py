@@ -43,7 +43,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .config import read_json, write_json
+from .config import UnreadableData, read_json, write_json
 from .overlay import path_key
 from .phone_library import DEVICE_ABSENT, DEVICE_STALE
 
@@ -229,7 +229,12 @@ class Pending:
         self.items = {}
         self._version = 0             # cresce a ogni cambio delle voci (la cache di _phone_paths)
         self._paths_cache = None
-        data = read_json(home / PENDING_FILE)
+        data = read_json(home / PENDING_FILE, protected=True)
+        if data is not None and (not isinstance(data.get("items"), dict)
+                                 or data.get("version") not in (OLD_VERSION, PENDING_VERSION)
+                                 or not isinstance(data.get("recovery", {}), dict)
+                                 or not isinstance(data.get("device_id", ""), str)):
+            raise UnreadableData(home / PENDING_FILE)
         if isinstance(data, dict) and isinstance(data.get("items"), dict):
             if isinstance(data.get("device_id"), str):
                 self.device_id = data["device_id"]
@@ -240,6 +245,8 @@ class Pending:
                     if (path and isinstance(record, dict) and type(record.get("old")) is int
                             and type(record.get("new")) is int and type(record.get("sent")) is bool):
                         self.recovery[path] = record
+                    else:
+                        raise UnreadableData(home / PENDING_FILE)
             if data.get("version") == OLD_VERSION:
                 for key, action in data["items"].items():
                     if action in (SEND, REMOVE, UPDATE):
