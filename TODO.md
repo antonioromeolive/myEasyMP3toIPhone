@@ -16,7 +16,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
   destinazione e ne chiede la rimozione completa anche se il collegamento fallisce prima del primo file.
   Creare una cartella temporanea univoca per ogni operazione e pulire solo quella. **Prova:** un file già presente
   nella cartella omonima deve restare intatto dopo successo, errore e annullamento.
-- [ ] **B02 · Ricopia può togliere il vecchio brano senza avere una copia pronta.**
+- [x] **B02 · Ricopia può togliere il vecchio brano senza avere una copia pronta.**
   Con una sorgente sparita dopo la lettura, [replace_tracks](./myeasymp3toiphone/phone_actions.py#L604) ha chiesto
   prima l'eliminazione; la lettura del file e la verifica del formato arrivano solo in
   [_send_batches](./myeasymp3toiphone/phone_actions.py#L307). Per un album con una sorgente non disponibile,
@@ -54,7 +54,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
   l'azione, è comparso l'avviso ma non è partito il passaggio che rimette in coda i brani tolti e non ricopiati.
   Salvare gli esiti già certi indipendentemente dalla rilettura. Alla riconnessione devono restare da copiare solo
   i brani mancanti, senza ripetere le azioni riuscite.
-- [ ] **B08 · Annulla tutto resta attivo mentre Applica scrive.**
+- [x] **B08 · Annulla tutto resta attivo mentre Applica scrive.**
   [La barra](./myeasymp3toiphone/gui/main_window.py#L1489) mostra *Ferma* ma consente anche di svuotare la coda
   promettendo che sull'iPhone non cambia niente. [Il lavoro già avviato](./myeasymp3toiphone/gui/iphone_panel.py#L2325)
   usa invece un elenco separato. Bloccare lo svuotamento e le modifiche alle voci in corso; lasciare *Ferma* e
@@ -63,7 +63,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
   [write_pc_tags](./myeasymp3toiphone/gui/pc_write.py#L205) ignora la richiesta: con annullamento già segnalato
   ha richiesto entrambe le scritture simulate. Finire il solo file in corso, non iniziare il successivo e distinguere
   nel riepilogo file modificati, non riusciti e non iniziati. Mantenere in sospeso i campi non scritti.
-- [ ] **B10 · Due album nella stessa cartella si sostituiscono in coda.**
+- [x] **B10 · Due album nella stessa cartella si sostituiscono in coda.**
   [Il piano](./myeasymp3toiphone/gui/main_window.py#L1750) distingue gli album, [la chiave](./myeasymp3toiphone/pending.py#L89)
   solo cartella e formato. Con due album MP3 diversi la barra ha annunciato due aggiunte, ma è rimasta solo la seconda.
   Distinguere anche l'identità dell'album e conservare la lettura delle vecchie voci. Verificare due azioni distinte
@@ -80,7 +80,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
   [La vista](./myeasymp3toiphone/gui/check_results.py#L985) ha nascosto la correzione APE prima che il lavoro
   partisse, anche se poi la scrittura è fallita. Segnare come tolti solo i vecchi tag di cui la rilettura conferma
   l'assenza; lasciare visibili e riprovabili le righe non riuscite.
-- [ ] **B13 · Una spunta può perdere la Ricopia dell'album.** Togliendo la spunta a un brano ≈ di un album in
+- [x] **B13 · Una spunta può perdere la Ricopia dell'album.** Togliendo la spunta a un brano ≈ di un album in
   attesa, [set_wanted](./myeasymp3toiphone/gui/main_window.py#L1274) ha sostituito l'album con una voce per file
   di tipo `album_intero`: zero azioni eseguibili, zero voci alla riapertura. Non convertire un'azione di gruppo
   in una per file; indicare come togliere l'intero album dalla finestra di Applica.
@@ -100,11 +100,11 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
   vuota, [il confronto](./myeasymp3toiphone/albumcheck.py#L649) non prova il catalogo successivo. Con un numero
   di tracce non valido (`?`) esce invece con `ValueError`. Trattare questi dati come errore del singolo catalogo,
   proseguire con gli altri e non dichiarare completo un album senza tracce di riferimento.
-- [ ] **B18 · Una voce malformata interrompe la lettura della coda.** Un anno `20xx` in *Cambia i tag* passa
+- [x] **B18 · Una voce malformata interrompe la lettura della coda.** Un anno `20xx` in *Cambia i tag* passa
   [il caricamento](./myeasymp3toiphone/pending.py#L216) ma causa `ValueError` al confronto con l'iPhone.
   Validare tipi e intervalli per campo, segnalare la voce non utilizzabile e conservare le altre senza applicare
   automaticamente valori di ripiego.
-- [ ] **B19 · Suonerie in attesa perse a disco scollegato.** Nella stessa prova la coda ha mantenuto l'MP3 ma
+- [x] **B19 · Suonerie in attesa perse a disco scollegato.** Nella stessa prova la coda ha mantenuto l'MP3 ma
   [reconcile_ringtones](./myeasymp3toiphone/pending.py#L383) ha scartato il file `.m4r`. Distinguere il disco
   assente dal file eliminato come per la musica. Ricollegando il disco, l'invio deve tornare disponibile una volta sola.
 - [x] **B20 · La conferma dei tag può essere più larga dello schermo.**
@@ -120,7 +120,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
 
 ### Bug — gravità bassa
 
-- [ ] **B22 · Conteggio In attesa non aggiornato.** Dopo la spunta nella tabella PC, la coda contava 1 e il
+- [x] **B22 · Conteggio In attesa non aggiornato.** Dopo la spunta nella tabella PC, la coda contava 1 e il
   filtro ancora 0. Far aggiornare a [set_wanted](./myeasymp3toiphone/gui/main_window.py#L1274) gli stessi contatori
   e le stesse viste degli altri comandi di coda. Provare aggiunta e rimozione con *In attesa* attivo.
 - [ ] **B23 · Tempo e unità sbagliati per gli album interi.** Per una voce di 25 brani,

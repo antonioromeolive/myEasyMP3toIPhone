@@ -236,7 +236,10 @@ per artista*.
   neutro (si apre l'elenco delle azioni, non parte niente). Ha un **pallino giallo** nell'angolo quando ci sono azioni
   da applicare: giallo pieno a iPhone connesso, **giallo scuro** a iPhone scollegato (connettilo per applicarle). A
   ogni azione aggiunta il pulsante **lampeggia giallo** tre volte, così si vede dove partirà.
-- **Annulla tutto** toglie tutte le azioni (sull'iPhone non cambia niente).
+- **Annulla tutto** toglie tutte le azioni (sull'iPhone non cambia niente). Durante *Applica* la coda è
+  bloccata: usa *Ferma*. Una spunta non modifica una *Ricopia* dell'album intero: per toglierla usa la ✕
+  dell'album in *Applica*. Anche nella stessa cartella gli album diversi hanno voci distinte. Se manca un
+  file dell'album la sostituzione non parte. Un disco scollegato non fa perdere le suonerie in attesa.
 - **Applica N azioni…** apre la finestra con **tutte le azioni**, divise per gruppo (*Copia da PC a iPhone*,
   *Ricopia da PC a iPhone*, *Usa i tag da PC a iPhone*, *Cambia i tag sull'iPhone*, *Elimina dall'iPhone*), ognuna
   con il brano e cosa cambia (il formato, i campi diversi, i valori nuovi). La **✕** di una riga, o **Togli il

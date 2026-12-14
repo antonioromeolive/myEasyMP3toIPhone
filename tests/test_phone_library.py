@@ -793,7 +793,7 @@ def test_various_artists_are_one_artist_with_extra_names():
         set_various_artist_names([])
 
 
-def test_recopy_whole_album_from_pc(monkeypatch):
+def test_recopy_whole_album_from_pc(monkeypatch, tmp_path):
     """Ricopia l'album intero da PC a iPhone: una voce sola per la copia dell'album (non l'MP3 accanto al FLAC), con
     tutti i file del PC; ad Applica si tolgono dall'iPhone tutti i brani della riga dell'album, anche quelli abbinati
     solo per i tag (≈) e quelli che sul PC non ci sono, poi si inviano tutti i file. Un brano in un'altra riga (un
@@ -810,6 +810,9 @@ def test_recopy_whole_album_from_pc(monkeypatch):
     try:
         here = [_pc("Uno", "Gruppo Finto", "Disco"), _pc("Due", "Gruppo Finto", "Disco"),
                 _pc("Tre", "Gruppo Finto", "Disco"), _pc("Quattro", "Gruppo Finto", "Disco")]
+        for track in here:
+            track.path = tmp_path / track.path.name
+            track.path.touch()
         flac = Track(path=here[0].path.with_suffix(".flac"), tags=here[0].tags.copy())     # l'altra copia
         window.tracks = here + [flac]
         phone = [_phone(1, "Uno", "Gruppo Finto", "Disco"), _phone(2, "Due", "Gruppo Finto", "Disco"),
@@ -838,6 +841,11 @@ def test_recopy_whole_album_from_pc(monkeypatch):
         assert Pending(window.pending.home).items == window.pending.items         # si rilegge uguale
         jobs = window.pending_jobs()
         assert len(jobs) == 1 and jobs[0].action == ALBUM
+        window.set_wanted([here[-1]], False)
+        assert window.pending.get(here[-1].path) == ALBUM
+        here[0].path.unlink()
+        assert not window.pending_jobs()
+        here[0].path.touch()
         assert sorted(item.pid for item in jobs[0].phone) == [1, 2, 4, 5]
         assert summary(jobs) == "1 album da ricopiare interi da PC a iPhone"
         assert describe(jobs[0]) == ("Gruppo Finto — Disco", "via dall'iPhone: 4 brani; da PC a iPhone: 4 brani")
@@ -2121,6 +2129,10 @@ def test_apply_button_turns_red_while_applying(monkeypatch):
         window._apply_clicked()
         app.processEvents()
         assert window._apply_button.text() == "Ferma" and window._apply_button.isEnabled()
+        assert not window._undo_button.isEnabled() and not window._tabs.isEnabled()
+        window._undo_pending()
+        window.set_wanted(here, False)
+        assert mw.Pending(window.pending.home).total() == 1
         assert _button_color(app, window._apply_button) == theme.RED
         assert window._apply_dot.label.isHidden()                          # durante Applica niente pallino
         release.set()

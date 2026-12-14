@@ -104,6 +104,42 @@ def test_old_format_is_read(tmp_path):
     assert pending.total() == 1 and pending.get(Path("C:/musica/a.mp3")) == SEND
 
 
+def test_invalid_edit_is_skipped_as_a_unit(tmp_path):
+    queue = Pending(tmp_path)
+    for number, values in enumerate(({"year": "20xx", "genre": "Pop"}, {"year": -1}, {"title": 12},
+                                     {"disc_number": True}, {"compilation": "no"}, {"track_number": 10000}), 1):
+        queue.set_phone(number, EDIT, values=values)
+    queue.set_phone(7, EDIT, values={"year": 2001})
+    queue.save()
+    loaded = Pending(tmp_path)
+    assert loaded.invalid == 6 and loaded.total() == 1
+    assert loaded.reconcile_phone([_Phone(7, year="2001")], None) == 1
+
+
+def test_ringtone_on_disconnected_drive(tmp_path, monkeypatch):
+    from myeasymp3toiphone import pending
+    path = tmp_path / "Squillo.m4r"
+    queue = Pending(tmp_path)
+    queue.set_ringtone(path, pending.RING_SEND)
+    monkeypatch.setattr(pending, "file_gone", lambda path: False)
+    assert queue.reconcile_ringtones(lambda path: True) == 0
+    path.touch()
+    assert queue.reconcile_ringtones(lambda path: False) == 0 and queue.total() == 1
+    assert queue.reconcile_ringtones(lambda path: True) == 1
+
+
+def test_two_albums_same_folder(tmp_path):
+    from myeasymp3toiphone.pending import album_key
+    queue = Pending(tmp_path)
+    for name in ("Uno", "Due"):
+        key = album_key(tmp_path, ".mp3", ("Gruppo", name))
+        queue.set_album(key, [tmp_path / (name + ".mp3")], [5], name)
+    queue.save()
+    loaded = Pending(tmp_path)
+    assert loaded.total() == 2 and loaded.remove([key]) == 1
+    assert loaded.entries()[0][1]["name"] == "Uno"
+
+
 def test_phone_entries_one_action_per_song(tmp_path):
     pending = Pending(tmp_path)
     song = Path("C:/musica/a.mp3")

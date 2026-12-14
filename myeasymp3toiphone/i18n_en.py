@@ -7,6 +7,11 @@
 controlla. I testi tecnici restano uguali."""
 
 CATALOG = {
+    "copia": "copy",
+    "Azioni non valide ignorate: {0}. Controlla la coda prima di applicarla.":
+        "Invalid actions ignored: {0}. Review the queue before applying it.",
+    "Per togliere l'album intero apri Applica e premi la ✕ dell'album.":
+        "To remove the whole album, open Apply and press its ✕.",
     "I tag sono cambiati: rileggi il file e riprova.": "Tags have changed: reload the file and try again.",
     "File del PC modificati: {0}. Non riusciti: {1}. Non iniziati: {2}.":
         "PC files modified: {0}. Failed: {1}. Not started: {2}.",

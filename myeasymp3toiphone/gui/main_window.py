@@ -207,7 +207,7 @@ class MainWindow(QMainWindow):
         self.scan_launcher = ScanLauncher(self)
         self.checks_panel = ChecksPanel(self)
         self._tabs.addTab(self.checks_panel, "Controlli")
-        QTimer.singleShot(0, self._startup)
+        QTimer.singleShot(0, self, self._startup)
 
     # ================================================================== costruzione interfaccia
 
@@ -541,6 +541,9 @@ class MainWindow(QMainWindow):
         with waiting():
             self._load_device_listing()
         self.statusBar().clearMessage()
+        if self.pending.invalid:
+            QMessageBox.warning(self, "Applica", f"Azioni non valide ignorate: {self.pending.invalid}. "
+                                "Controlla la coda prima di applicarla.")
         self._start_cache_cleaning()
         last = self.app_settings.last_opened
         music = self._existing_music_dirs()
@@ -1274,21 +1277,23 @@ class MainWindow(QMainWindow):
 
     def set_wanted(self, tracks: list, checked: bool) -> None:
         """Mette o toglie la spunta "voglio questi brani sull'iPhone": le modifiche restano in attesa fino ad Applica."""
-        if self._phone_index is not None:
+        if self._phone_index is not None and not self._applying:
             kept = 0
+            grouped = False
             for track in tracks:
-                if not track.error:
+                if self.pending.get(track.path) == ALBUM:
+                    grouped = True
+                elif not track.error:
                     status, _phone_track, linked = self._device_state(track)
                     action = self.pending.get(track.path)
                     new_action = toggled(status, linked, action, checked)
                     if not checked and status != DEVICE_ABSENT and not linked:
                         kept += 1
                     self.pending.set(track.path, new_action)
-            self._save_pending()
-            self._restyle_rows(tracks)
-            self.browser.refresh_phone_states()
-            self._update_pending_bar()
-            if kept:
+            self.pending_changed()
+            if grouped:
+                self.statusBar().showMessage("Per togliere l'album intero apri Applica e premi la ✕ dell'album.", 15000)
+            elif kept:
                 self.statusBar().showMessage(
                     f"{kept} brani restano sull'iPhone: sono abbinati solo per i tag. Per toglierli da qui associa "
                     "prima la sorgente (scheda iPhone, tasto destro), oppure eliminali dalla scheda iPhone.", 15000)
@@ -1417,13 +1422,13 @@ class MainWindow(QMainWindow):
                 tracks = []
                 for path in entry["paths"]:
                     track = self.track_for_path(path)
-                    if track is not None:
+                    if track is not None and not track.error and Path(path).is_file():
                         tracks.append(track)
                 remove = []
                 for item in self.phone_tracks:
                     if item.album_sync_id in entry["albums"] or (item.sync_id and item.sync_id in entry["tracks"]):
                         remove.append(item)
-                if tracks and self._phone_index is not None:
+                if tracks and len(tracks) == len(entry["paths"]) and self._phone_index is not None:
                     jobs.append(Job(key, ALBUM, track=tracks, phone=remove, values={"name": entry["name"]}))
             elif key.startswith(PLAYLIST_PREFIX):
                 playlist = PhonePlaylist(pid=0, sync_id=entry["sync_id"], name=entry.get("name") or "?", count=0)
@@ -1534,13 +1539,13 @@ class MainWindow(QMainWindow):
                 if jobs and self._shown_total is not None and total > self._shown_total:
                     self._apply_flash.flash()            # un'azione appena aggiunta: il pulsante che la farà partire
             self._shown_total = total
-            self._undo_button.setEnabled(total > 0)
+            self._undo_button.setEnabled(total > 0 and not self._applying)
             self._update_tab_text()
             self._update_action_bar()
 
     def _undo_pending(self) -> None:
         total = self.pending.total()
-        answer = QMessageBox.question(self, "Annulla tutto",
+        answer = QMessageBox.No if self._applying else QMessageBox.question(self, "Annulla tutto",
                                       f"Togliere tutte le {total} azioni in attesa per l'iPhone? Sull'iPhone non "
                                       "cambia niente; le spunte tornano come sono sull'iPhone.")
         if answer == QMessageBox.Yes:
@@ -1571,7 +1576,7 @@ class MainWindow(QMainWindow):
 
     def _remove_pending(self, keys: list) -> list:
         """Dalla finestra di Applica: toglie le azioni dalla coda e restituisce quelle rimaste."""
-        removed = self.pending.remove(keys)
+        removed = 0 if self._applying else self.pending.remove(keys)
         if removed:
             self.pending_changed(f"Tolte {removed} azioni dalla coda: non partono.")
         result = self.pending_jobs()
@@ -1623,9 +1628,13 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, "Applica", "L'elenco è cambiato. Riapri Applica per controllare le azioni.")
             elif approved:
                 panel.apply_jobs(dialog.jobs)
-                self._applying = self.runner.is_busy       # partito: il pulsante diventa Ferma
-                self._stopping = False
-                self._update_pending_bar()
+                self._lock_apply()
+
+    def _lock_apply(self) -> None:
+        self._applying = self.runner.is_busy
+        self._tabs.setEnabled(not self._applying)
+        self._stopping = False
+        self._update_pending_bar()
 
     def _track_at_row(self, row: int):
         result = self._model.track(row)
@@ -1805,7 +1814,7 @@ class MainWindow(QMainWindow):
                         foreign += 1
             if members:
                 folder = copy[1]
-                key = album_key(folder, copy[2])
+                key = album_key(folder, copy[2], copy[0])
                 name = f"{copy[0][0]} — {copy[0][1]}" if copy[0][1] else Path(folder).name
                 plans.append(WholeAlbum(key, members, rows, singles, name, removed))
         result = (plans, foreign)
@@ -2089,6 +2098,7 @@ class MainWindow(QMainWindow):
     def _busy_changed(self, busy: bool) -> None:
         if not busy:
             self._applying = False                       # Applica finito (o fermato): il pulsante torna verde
+            self._tabs.setEnabled(True)
             self._stopping = False
         for action in self._task_actions:
             action.setEnabled(not busy)
@@ -2269,7 +2279,12 @@ class MainWindow(QMainWindow):
         self.scan_launcher.stop_background()          # l'Analisi AI in background
         self.app_settings.window_geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
         self.save_settings()
-        if self.runner.is_busy:
+        if self._applying and self.runner.is_busy:
+            self.runner.cancel()
+            self._stopping = True
+            self._update_pending_bar()
+            event.ignore()
+        elif self.runner.is_busy:
             answer = QMessageBox.question(self, APP_NAME,
                                           "C'è un'operazione in corso. Interromperla e uscire?")
             if answer == QMessageBox.Yes:
@@ -2287,6 +2302,7 @@ class MainWindow(QMainWindow):
                 event.ignore()
                 self._exit_checked = True        # alla fine di Applica si esce, senza chiedere di nuovo
                 self.iphone_panel.apply_jobs(self.pending_jobs(), closing=True, then=self.close)
+                self._lock_apply()
             else:
                 event.ignore()
 

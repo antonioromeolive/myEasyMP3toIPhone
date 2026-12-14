@@ -36,6 +36,8 @@ file (solo voci per file) si legge ancora."""
 
 from __future__ import annotations
 
+import json
+import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -86,9 +88,11 @@ def _numbers(values) -> list:
     return result
 
 
-def album_key(folder, suffix: str) -> str:
-    """La chiave di Ricopia l'album intero: la cartella dell'album (library.album_folder) e il formato."""
+def album_key(folder, suffix: str, album: tuple = ()) -> str:
+    """Le vecchie chiavi senza artista e album restano leggibili."""
     result = ALBUM_PREFIX + path_key(folder) + "|" + suffix.lower()
+    if album:
+        result += "|" + json.dumps(album, ensure_ascii=False)
     return result
 
 
@@ -150,7 +154,7 @@ def _same_value(name: str, current, value) -> bool:
         result = bool(current) == bool(value)
     elif name in ("year", "track_number", "disc_number"):
         digits = str(current or "").strip()[:4]
-        result = (int(digits) if digits.isdigit() else 0) == int(value or 0)
+        result = (int(digits) if digits.isascii() and digits.isdigit() else 0) == int(value or 0)
     else:
         result = str(current or "").strip() == str(value or "").strip()
     return result
@@ -191,8 +195,24 @@ def key_pid(key: str):
     result = None
     if key.startswith(PHONE_PREFIX):
         text = key[len(PHONE_PREFIX):]
-        result = int(text) if text.lstrip("-").isdigit() else None
+        digits = text.removeprefix("-")
+        if digits.isascii() and digits.isdigit() and len(digits) <= 20:
+            result = int(text)
     return result
+
+
+def _valid_edit(values) -> bool:
+    valid = isinstance(values, dict) and bool(values)
+    if valid:
+        for name, value in values.items():
+            if name in ("year", "track_number", "disc_number"):
+                good = type(value) is int and 0 <= value <= 9999
+            elif name == "compilation":
+                good = isinstance(value, bool)
+            else:
+                good = name in EDIT_FIELDS and isinstance(value, str) and bool(value.strip())
+            valid = valid and good
+    return valid
 
 
 class Pending:
@@ -201,6 +221,7 @@ class Pending:
     def __init__(self, home: Path) -> None:
         self.home = home
         self.device_id = ""
+        self.invalid = 0
         self.items = {}
         self._version = 0             # cresce a ogni cambio delle voci (la cache di _phone_paths)
         self._paths_cache = None
@@ -215,6 +236,10 @@ class Pending:
             elif data.get("version") == PENDING_VERSION:
                 for key, entry in data["items"].items():
                     self._load_entry(str(key), entry)
+                    if key not in self.items:
+                        self.invalid += 1
+                if self.invalid:
+                    logging.getLogger(__name__).warning("Voci della coda non valide: %d", self.invalid)
 
     def _load_entry(self, key: str, entry) -> None:
         if isinstance(entry, dict):
@@ -238,7 +263,10 @@ class Pending:
                         "tracks": _numbers(entry.get("tracks")), "name": str(entry.get("name") or "")}
                 if isinstance(entry.get("at"), str):
                     kept["at"] = entry["at"]
-                if paths:
+                if (len(paths) == len(entry["paths"]) and isinstance(entry.get("albums"), list)
+                        and isinstance(entry.get("tracks", []), list)
+                        and len(kept["albums"]) == len(entry["albums"])
+                        and len(kept["tracks"]) == len(entry.get("tracks", []))):
                     self.items[key] = kept
             elif good_playlist:
                 kept = {"action": action, "sync_id": entry["sync_id"], "name": str(entry.get("name") or "")}
@@ -251,12 +279,8 @@ class Pending:
                     kept["path"] = entry["path"]
                 if isinstance(entry.get("at"), str):
                     kept["at"] = entry["at"]
-                if action == EDIT and isinstance(entry.get("values"), dict):
-                    values = {}
-                    for name, value in entry["values"].items():
-                        if name in EDIT_FIELDS:
-                            values[name] = value
-                    kept["values"] = values
+                if action == EDIT and _valid_edit(entry.get("values")):
+                    kept["values"] = entry["values"]
                 if action != EDIT or kept.get("values"):
                     self.items[key] = kept
 
@@ -397,7 +421,8 @@ class Pending:
             entry = self.items[key]
             drop = False
             if key.startswith(RING_PREFIX):
-                drop = not Path(entry["path"]).is_file() or on_phone(Path(entry["path"]))
+                path = Path(entry["path"])
+                drop = file_gone(path) or (path.is_file() and on_phone(path))
             elif key.startswith(RING_PHONE_PREFIX) and present is not None:
                 drop = key[len(RING_PHONE_PREFIX):] not in present
             if drop:
