@@ -4,6 +4,7 @@ import logging
 import os
 import re
 import shutil
+import tempfile
 import threading
 from collections import Counter
 from dataclasses import dataclass, field
@@ -514,10 +515,10 @@ def target_relative_path(track: Track) -> Path:
     return result
 
 
-def _unique_path(path: Path) -> Path:
+def _unique_path(path: Path, reserved: set) -> Path:
     candidate = path
     counter = 2
-    while candidate.exists():
+    while candidate.exists() or candidate in reserved:
         candidate = path.with_name(f"{path.stem} ({counter}){path.suffix}")
         counter += 1
     return candidate
@@ -533,23 +534,41 @@ def same_content(source: Path, destination: Path) -> bool:
     return result
 
 
-def _copy_and_prepare(track: Track, destination: Path, prepare: Optional[PrepareFn]) -> None:
+def _publish_new(source: Path, destination: Path) -> None:
+    """Pubblicazione senza sovrascrittura anche se il nome è stato occupato nel frattempo."""
+    if os.name == "nt":
+        source.rename(destination)
+    else:
+        os.link(source, destination)
+        source.unlink()
+
+
+def _copy_and_prepare(track: Track, destination: Path, prepare: Optional[PrepareFn], update: bool = False) -> None:
     """Una copia nuova del file; prepare applica alla COPIA le modifiche in sospeso, poi la copia prende la data
     dell'originale. L'originale non si tocca."""
     destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(str(track.path), str(destination))
-    if prepare is not None:
-        prepare(track, destination)
-        source_stat = track.path.stat()
-        os.utime(destination, (source_stat.st_atime, source_stat.st_mtime))
+    with tempfile.TemporaryDirectory(dir=destination.parent) as folder:
+        staged = Path(folder) / ("copia" + destination.suffix)
+        shutil.copy2(track.path, staged)
+        if prepare is not None:
+            prepare(track, staged)
+            source_stat = track.path.stat()
+            os.utime(staged, (source_stat.st_atime, source_stat.st_mtime))
+        if update:
+            staged.replace(destination)
+        else:
+            _publish_new(staged, destination)
 
 
 def _place_file(track: Track, destination: Path, move: bool, report: CopyReport,
-                prepare: Optional[PrepareFn], forced: bool, overwrite: bool) -> None:
+                prepare: Optional[PrepareFn], forced: bool, overwrite: bool, reserved: set) -> None:
     """Copia: una destinazione identica si salta, una più vecchia si aggiorna, una più recente resta; un brano con
     modifiche in sospeso (forced) si copia sempre di nuovo. overwrite=False: una destinazione esistente non si tocca
     mai. Spostamento (solo da cartelle temporanee): non sovrascrive mai, il secondo prende un nome " (2)"."""
     source = track.path
+    if destination in reserved:
+        destination = _unique_path(destination, reserved)
+    reserved.add(destination)
     exists = destination.exists()
     if exists and os.path.samefile(source, destination):
         report.skipped.append((source, destination))
@@ -559,15 +578,16 @@ def _place_file(track: Track, destination: Path, move: bool, report: CopyReport,
         report.skipped.append((source, destination))
     elif exists and not move:
         if forced or source.stat().st_mtime > destination.stat().st_mtime + MTIME_TOLERANCE:
-            _copy_and_prepare(track, destination, prepare)
+            _copy_and_prepare(track, destination, prepare, update=True)
             report.updated.append((source, destination))
         else:
             report.kept_newer.append((source, destination))
     else:
-        final = _unique_path(destination)
+        final = _unique_path(destination, reserved) if exists else destination
+        reserved.add(final)
         if move:
             final.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(source), str(final))
+            _publish_new(source, final)
             track.path = final
         else:
             _copy_and_prepare(track, final, prepare)
@@ -589,6 +609,7 @@ def copy_organized(tracks: list, dest_root: Path, move: bool = False,
     source_root vengono eliminate (source_root stesso no).
     """
     report = CopyReport()
+    reserved = set()
     index = 0
     while index < len(tracks) and not is_cancelled(cancel):
         track = tracks[index]
@@ -597,7 +618,7 @@ def copy_organized(tracks: list, dest_root: Path, move: bool = False,
         destination = dest_root / target_relative_path(track)
         is_forced = forced is not None and forced(track)
         try:
-            _place_file(track, destination, move, report, prepare, is_forced, overwrite)
+            _place_file(track, destination, move, report, prepare, is_forced, overwrite, reserved)
         except (OSError, TagError) as exc:
             report.errors.append((track.path, str(exc)))
         index += 1

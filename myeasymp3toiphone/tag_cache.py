@@ -188,6 +188,8 @@ class TagCache:
                 self.home.mkdir(parents=True, exist_ok=True)
                 write_json(self.home / CACHE_FILE, data)
             except OSError as exc:
+                with self._lock:
+                    self._dirty = True
                 log.warning("Cache dei tag NON salvata: %s", exc)
 
     def __len__(self) -> int:

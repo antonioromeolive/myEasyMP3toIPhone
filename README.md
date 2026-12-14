@@ -78,6 +78,7 @@ o all'avvio), il cursore diventa la **clessidra** e la barra di stato dice *aggi
 | **Apri cartella…** | mostra i brani di una cartella qualsiasi, in sola lettura (da riga di comando: `myEasyMP3toIPhone --open <cartella>`) |
 | **Importa nella Libreria…** | copia una cartella nella Libreria in `Artista / Album (Anno) / NN - Titolo.ext`, con le modifiche in sospeso applicate alle copie |
 | **Esporta…** | copia i brani selezionati (o quelli dell'artista o dell'album scelti negli elenchi) in una cartella, con la stessa struttura e le modifiche in sospeso |
+| **Nomi uguali in Importa ed Esporta** | se due brani nello stesso lavoro producono lo stesso percorso, il secondo viene numerato. Una copia sostituisce una versione precedente solo dopo la preparazione riuscita dei tag |
 | **Impostazioni** | **cartelle della musica** di questo PC (e quale è la Libreria), AI della scansione, **lingua dell'interfaccia** (italiano o inglese), profili AI, gli album che vanno bene così (*Controlli*) |
 | **Informazioni** | versione, cartella dati, variabili d'ambiente e da dove viene ciascuna, dove sono le chiavi |
 

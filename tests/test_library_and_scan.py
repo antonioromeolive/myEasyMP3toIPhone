@@ -52,6 +52,81 @@ def test_copy_skips_identical_updates_older_keeps_newer(tmp_path):
     assert len(kept.kept_newer) == 1
 
 
+@pytest.mark.parametrize("existing", [False, True])
+@pytest.mark.parametrize("failure", ["tag", "disco"])
+def test_copy_failure_leaves_no_partial_file(tmp_path, monkeypatch, existing, failure):
+    import errno
+    from pathlib import Path
+
+    from myeasymp3toiphone import library
+    from myeasymp3toiphone.tags import TagError
+
+    source = tmp_path / "src" / "a.mp3"
+    _tagged(source, title="Nuvola", artist="Gruppo Finto", album="Alba")
+    original = source.read_bytes()
+    tracks = scan_folder(source.parent)
+    root = tmp_path / "dest"
+    destination = root / target_relative_path(tracks[0])
+    destination.parent.mkdir(parents=True)
+    if existing:
+        destination.write_bytes(b"precedente")
+
+    def full_disk(src, dst):
+        Path(dst).write_bytes(b"parziale")
+        raise OSError(errno.ENOSPC, "Disco pieno")
+
+    def bad_tags(track, path):
+        path.write_bytes(b"tag incompleti")
+        raise TagError("Tag non scritti")
+
+    if failure == "disco":
+        monkeypatch.setattr(library.shutil, "copy2", full_disk)
+    report = copy_organized(tracks, root, prepare=bad_tags, forced=lambda t: True)
+    assert len(report.errors) == 1 and not report.copied and not report.updated
+    assert source.read_bytes() == original
+    files = {path: path.read_bytes() for path in destination.parent.iterdir()}
+    assert files == ({destination: b"precedente"} if existing else {})
+
+
+def test_copy_never_overwrites_a_file_created_during_preparation(tmp_path):
+    _tagged(tmp_path / "src" / "a.mp3", title="Nuvola", artist="Gruppo Finto", album="Alba")
+    tracks = scan_folder(tmp_path / "src")
+    root = tmp_path / "dest"
+    destination = root / target_relative_path(tracks[0])
+
+    def prepare(track, path):
+        destination.write_bytes(b"creato nel frattempo")
+        path.write_bytes(b"copia pronta")
+
+    report = copy_organized(tracks, root, prepare=prepare, forced=lambda t: True, overwrite=False)
+    assert not report.copied and not report.updated
+    assert report.errors or report.skipped
+    assert list(destination.parent.iterdir()) == [destination]
+    assert destination.read_bytes() == b"creato nel frattempo"
+
+
+@pytest.mark.parametrize("titles", [
+    ("Intro", "Intro"),
+    ("Uno:due", "Uno?due"),
+    ("L" * 100 + "a", "L" * 100 + "b"),
+])
+def test_copy_reserves_distinct_names_after_cleaning_titles(tmp_path, titles):
+    from myeasymp3toiphone.tags import prepare_copy
+
+    for name in ("a", "b"):
+        _tagged(tmp_path / "src" / f"{name}.mp3", title=name, artist="Gruppo Finto", album="Alba")
+    tracks = scan_folder(tmp_path / "src")
+    for track, title in zip(tracks, titles):
+        track.tags.title = title
+        track.tags.genre = track.path.stem
+    assert target_relative_path(tracks[0]) == target_relative_path(tracks[1])
+    report = copy_organized(tracks, tmp_path / "dest", prepare=lambda t, path: prepare_copy(path, t.tags),
+                            forced=lambda t: True)
+    assert len(report.copied) == 2 and not report.updated and not report.errors
+    for source, destination in report.copied:
+        assert read_tags(destination)[0].genre == source.stem
+
+
 def test_move_never_overwrites(tmp_path):
     root = tmp_path / "root"
     _tagged(root / "a" / "1.mp3", title="Intro", artist="A", album="B")
@@ -267,6 +342,26 @@ def test_tag_cache_reuses_unchanged_files(tmp_path):
     os.utime(tmp_path / "m" / "a.mp3", (later, later))
     assert again.lookup(tmp_path / "m" / "a.mp3") is None   # file cambiato: si rilegge
     assert [t.title for t in scan_folder(tmp_path / "m", cache=again)] == ["Uno bis", "Due"]
+
+
+def test_tag_cache_retries_after_write_error_without_new_changes(tmp_path, monkeypatch):
+    from myeasymp3toiphone import tag_cache
+
+    source = tmp_path / "src" / "a.mp3"
+    _tagged(source, title="Nuvola", artist="Gruppo Finto", album="Alba")
+    home = tmp_path / "home"
+    cache = tag_cache.TagCache(home)
+    cache.store(scan_folder(source.parent)[0])
+
+    def full_disk(path, data):
+        raise OSError("Disco pieno")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(tag_cache, "write_json", full_disk)
+        cache.save()
+    assert tag_cache.TagCache(home).lookup(source) is None
+    cache.save()
+    assert tag_cache.TagCache(home).lookup(source)[0].title == "Nuvola"
 
 
 def test_tag_cache_cleaning_removes_only_missing_files_of_connected_drives(tmp_path, monkeypatch):

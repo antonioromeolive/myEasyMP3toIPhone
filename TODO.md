@@ -39,12 +39,12 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
   [il piano di scrittura](./myeasymp3toiphone/gui/pc_write.py#L94) partono dai tag con le modifiche in sospeso.
   Mostrare come *Ora sul PC* i valori del file e partire da quelli per scrivere solo i campi approvati. Nella prova
   il genere deve restare Pop nel file e Jazz in sospeso.
-- [ ] **B05 · Un'esportazione fallita può aver già sostituito il file di destinazione.**
+- [x] **B05 · Un'esportazione fallita può aver già sostituito il file di destinazione.**
   [_copy_and_prepare](./myeasymp3toiphone/library.py#L536) copia sul nome definitivo prima di preparare i tag.
   Simulando un errore sui tag, il riepilogo dava un errore ma il contenuto precedente era già perso.
   Preparare un file temporaneo nella stessa cartella e sostituire la destinazione solo a operazione riuscita e
   quando l'aggiornamento è consentito. Provare anche disco pieno: vecchio file intatto, nessuna copia parziale.
-- [ ] **B06 · Due sorgenti diverse possono finire in un solo file.**
+- [x] **B06 · Due sorgenti diverse possono finire in un solo file.**
   In [Importa/Esporta](./myeasymp3toiphone/library.py#L547), due brani con gli stessi tag di destinazione e
   modifiche in sospeso hanno prodotto «1 file copiati, 1 aggiornati» ma un solo MP3. Distinguere gli aggiornamenti
   di copie precedenti dalle collisioni nello stesso lavoro. Riservare nomi distinti o segnalare il conflitto prima
@@ -126,7 +126,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
 - [ ] **B23 · Tempo e unità sbagliati per gli album interi.** Per una voce di 25 brani,
   [jobs_seconds](./myeasymp3toiphone/gui/iphone_panel.py#L2165) ha restituito 0 secondi e il riepilogo «Brani: 1».
   Includere file, eliminazioni e brani di servizio nella stima; distinguere azioni, album, brani, playlist e suonerie.
-- [ ] **B24 · La cache non riprova dopo un errore di scrittura.**
+- [x] **B24 · La cache non riprova dopo un errore di scrittura.**
   [TagCache.save](./myeasymp3toiphone/tag_cache.py#L182) azzera l'indicatore delle modifiche prima del salvataggio.
   Dopo un errore simulato, due salvataggi hanno fatto un solo tentativo. Ripristinare l'indicatore in caso di errore;
   alla seconda chiamata, senza altre modifiche, la cache deve essere salvata.
