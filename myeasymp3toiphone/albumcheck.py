@@ -662,7 +662,10 @@ def check_album(client, local_tracks: list,
     else:
         try:
             if candidates is None:
-                candidates = client.search_releases(artist, album)
+                try:
+                    candidates = client.search_releases(artist, album)
+                except (ValueError, TypeError, OverflowError) as exc:
+                    raise AlbumCheckError("dati dell'edizione non validi") from exc
             result.candidates = candidates
             if chosen is None:
                 chosen = choose_release(candidates, album, primary)
@@ -671,7 +674,12 @@ def check_album(client, local_tracks: list,
                     if picked is not None:
                         chosen, result.ai_reason = picked
             if chosen is not None:
-                expected = client.get_expected_tracks(chosen)
+                try:
+                    expected = client.get_expected_tracks(chosen)
+                except (ValueError, TypeError, OverflowError) as exc:
+                    raise AlbumCheckError("dati delle tracce non validi") from exc
+                if not expected:
+                    raise AlbumCheckError("il catalogo non ha fornito la scaletta")
                 result.release = chosen
                 result.matches, result.extra = match_tracks(expected, primary)
                 for group in copy_groups:

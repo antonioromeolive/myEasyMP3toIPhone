@@ -96,7 +96,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
   [le righe di dettaglio](./myeasymp3toiphone/gui/check_results.py#L723) non hanno tipo né indice:
   [la selezione](./myeasymp3toiphone/gui/check_results.py#L803) usa `None` come indice e solleva `TypeError`.
   Risalire al problema padre per dettagli e menu; provare clic e tastiera senza rendere applicabile la correzione.
-- [ ] **B17 · Verifica online può dichiarare «Completo (0 tracce)».** Con un'edizione trovata ma una scaletta
+- [x] **B17 · Verifica online può dichiarare «Completo (0 tracce)».** Con un'edizione trovata ma una scaletta
   vuota, [il confronto](./myeasymp3toiphone/albumcheck.py#L649) non prova il catalogo successivo. Con un numero
   di tracce non valido (`?`) esce invece con `ValueError`. Trattare questi dati come errore del singolo catalogo,
   proseguire con gli altri e non dichiarare completo un album senza tracce di riferimento.

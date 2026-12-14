@@ -165,6 +165,19 @@ def test_services_in_order_until_one_is_complete():
     assert none.status == STATUS_NOT_FOUND and "Deezer" in none.status_text()
 
 
+def test_empty_or_invalid_catalog_continues_with_next_service():
+    malformed = _client(albumcheck.DeezerClient, {
+        "https://api.deezer.com/search/album": {"data": [{"id": 1, "title": "Disco Finto", "nb_tracks": "?"}]}
+    })
+    empty = FakeService("apple", [])
+    valid = FakeService("discogs", ["Uno"])
+    local = _album(["Uno"])
+    result = albumcheck.check_album_services([malformed, empty, valid], local)
+    assert result.status == STATUS_COMPLETE and result.service == "discogs"
+    assert len(result.tried) == 3 and all(text.startswith("Errore:") for _, text in result.tried[:2])
+    assert albumcheck.check_album(empty, local).status == albumcheck.STATUS_ERROR
+
+
 def test_every_rule_says_what_to_do():
     from myeasymp3toiphone import scan
     from myeasymp3toiphone.accepted import TYPE_LABELS
