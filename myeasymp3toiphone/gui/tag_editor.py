@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 from ..tags import (
     BOOL_FIELDS, COVER_EXTENSIONS, INT_FIELDS, READ_ONLY_EXTENSIONS, TAG_FIELDS, audio_format, read_cover, tag_kinds,
 )
-from .theme import note_color
+from .theme import note_color, set_role
 
 MIXED = "(valori diversi)"
 COVER_SIZE = 180
@@ -93,6 +93,9 @@ class TagEditor(QWidget):
         self._save_button.clicked.connect(self._apply)
         self._revert_button = QPushButton("Annulla")
         self._revert_button.clicked.connect(self._reload)
+        # con modifiche da salvare: Salva verde, Annulla rosso; senza, spenti e grigi (theme.STYLE_SHEET)
+        set_role(self._save_button, "go")
+        set_role(self._revert_button, "danger")
         self._renumber_button = QPushButton("Numera in ordine")
         self._renumber_button.setToolTip(
             "Assegna i numeri di traccia 1, 2, 3… ai brani selezionati, nell'ordine mostrato in tabella")

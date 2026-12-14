@@ -111,3 +111,61 @@ def test_states_and_remove_buttons_have_words_for_the_screen_reader():
     finally:
         window.close()
         app.processEvents()
+
+
+def _light_pixels(widget) -> int:
+    """Quanti pixel quasi del grigio chiaro di theme.NOTE_ON_DARK ci sono nel disegno del widget."""
+    image = widget.grab().toImage()
+    target = int(theme.NOTE_ON_DARK[1:3], 16)
+    count = 0
+    for y in range(image.height()):
+        for x in range(image.width()):
+            color = image.pixelColor(x, y)
+            if abs(color.red() - target) < 40 and abs(color.green() - target) < 40 and abs(color.blue() - target) < 40:
+                count += 1
+    return count
+
+
+def test_empty_checkboxes_are_visible_on_the_dark_theme(monkeypatch):
+    """Tema scuro: una casella vuota, da sola o in un elenco (la colonna iPhone degli Artisti), ha il bordo chiaro
+    (prima era quasi nero sul nero). Sul tema chiaro il disegno di Fusion non cambia."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QColor, QPalette
+    from PySide6.QtWidgets import QApplication, QCheckBox, QTreeWidget, QTreeWidgetItem
+    app = QApplication.instance() or QApplication([])
+    style = theme.ReadableStyle("Fusion")
+    dark = QPalette(QColor("#1e1e1e"))
+    widgets = []
+    box = QCheckBox()
+    tree = QTreeWidget()
+    tree.setHeaderHidden(True)
+    item = QTreeWidgetItem(["PROVA"])
+    item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+    item.setCheckState(0, Qt.Unchecked)
+    tree.addTopLevelItem(item)
+    for widget in (box, tree):
+        widget.setStyle(style)
+        widget.setPalette(dark)
+        widget.resize(120, 40)
+        widgets.append(widget)
+    monkeypatch.setitem(theme._state, "dark", False)
+    before = [_light_pixels(widget) for widget in widgets]
+    monkeypatch.setitem(theme._state, "dark", True)
+    after = [_light_pixels(widget) for widget in widgets]
+    for light, dark_count in zip(before, after):
+        assert dark_count >= light + 20                       # i quattro lati della casella
+    assert contrast(theme.NOTE_ON_DARK, "#1e1e1e") >= 3      # WCAG 1.4.11: 3:1 per i bordi dei controlli
+
+
+def test_editor_buttons_are_green_and_red_only_with_changes():
+    """Editor dei tag (schede PC e iPhone): Salva verde e Annulla rosso; spenti (grigi) finché non cambi niente."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    from myeasymp3toiphone.gui.phone_tag_panel import PhoneTagPanel
+    from myeasymp3toiphone.gui.tag_editor import TagEditor
+    app = QApplication.instance() or QApplication([])
+    for editor in (TagEditor(), PhoneTagPanel()):
+        assert editor._save_button.property("role") == "go"
+        assert editor._revert_button.property("role") == "danger"
+        assert not editor._save_button.isEnabled() and not editor._revert_button.isEnabled()

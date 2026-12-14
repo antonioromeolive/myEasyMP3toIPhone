@@ -18,7 +18,9 @@ scura a righe alterne dentro l'album; le tinte sono semitrasparenti, per il tema
 
 from __future__ import annotations
 
-from PySide6.QtGui import QColor, QPalette
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QPainter, QPalette, QPen
+from PySide6.QtWidgets import QProxyStyle, QStyle
 
 BLUE = "#2f6fb3"
 SELECTION = "#1f6fd6"          # lo sfondo della selezione, con il testo bianco
@@ -49,7 +51,7 @@ YELLOW_DARK = "#967300"
 YELLOW_MUTED = "#c9a227"       # il pallino a iPhone scollegato: giallo pieno ma più spento (non trasparente: sul verde
                                # o sul grigio diventava color oliva)
 AMBER_TEXT = "#8a5200"        # gli avvisi (non sincronizzare con iTunes) sul chiaro; sullo scuro AMBER_ON_DARK
-_state = {"dark": False}
+_state = {"dark": False, "style": None}
 
 STYLE_SHEET = f"""
 QPushButton {{
@@ -146,9 +148,26 @@ QLabel#panelTitle {{ font-weight: bold; }}
 """
 
 
+class ReadableStyle(QProxyStyle):
+    """Fusion, con il bordo delle caselle (anche quelle delle tabelle e degli elenchi) visibile sul tema scuro: quello
+    di Fusion è quasi nero sul nero, e una casella vuota non si vedeva. Sul chiaro resta quello di Fusion."""
+
+    def drawPrimitive(self, element, option, painter, widget=None) -> None:
+        super().drawPrimitive(element, option, painter, widget)
+        if element == QStyle.PE_IndicatorCheckBox and _state["dark"]:
+            painter.save()
+            painter.setRenderHint(QPainter.Antialiasing, True)
+            painter.translate(0.5, 0.5)                     # come Fusion: lo stesso rettangolo, solo più chiaro
+            painter.setPen(QPen(QColor(NOTE_ON_DARK)))
+            painter.setBrush(Qt.NoBrush)
+            painter.drawRect(option.rect.adjusted(0, 0, -1, -1))
+            painter.restore()
+
+
 def apply_theme(app) -> None:
     """Da chiamare una volta, subito dopo aver creato la QApplication."""
-    app.setStyle("Fusion")
+    _state["style"] = ReadableStyle("Fusion")             # tenuto vivo qui: Qt non ne tiene un riferimento Python
+    app.setStyle(_state["style"])
     palette = app.palette()
     for group in (QPalette.Active, QPalette.Inactive):     # anche senza fuoco: non grigio su grigio
         palette.setColor(group, QPalette.Highlight, QColor(SELECTION))

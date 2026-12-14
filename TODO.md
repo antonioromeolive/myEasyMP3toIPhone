@@ -168,7 +168,9 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
   con il loro nome. Contrasto almeno 4,5:1 (`tests/test_accessibility.py`): verde, rosso e blu anche al passaggio
   del mouse, e le note grigie e i testi verdi, rossi e arancioni con un colore per il tema chiaro e uno per lo scuro
   (`theme.note_color`, `ok_color`, `error_color`, `warn_color`). **Da provare a mano**: Assistente vocale sulle
-  tabelle e il tema scuro di Windows.
+  tabelle e il tema scuro di Windows. Dopo le prove sull'iPhone (14/12/2026): nel tema scuro le caselle vuote hanno
+  il bordo chiaro (`theme.ReadableStyle`), e nei due editor dei tag *Salva* è verde e *Annulla* rosso quando ci sono
+  modifiche (grigi e spenti senza).
 - Dopo Applica la scheda **resta com'è** (scelta dell'utente del 14/12/2026): niente ritorno automatico su
   "(Tutti)" né selezione dei brani toccati.
 

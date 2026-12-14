@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 from ..phone_actions import EDITABLE_FIELDS
 from ..tags import BOOL_FIELDS, INT_FIELDS, TAG_FIELDS
 from .tag_editor import COVER_SIZE, MIXED
-from .theme import note_color
+from .theme import note_color, set_role
 
 NUMBER_FIELDS = ("year", "track_number", "disc_number")    # quelli dell'iPhone che vogliono un numero (0 svuota)
 FIXED_TIP = ("Non si cambia qui: sull'iPhone l'artista si rinominerebbe per tutti i suoi brani. Cambialo nella scheda "
@@ -94,6 +94,9 @@ class PhoneTagPanel(QWidget):
         self._save_button.clicked.connect(self._check)
         self._revert_button = QPushButton("Annulla")
         self._revert_button.clicked.connect(self._reload)
+        # con modifiche da salvare: Salva verde, Annulla rosso; senza, spenti e grigi (theme.STYLE_SHEET)
+        set_role(self._save_button, "go")
+        set_role(self._revert_button, "danger")
         # spenta di serie, e di nuovo spenta dopo ogni volta: il PC cambia solo se lo chiedi
         self._also_pc = QCheckBox("Anche sul PC")
         self._also_pc.setToolTip("Spenta, il PC resta com'è e la differenza si vede (⟳). Per scrivere i tag nei file "
