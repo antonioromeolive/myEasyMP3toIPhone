@@ -101,6 +101,41 @@ def test_unique_target_rename_and_trash_rules(tmp_path):
     assert broken.name == "Altra" and broken.error
 
 
+def test_trash_preview_lists_all_and_only_approved_ringtones(tmp_path, monkeypatch):
+    from PySide6.QtCore import QFile
+    from PySide6.QtWidgets import QApplication
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    from myeasymp3toiphone.gui.widgets import TrashDialog
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    try:
+        panel = window.ringtones_panel
+        paths = [tmp_path / f"Test & {i}.m4r" for i in range(18)]
+        outside = tmp_path / "altro" / "fuori.m4r"
+        outside.parent.mkdir()
+        items = []
+        for path in paths + [outside, tmp_path / "musica.mp3"]:
+            path.touch()
+            items.append(ringtones.RingtoneFile(path, path.stem))
+        monkeypatch.setattr(panel, "folder", lambda: tmp_path)
+        monkeypatch.setattr(panel, "_selected_pc", lambda: items)
+        monkeypatch.setattr(panel, "refresh_pc", lambda: None)
+        trashed = []
+        monkeypatch.setattr(QFile, "moveToTrash", staticmethod(lambda path: trashed.append(path) or True))
+
+        def confirm(dialog):
+            assert not trashed
+            assert dialog.files.toPlainText().splitlines() == [str(p) for p in paths]
+            return TrashDialog.Accepted
+
+        monkeypatch.setattr(TrashDialog, "exec", confirm)
+        panel._trash()
+        assert trashed == [str(p) for p in paths]
+    finally:
+        window.close()
+        app.processEvents()
+
+
 def test_same_ringtone_and_settings(tmp_path, monkeypatch):
     assert ringtones.same_ringtone("Money", 30000, "money ", 30400)
     assert not ringtones.same_ringtone("Money", 30000, "Money", 26000)

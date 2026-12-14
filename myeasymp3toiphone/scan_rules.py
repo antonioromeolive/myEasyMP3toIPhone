@@ -1004,7 +1004,8 @@ def detect_album_copies(view: RuleView) -> list:
                                f"{', '.join(names)}{'…' if len(only_here) > MANY else ''}): togliendola li perdi.")
                 issues.append(Issue(
                     KIND_DUPLICATE, SEVERITY_LOW, f"{_album_label(key)}: copia in {quality[2]}, c'è anche in "
-                    f"{best[2][2]}", detail, [track.path for track in tracks], rule_id=f"R32.{number}"))
+                    f"{best[2][2]}", detail, [track.path for track in tracks], rule_id=f"R32.{number}",
+                    unique_files=_unique_files(tracks, best[1])))
         for folder, tracks, other_folder, other_tracks, quality, common in twice:
             number += 1
             if _same_release(folder, other_folder, folders):
@@ -1013,8 +1014,16 @@ def detect_album_copies(view: RuleView) -> list:
                 issues.append(Issue(
                     KIND_DUPLICATE, SEVERITY_LOW, f"{_album_label(key)}: l'album c'è due volte ({quality[2]})",
                     f"Due copie con la stessa qualità: in {_short_folder(folder)} e in {_short_folder(other_folder)}. "
-                    "Ne basta una.", [track.path for track in tracks + other_tracks], rule_id=f"R33.{number}"))
+                    "Ne basta una.", [track.path for track in tracks + other_tracks], rule_id=f"R33.{number}",
+                    unique_files=_unique_files(tracks, other_tracks) + _unique_files(other_tracks, tracks)))
     return issues
+
+
+def _unique_files(tracks: list, other_tracks: list) -> list:
+    matches = _matching_tracks(tracks, other_tracks, _song_keys(other_tracks))
+    shared = {track.path for track in matches}
+    result = [track.path for track in tracks if track.path not in shared]
+    return result
 
 
 def _twice_in_release(key: tuple, folder: str, tracks: list, other_folder: str, other_tracks: list, common: list,
@@ -1040,7 +1049,7 @@ def _twice_in_release(key: tuple, folder: str, tracks: list, other_folder: str, 
     return result
 
 
-def _matching_tracks(tracks: list, other_tracks: list, common: list) -> list:
+def _matching_tracks(tracks: list, other_tracks: list, common: list | set) -> list:
     """I brani di tracks tra le canzoni common che hanno in other_tracks la stessa registrazione (stessa durata)."""
     from .scan import title_core
     others = _song_lengths(other_tracks)

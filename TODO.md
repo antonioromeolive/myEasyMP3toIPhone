@@ -153,7 +153,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
 - [x] **Rendere gestibili anche le azioni bloccate.** Se nessuna voce è pronta, sostituire *Applica 0 azioni*
   con *Vedi coda*. Mostrare per ogni voce il motivo e il rimedio (*Apri cartella*, *Ricollega disco*, *Connetti
   iPhone*). Permettere di rimuovere una sola voce senza dover usare *Annulla tutto*.
-- [ ] **Mostrare tutti i file prima del Cestino.** Per [copie doppie](./myeasymp3toiphone/gui/check_results.py#L687)
+- [x] **Mostrare tutti i file prima del Cestino.** Per [copie doppie](./myeasymp3toiphone/gui/check_results.py#L687)
   e [suonerie](./myeasymp3toiphone/gui/ringtones_panel.py#L415) sostituire «… e altri N» dopo il quindicesimo file
   con un elenco completo scorrevole e copiabile. Per gli album evidenziare i brani presenti solo nella copia scelta.
 - [ ] **Distinguere le fasi della copia.** Nel [riepilogo da iPhone a PC](./myeasymp3toiphone/gui/iphone_panel.py#L2880)

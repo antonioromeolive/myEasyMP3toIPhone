@@ -162,6 +162,7 @@ class Issue:
     rule_id: str = ""
     ai_note: str = ""
     step: int = 99         # il passo delle regole che l'ha trovato (rule_issues): a parità di campo vince il passo dopo
+    unique_files: list = field(default_factory=list)  # R32/R33: registrazioni senza riscontro nell'altra copia
 
     def sort_key(self) -> tuple:
         result = (SEVERITY_ORDER.get(self.severity, 3), self.kind, self.title.lower())

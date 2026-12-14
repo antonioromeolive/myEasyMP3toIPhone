@@ -7,6 +7,8 @@
 controlla. I testi tecnici restano uguali."""
 
 CATALOG = {
+    "File da spostare nel Cestino": "Files to move to the Recycle Bin",
+    "Solo in questa copia": "Only in this copy",
     "controlla sotto quali brani richiedono Ricopia": "check below which tracks need to be copied again",
     "Conseguenze delle azioni": "Effects of the actions",
     "Azioni bloccate": "Blocked actions",
@@ -4235,8 +4237,6 @@ CATALOG = {
         "The files are no longer on this PC.",
     "Spostare nel Cestino di Windows {0} file di questa copia dell'album?":
         "Move {0} files of this copy of the album to the Windows Recycle Bin?",
-    "\n\nSi recuperano dal Cestino. Sull'iPhone non cambia niente.":
-        "\n\nThey can be recovered from the Recycle Bin. Nothing changes on the iPhone.",
     "{0} file nel Cestino. Rileggo la cartella: poi Controlla di nuovo questi album per aggiornare i risultati.":
         "{0} files in the Recycle Bin. Reloading the folder: then Check these albums again to update the results.",
     "L'album compare come: {0}. Senza artista dell'album, sull'iPhone ogni cantante forma un album a parte: la correzione mette \"{1}\" e la spunta Compilation. Con la Verifica online, se il catalogo trova l'album di un artista preciso, questo problema sparisce e la correzione online propone quell'artista.":

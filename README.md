@@ -49,6 +49,9 @@ usa: dopo la prima volta può restare chiusa.
 > Le suonerie hanno la loro cartella: *Crea una suoneria* (anche da una suoneria riaperta per accorciarla) vi scrive solo
 > file nuovi (il brano o la suoneria di partenza non cambiano), e i suoi
 > `.m4r` si rinominano o vanno nel Cestino solo dalla scheda Suonerie, dopo una conferma.
+> Prima di spostare copie doppie o suonerie nel Cestino puoi scorrere e copiare tutti i percorsi.
+> **Solo in questa copia** evidenzia i brani senza una registrazione corrispondente nell'altra copia
+> dell'album al momento dei Controlli. Anche questi file andranno nel Cestino se confermi.
 >
 > **PC e iPhone non si allineano da soli.** Cancellare o cambiare un brano sull'iPhone non cambia niente sul PC, e
 > cambiare i tag sul PC non cambia niente sull'iPhone: la differenza si vede (⟳, il nome del file in giallo) e il

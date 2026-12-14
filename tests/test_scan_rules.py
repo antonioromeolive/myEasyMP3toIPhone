@@ -381,6 +381,7 @@ def test_the_worse_copy_of_an_album_is_a_duplicate(monkeypatch):
     worse = found["R32"][0]
     assert "copia in MP3 192 kbps, c'è anche in FLAC" in worse.title
     assert len(worse.files) == 4 and "1 brano ci sono solo in questa copia (bonus)" in worse.detail
+    assert worse.unique_files == [mp3[-1].path]
     assert worse.fix is None                                        # niente di automatico
     best = _copy("mp3_320", ".mp3", ["Alba", "Sera", "Notte"])
     assert "R32" not in _rules(flac + best)                         # FLAC e MP3 a 320: versioni, non si dice niente
@@ -390,6 +391,10 @@ def test_the_worse_copy_of_an_album_is_a_duplicate(monkeypatch):
     assert "R8" not in found                                        # i brani doppi li dice la copia, non uno per uno
     twice = _rules(flac + _copy("flac_bis", ".flac", ["Alba", "Sera", "Notte"]))["R33"][0]
     assert "l'album c'è due volte (FLAC)" in twice.title and len(twice.files) == 6
+    other = _copy("flac_altro", ".flac", ["Alba", "Sera", "Notte", "Finale"])
+    flac[0].length, other[0].length = 180, 230
+    twice = _rules(flac + other)["R33"][0]
+    assert set(twice.unique_files) == {flac[0].path, other[0].path, other[-1].path}
 
 
 def _recordings(folder: str, songs: dict, album: str = "Gli anni") -> list:

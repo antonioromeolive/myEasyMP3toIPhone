@@ -828,21 +828,21 @@ def test_a_problem_fixed_in_the_other_album_is_not_manual_here():
 
 def test_the_worse_copy_goes_to_the_recycle_bin_only_after_the_confirmation(tmp_path, monkeypatch):
     """Copia doppia di un album (R32): dal tasto destro sul problema, Sposta nel cestino questa copia; i file vanno
-    nel Cestino solo con Sì nella finestra di conferma, mai con No."""
+    nel Cestino solo con conferma esplicita, mai con Annulla."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import QFile
-    from PySide6.QtWidgets import QApplication, QMenu, QMessageBox
+    from PySide6.QtWidgets import QApplication, QMenu, QPushButton
     from myeasymp3toiphone.gui import check_results
     from myeasymp3toiphone.gui.check_results import COL_NAME, CheckResultsView
     from myeasymp3toiphone.gui.main_window import MainWindow
     app = QApplication.instance() or QApplication([])
     worse = []
-    for number in (1, 2):
-        path = tmp_path / "Disco MP3" / f"0{number}.mp3"
+    for number in range(1, 19):
+        path = tmp_path / "Disco MP3" / f"{number:02d}.mp3"
         write_mp3(path, 20)
         worse.append(Track(path=path, tags=TrackTags(title=f"T{number}", artist="Gruppo", album="Disco")))
     issue = scan.Issue(scan.KIND_DUPLICATE, scan.SEVERITY_LOW, "Gruppo — Disco: copia in MP3 128 kbps", "dettaglio",
-                       [track.path for track in worse], rule_id="R32.1")
+                       [track.path for track in worse], rule_id="R32.1", unique_files=[worse[-1].path])
     targets = {}
     for track in worse:
         targets[str(track.path)] = check_flow.Target(track, pc=track)
@@ -852,18 +852,31 @@ def test_the_worse_copy_goes_to_the_recycle_bin_only_after_the_confirmation(tmp_
     window = MainWindow()
     monkeypatch.setattr(window, "reload_folder", lambda: None)
     try:
-        report = scan.ScanReport(target="prova", issues=[issue], tracks_scanned=2, albums_scanned=1)
+        report = scan.ScanReport(target="prova", issues=[issue], tracks_scanned=len(worse), albums_scanned=1)
         view = CheckResultsView(window.scan_launcher, report, entries, None, {}, check_flow.SIDE_PC)
         problem_item = view.tree.topLevelItem(0).child(0)
         problem_item.setSelected(True)
         menu = QMenu()
         view._trash_entries(menu)
         texts = [action.text() for action in menu.actions()]
-        assert texts == ["Sposta nel cestino questa copia (2 file)…"]
-        monkeypatch.setattr(QMessageBox, "exec", lambda self: QMessageBox.No)
+        assert texts == ["Sposta nel cestino questa copia (18 file)…"]
+
+        previews = []
+
+        def cancel(dialog):
+            dialog.files.selectAll()
+            previews.append((dialog.files.textCursor().selectedText(),
+                             [b.text() for b in dialog.findChildren(QPushButton) if b.isDefault()]))
+            return check_results.TrashDialog.Rejected
+
+        monkeypatch.setattr(check_results.TrashDialog, "exec", cancel)
         menu.actions()[0].trigger()
-        assert trashed == []                                        # No: niente nel Cestino
-        monkeypatch.setattr(QMessageBox, "exec", lambda self: QMessageBox.Yes)
+        assert trashed == []
+        text, defaults = previews[0]
+        assert all(str(track.path) in text for track in worse)
+        assert f"Solo in questa copia: {worse[-1].path}" in text
+        assert defaults == ["Annulla"]
+        monkeypatch.setattr(check_results.TrashDialog, "exec", lambda self: check_results.TrashDialog.Accepted)
         menu.actions()[0].trigger()
         assert sorted(trashed) == sorted(str(track.path) for track in worse)
         assert problem_item.data(COL_NAME, check_results.KIND_ROLE) == check_results.ROW_PROBLEM

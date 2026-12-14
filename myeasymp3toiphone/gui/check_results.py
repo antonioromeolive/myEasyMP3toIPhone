@@ -32,6 +32,7 @@ from ..scan import ORIGIN_AI, SEVERITY_HIGH, SEVERITY_INFO, SEVERITY_MEDIUM, adv
 from ..tags import OLD_TAG_NAMES
 from .file_actions import add_file_entries
 from .pc_write import offer_pc_write, shown_value
+from .widgets import TrashDialog
 
 COLUMNS = ["Album, problema, brano", "Correzione", "Dove", "Campo", "Ora", "Diventa", "Gravità", "Origine"]
 COL_NAME, COL_FIX, COL_SIDE, COL_FIELD, COL_OLD, COL_NEW, COL_SEVERITY, COL_ORIGIN = range(len(COLUMNS))
@@ -694,18 +695,8 @@ class CheckResultsView(QWidget):
         if not existing:
             QMessageBox.information(self, "Sposta nel cestino", "I file non ci sono più su questo PC.")
         else:
-            names = []
-            for path in existing[:15]:
-                names.append(f"• {path}")
-            if len(existing) > 15:
-                names.append(f"… e altri {len(existing) - 15}")
-            box = QMessageBox(QMessageBox.Warning, "Sposta nel cestino",
-                              f"Spostare nel Cestino di Windows {len(existing)} file di questa copia dell'album?",
-                              QMessageBox.Yes | QMessageBox.No, self)
-            box.setInformativeText(issue.detail + "\n\n" + "\n".join(names) + "\n\nSi recuperano dal Cestino. "
-                                   "Sull'iPhone non cambia niente.")
-            box.setDefaultButton(QMessageBox.No)
-            if box.exec() == QMessageBox.Yes:
+            question = f"Spostare nel Cestino di Windows {len(existing)} file di questa copia dell'album?"
+            if TrashDialog(self, question, existing, issue.detail, issue.unique_files).exec() == QDialog.Accepted:
                 failed = []
                 moved = 0
                 for path in existing:

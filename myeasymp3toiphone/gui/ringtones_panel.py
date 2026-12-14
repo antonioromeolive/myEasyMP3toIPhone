@@ -27,6 +27,7 @@ from ..pending import RING_DELETE, RING_SEND
 from .apply_dialog import ringtones_text
 from .file_actions import add_file_entries
 from .ringtone_dialog import Player
+from .widgets import TrashDialog
 
 PENDING_COLOR = QColor(40, 110, 230)
 SAME_COLOR = QColor(30, 140, 60)
@@ -423,20 +424,11 @@ class RingtonesPanel(QWidget):
     def _trash(self) -> None:
         items = []
         for item in self._selected_pc():
-            if ringtones.in_folder(item.path, self.folder()):
+            if ringtones.in_folder(item.path, self.folder()) and item.path.is_file():
                 items.append(item)
         if items:
-            names = []
-            for item in items[:15]:
-                names.append(f"• {item.path.name}")
-            if len(items) > 15:
-                names.append(tr(f"… e altri {len(items) - 15}"))
-            answer = QMessageBox.question(self, tr("Sposta nel cestino"),
-                                          tr(f"Spostare nel Cestino di Windows {len(items)} file della cartella delle "
-                                             "suonerie?") + "\n\n" + "\n".join(names) + "\n\n" +
-                                          tr("Si recuperano dal Cestino. Sull'iPhone non cambia niente."),
-                                          QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-            if answer == QMessageBox.Yes:
+            question = f"Spostare nel Cestino di Windows {len(items)} file della cartella delle suonerie?"
+            if TrashDialog(self, question, [item.path for item in items]).exec() == TrashDialog.Accepted:
                 failed = []
                 for item in items:
                     if QFile.moveToTrash(str(item.path)):

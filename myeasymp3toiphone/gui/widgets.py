@@ -14,9 +14,12 @@
 
 from __future__ import annotations
 
+from html import escape
+
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
-    QButtonGroup, QFrame, QLabel, QLayout, QMenu, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
+    QButtonGroup, QDialog, QDialogButtonBox, QFrame, QLabel, QLayout, QMenu, QPushButton, QSizePolicy, QTextEdit,
+    QVBoxLayout, QWidget,
 )
 
 from ..i18n import tr
@@ -30,6 +33,44 @@ DOT_SIZE = 12                   # pixel: il pallino nell'angolo di un pulsante
 DOT_MARGIN = 3
 FLASH_MS = 220                  # il lampeggio: acceso e spento ogni 220 ms
 FLASH_STEPS = 6                 # tre volte acceso, poi resta com'era
+
+
+class TrashDialog(QDialog):
+    """La conferma prima del Cestino di Windows: tutti i file in un elenco che scorre e si copia (niente «… e altri
+    N»), in grassetto quelli che ci sono solo in questa copia dell'album; Annulla è il pulsante predefinito."""
+
+    def __init__(self, parent, question: str, paths: list, detail: str = "", unique=()) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(tr("Sposta nel cestino"))
+        self.resize(760, 480)
+        layout = QVBoxLayout(self)
+        label = QLabel(tr(question))
+        label.setWordWrap(True)
+        layout.addWidget(label)
+        self.files = QTextEdit()
+        self.files.setReadOnly(True)
+        self.files.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard)
+        self.files.setAccessibleName(tr("File da spostare nel Cestino"))
+        lines = []
+        if detail:
+            lines.append(escape(tr(detail)) + "<br>")
+        marked = set(unique)
+        for path in paths:
+            line = escape(str(path))
+            if path in marked:
+                line = "<b>" + tr("Solo in questa copia") + ": " + line + "</b>"
+            lines.append(line)
+        self.files.setHtml("<br>".join(lines))
+        layout.addWidget(self.files, 1)
+        layout.addWidget(QLabel(tr("Si recuperano dal Cestino. Sull'iPhone non cambia niente.")))
+        buttons = QDialogButtonBox()
+        move = buttons.addButton(tr("Sposta nel cestino"), QDialogButtonBox.DestructiveRole)
+        move.setAutoDefault(False)
+        move.clicked.connect(self.accept)
+        cancel = buttons.addButton(tr("Annulla"), QDialogButtonBox.RejectRole)
+        cancel.setDefault(True)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
 
 
 class CornerDot(QObject):
