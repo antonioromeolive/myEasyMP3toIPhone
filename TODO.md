@@ -68,7 +68,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
   solo cartella e formato. Con due album MP3 diversi la barra ha annunciato due aggiunte, ma è rimasta solo la seconda.
   Distinguere anche l'identità dell'album e conservare la lettura delle vecchie voci. Verificare due azioni distinte
   anche dopo salvataggio e riapertura e la possibilità di toglierne una sola.
-- [ ] **B11 · Un album inviato a metà risulta ricopiato per intero.**
+- [x] **B11 · Un album inviato a metà risulta ricopiato per intero.**
   In [rebuild_album](./myeasymp3toiphone/phone_actions.py#L876), per un album assente dall'iPhone, un invio riuscito
   e uno fallito hanno prodotto la chiave dell'album fra le azioni fatte, senza brani da riprovare.
   Verificare l'esito di ciascun file, mostrare «1 di 2» e rimettere in attesa solo ciò che manca. Provare anche

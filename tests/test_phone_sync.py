@@ -399,7 +399,7 @@ def test_tag_edit_rules():
         ps.update_track(9, {"is_compilation": 1})
 
 
-def test_replace_removes_first_checks_then_copies(monkeypatch):
+def test_replace_removes_first_checks_then_copies(monkeypatch, tmp_path):
     """Ricopia: prima si toglie il brano vecchio, poi si guarda che l'iPhone l'abbia tolto, poi si copia il nuovo.
     Un brano ancora sull'iPhone non si ricopia; una copia che non parte torna come Copia (lost_tracks)."""
     import asyncio
@@ -416,6 +416,7 @@ def test_replace_removes_first_checks_then_copies(monkeypatch):
 
     async def send_batches(pending, _progress, cancel, _report, _registry=None, _overlay=None, _home=None):
         calls.append(("copia", [item.replaces for item in pending]))
+        assert pending[0].prepared.is_file() and pending[0].audio.extension == ".mp3"
         assert cancel is None                           # tolto il vecchio, il nuovo parte comunque
         return []                                       # la copia non parte
 
@@ -428,7 +429,8 @@ def test_replace_removes_first_checks_then_copies(monkeypatch):
     def pair(sync_id, title):
         tags = TrackTags(title=title, artist="Gruppo Finto", album="Disco Finto")
         phone = SimpleNamespace(from_computer=True, sync_id=sync_id, tags=tags, playlists=(), computer_playlists=())
-        track = SimpleNamespace(error="", path=Path(f"C:/m/{title}.mp3"), tags=tags)
+        track = SimpleNamespace(error="", path=tmp_path / f"{title}.mp3", tags=tags)
+        write_mp3(track.path, 400)
         return phone, track
 
     first, second = pair(11, "Uno"), pair(12, "Due")
@@ -436,6 +438,33 @@ def test_replace_removes_first_checks_then_copies(monkeypatch):
     assert calls == [("elimina", [11, 12]), ("controlla", [11, 12]), ("copia", [11])]
     assert report.lost_tracks == [first[1]]             # tolto e non ricopiato: torna in coda
     assert len(report.errors) == 1 and "ancora sull'iPhone" in report.errors[0][1]
+
+
+@pytest.mark.parametrize("name", ["assente.mp3", "formato.wav", "guasto.mp3"])
+def test_no_removal_without_a_verified_copy(tmp_path, monkeypatch, name):
+    from myeasymp3toiphone.library import Track
+    from myeasymp3toiphone.phone_library import PhoneTrack
+    tags = TrackTags(title="Uno", album="Disco", artist="Esempio")
+    phone = PhoneTrack(1, "uno.mp3", 1, 1, tags, sync_id=11)
+    source = Track(tmp_path / name, tags)
+    if name != "assente.mp3":
+        source.path.write_bytes(b"non audio")
+    good = Track(tmp_path / "buono.mp3", tags.copy())
+    write_mp3(good.path, 400)
+    monkeypatch.setattr(phone_actions.iphone, "_run", lambda work: pytest.fail("sessione non prevista"))
+    for report in (phone_actions.replace_tracks([(phone, source)], None),
+                   phone_actions.rebuild_album("album", [phone], [good, source], None)):
+        assert name in report.errors[0][0] and not report.done_keys and not report.lost_tracks
+
+
+def test_album_retry_only_missing_track(monkeypatch):
+    first, second = object(), object()
+    partial = phone_actions.ActionReport(done=1, sent_tracks=[first])
+    monkeypatch.setattr(phone_actions, "album_pairs", lambda *_: ([], [first, second]))
+    monkeypatch.setattr(phone_actions, "send_tracks", lambda *_: partial)
+    report = phone_actions.rebuild_album("album", [], [first, second], None)
+    assert report.partial_albums == {"album": (1, 2)}
+    assert report.lost_tracks == [second] and not report.done_keys
 
 
 def test_plan_updates_from_pc():

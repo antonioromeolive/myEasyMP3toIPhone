@@ -260,6 +260,8 @@ def apply_report_text(report, done: list, total: int) -> str:
             lines.append(f"• 1 {tr(one)}")
         elif count:
             lines.append(f"• {count} {tr(many)}")
+    for sent, expected in report.partial_albums.values():
+        lines.append(tr(f"• Album incompleto: {sent} di {expected} brani copiati."))
     restored = report.playlists_restored
     if restored:
         shown = ", ".join(restored[:6]) + (f" e altre {len(restored) - 6}" if len(restored) > 6 else "")
@@ -2278,7 +2280,6 @@ class IPhonePanel(QWidget):
         plan = self.send_plan(jobs)       # già sull'iPhone nello stesso album: si sostituisce, non si aggiunge
         sends = plan.sends
         replaces = replaces + plan.replaces
-        removes = removes + plan.removes
         ring_jobs = []                    # suonerie, playlist vuote, album interi: fuori dalle liste per brano
         for job in jobs:
             if job.action in RING_ACTIONS or job.action in (PLAYLIST_DELETE, ALBUM):
@@ -2384,6 +2385,7 @@ class IPhonePanel(QWidget):
             return value
 
         spelling_and_updates = self._with_spelling(whole, updates_action)
+        duplicates = self.send_plan(jobs)
 
         def action(progress, cancel):
             report = phone_actions.ActionReport()
@@ -2393,6 +2395,10 @@ class IPhonePanel(QWidget):
                 report.add(phone_actions.delete_tracks(removes, progress, config_dir()))
             if (edit_entries or replacements or whole) and not cancel.is_set():
                 report.add(spelling_and_updates(progress, cancel))
+            if duplicates.removes and not cancel.is_set():
+                sent = {id(track) for track in report.sent_tracks}
+                if all(id(track) in sent for _phone, track in duplicates.replaces):
+                    report.add(phone_actions.delete_tracks(duplicates.removes, progress, config_dir()))
             if late_sends and not cancel.is_set():      # nell'album appena rifatto
                 report.add(phone_actions.send_tracks(late_sends, overlay, progress, cancel, config_dir()))
             if (ring_sends or ring_deletes) and not cancel.is_set():
@@ -2416,9 +2422,17 @@ class IPhonePanel(QWidget):
             keys = []
             for job in outcome["done"]:
                 keys.append(job.key)
-            self._window.pending_done(keys, len(jobs) - len(keys))
+            failed = len(jobs) - len(keys)
+            self._window.pending.remove(report.partial_albums)
             if report.lost_tracks:
-                self._window.queue_lost(report.lost_tracks)
+                for track in report.lost_tracks:
+                    self._window.pending.set(track.path, SEND)
+            for phone, track in report.retry_pairs:
+                if track is None:
+                    self._window.pending.set_phone(phone.pid, DELETE)
+                else:
+                    self._window.pending.set_phone(phone.pid, REPLACE, track.path)
+            self._window.pending_done(keys, failed)
             self._recheck_later(outcome["done"], RECHECK_TRIES)
             if ring_sends or ring_deletes:
                 QTimer.singleShot(0, self._window.ringtones_panel.after_apply)

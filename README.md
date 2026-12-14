@@ -679,7 +679,10 @@ Tutte vanno **in attesa** e partono con **Applica** (vedi [Le azioni in attesa](
   grafia (accenti, spazi, zeri) sì (⟳), e ogni aggiornamento dal PC la corregge da solo (vedi *La grafia* sotto).
 - **Compilation:** si invia la spunta, con l'artista dell'album ("Artisti Vari" se manca): l'album resta intero
   nell'app Musica.
-- **Ricopia** prima toglie il brano vecchio dall'iPhone, poi guarda nel database dell'app Musica che sia sparito
+- **Ricopia** prepara e verifica le copie temporanee (tag e formato audio) **prima** di togliere i brani.
+  Per un album intero devono essere pronti tutti i file. Serve spazio sul PC per queste copie fino alla fine
+  dell'invio. Se l'invio riesce solo in parte, il resoconto indica quanti brani sono partiti e restano in attesa
+  solo quelli da riprovare. Per ogni sostituzione toglie il vecchio brano, poi guarda nel database che sia sparito
   davvero (più occhiate, fino a mezzo minuto), e solo allora copia la versione del PC. Un brano che resta non si
   ricopia (sarebbero due copie): il messaggio lo dice e la Ricopia resta in coda. Se la copia nuova non parte dopo
   l'eliminazione, il brano torna in coda come *Copia da PC a iPhone* e il prossimo *Applica* lo rimanda. Il brano

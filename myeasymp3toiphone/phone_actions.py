@@ -60,6 +60,8 @@ class ActionReport:
     # Ricopia: i brani del PC il cui brano vecchio è stato tolto dall'iPhone ma la copia nuova non è partita
     # (library.Track): tornano in coda come Copia, così non si perdono
     lost_tracks: list = field(default_factory=list)
+    retry_pairs: list = field(default_factory=list)  # vecchi brani ancora presenti dopo una Ricopia parziale
+    partial_albums: dict = field(default_factory=dict)
 
     def add(self, other: "ActionReport") -> None:
         """Somma l'esito di un'altra azione (più azioni in un'operazione sola)."""
@@ -71,6 +73,8 @@ class ActionReport:
         self.playlists_restored += other.playlists_restored
         self.done_keys += other.done_keys
         self.lost_tracks += other.lost_tracks
+        self.retry_pairs += other.retry_pairs
+        self.partial_albums.update(other.partial_albums)
         self.cancelled = self.cancelled or other.cancelled
         self.sessions += other.sessions
 
@@ -269,6 +273,44 @@ class _Pending:
     cover: Optional[bytes]
     replaces: int = 0         # sync_id del brano dell'iPhone da togliere dopo l'invio (rimpiazzo)
     sent_as: int = 0          # il sync_id che ha preso sull'iPhone
+    prepared: Optional[Path] = None
+    audio: Optional[phone_sync.AudioInfo] = None
+
+    def prepare(self, folder: Path, index: int):
+        if self.prepared is None:
+            if self.track.error:
+                raise TagError(self.track.error)
+            copy = folder / f"{index}{self.track.path.suffix.lower()}"
+            shutil.copyfile(self.track.path, copy)
+            prepare_copy(copy, self.track.tags, self.cover)
+            self.audio = phone_sync.audio_info(copy)
+            if self.cover is None:
+                self.cover = read_cover(copy)
+            self.prepared = copy
+        tags = self.track.tags.copy()
+        tags.title = tags.title or self.track.title
+        if tags.compilation and not tags.album_artist:
+            tags.album_artist = VARIOUS_ARTISTS
+        return tags
+
+
+def _prepare_replacements(items: list, folder: Path, progress, cancel, report: ActionReport) -> list:
+    """Le stesse copie verificate qui restano disponibili fino alla fine del reinvio."""
+    ready = []
+    for index, item in enumerate(items):
+        if not is_cancelled(cancel):
+            path = item.track.path
+            if progress is not None:
+                progress(index, len(items), f"preparazione: {path.name}")
+            try:
+                tags = item.prepare(folder, index)
+                # Verifica anche i vincoli sui tag, prima di conoscere gli identificativi della nuova sessione.
+                phone_sync.insert_track(1, 2, 3, tags, item.audio)
+                ready.append(item)
+            except (PhoneSyncError, TagError, OSError, ValueError) as exc:
+                report.errors.append((str(path), str(exc)))
+    report.cancelled = is_cancelled(cancel)
+    return ready
 
 
 def _album_of(item) -> tuple:
@@ -331,14 +373,8 @@ async def _send_batches(pending: list, progress: Optional[ProgressFn], cancel, r
                 if progress is not None:
                     progress(start + index, len(pending), f"preparazione: {track.path.name}")
                 try:
-                    copy = work / f"{start + index}{track.path.suffix.lower()}"
-                    shutil.copyfile(str(track.path), str(copy))
-                    prepare_copy(copy, track.tags, item.cover)
-                    audio = phone_sync.audio_info(copy)
-                    tags = track.tags.copy()
-                    tags.title = tags.title or track.title
-                    if tags.compilation and not tags.album_artist:
-                        tags.album_artist = VARIOUS_ARTISTS   # l'iPhone vuole la compilation con l'artista dell'album
+                    tags = item.prepare(work, start + index)
+                    audio = item.audio
                     artist_name = tags.album_artist or tags.artist or UNKNOWN_ARTIST
                     album_name = tags.album or UNKNOWN_ALBUM
                     artist_key = phone_group_key(artist_name)
@@ -355,7 +391,7 @@ async def _send_batches(pending: list, progress: Optional[ProgressFn], cancel, r
                         album_pid = new_albums.setdefault(album_key, snapshot.new_album_id())
                     pid = snapshot.new_track_id()
                     item.sent_as = pid
-                    cover = item.cover if item.cover is not None else read_cover(track.path)
+                    cover = item.cover
                     cache_id = 0
                     checksum = 0
                     if phone_sync.is_supported_cover(cover):
@@ -365,7 +401,7 @@ async def _send_batches(pending: list, progress: Optional[ProgressFn], cancel, r
                         cover = b""
                     operations.append(phone_sync.insert_track(pid, album_pid, artist_pid, tags, audio, cache_id,
                                                               checksum))
-                    uploads.append(phone_sync.Upload(pid, copy, snapshot.destination(pid, audio.extension), cover))
+                    uploads.append(phone_sync.Upload(pid, item.prepared, snapshot.destination(pid, audio.extension), cover))
                     included.append(item)
                 except (PhoneSyncError, TagError, OSError) as exc:
                     # il messaggio nomina il file del PC, non la copia temporanea ("0.mp3")
@@ -659,7 +695,10 @@ def replace_tracks(pairs: list, overlay, progress: Optional[ProgressFn] = None,
             await _restore_safely(before, _replaced_ids(sent, removal.done_sync_ids), progress, report)
 
     if pending and not is_cancelled(cancel):
-        iphone._run(work())
+        with tempfile.TemporaryDirectory(prefix="myEasyMP3toIPhone_ricopia_") as folder:
+            pending = _prepare_replacements(pending, Path(folder), progress, cancel, report)
+            if pending and not report.cancelled:
+                iphone._run(work())
     elif pending:
         report.cancelled = True
     return report
@@ -816,14 +855,13 @@ def align_spelling(pairs: list, overlay, progress: Optional[ProgressFn] = None,
                 pending = []
                 for phone_track, track in pairs:
                     if phone_track.sync_id in present:
+                        report.retry_pairs.append((phone_track, track))
                         report.errors.append((_label(phone_track.tags, ""),
                                               "ancora sull'iPhone: non ricopiato (riprova più tardi)"))
                     elif track is not None:                     # tolto davvero: si reinvia
-                        cover = overlay.cover_for(track.path) if overlay is not None else None
-                        pending.append(_Pending(track, cover, phone_track.sync_id))
+                        pending.append(prepared[id(track)])
                 for track in extra:                             # i brani che sull'iPhone non c'erano
-                    cover = overlay.cover_for(track.path) if overlay is not None else None
-                    pending.append(_Pending(track, cover, 0))
+                    pending.append(prepared[id(track)])
                 resent = await _send_batches(pending, progress, None, report, registry, overlay, home)
                 _lost(pending, resent, report)
                 if before:
@@ -835,7 +873,18 @@ def align_spelling(pairs: list, overlay, progress: Optional[ProgressFn] = None,
         finally:
             shutil.rmtree(folder, ignore_errors=True)
 
-    iphone._run(work())
+    with tempfile.TemporaryDirectory(prefix="myEasyMP3toIPhone_album_") as folder:
+        prepared = {}
+        for phone_track, track in pairs:
+            if track is not None:
+                cover = overlay.cover_for(track.path) if overlay is not None else None
+                prepared[id(track)] = _Pending(track, cover, phone_track.sync_id)
+        for track in extra:
+            cover = overlay.cover_for(track.path) if overlay is not None else None
+            prepared[id(track)] = _Pending(track, cover)
+        ready = _prepare_replacements(list(prepared.values()), Path(folder), progress, cancel, report)
+        if ready and len(ready) == len(prepared) and not report.cancelled:
+            iphone._run(work())
     return report
 
 
@@ -879,7 +928,7 @@ def rebuild_album(key: str, phone_tracks: list, tracks: list, overlay, progress:
     """Ricopia l'album intero da PC a iPhone (voce key della coda): toglie tutti i brani dell'album sull'iPhone
     (phone_tracks, che siano associati o no), aspetta che l'album sparisca, poi invia tutti i brani del PC (tracks),
     con align_spelling. I brani non messi da un computer non si possono togliere: restano, e con loro la riga
-    dell'album (l'errore lo dice). report.done_keys: key, se l'album è stato tolto o inviato."""
+    dell'album (l'errore lo dice). report.done_keys: key solo se l'intero lavoro è riuscito."""
     removable = []
     report = ActionReport()
     for item in phone_tracks:
@@ -893,8 +942,13 @@ def rebuild_album(key: str, phone_tracks: list, tracks: list, overlay, progress:
         report.add(align_spelling(pairs, overlay, progress, cancel, home, leftovers, tuple(extra)))
     else:
         report.add(send_tracks(list(tracks), overlay, progress, cancel, home))   # sull'iPhone non c'era
-    if report.sent_tracks or report.lost_tracks:
-        report.done_keys.append(key)                   # i non partiti tornano in coda come Copia (lost_tracks)
+    sent = {id(track) for track in report.sent_tracks}
+    if sent and all(id(track) in sent for track in tracks) and not report.retry_pairs:
+        report.done_keys.append(key)
+    elif sent or report.lost_tracks:
+        report.partial_albums[key] = (len(sent), len(tracks))
+        still_present = {id(track) for _phone, track in report.retry_pairs}
+        report.lost_tracks = [track for track in tracks if id(track) not in sent and id(track) not in still_present]
     return report
 
 

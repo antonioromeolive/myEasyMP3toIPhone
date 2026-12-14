@@ -7,6 +7,7 @@
 controlla. I testi tecnici restano uguali."""
 
 CATALOG = {
+    "• Album incompleto: {0} di {1} brani copiati.": "• Incomplete album: {0} of {1} tracks copied.",
     "impronte dei brani dell'iPhone: {0} di {1}":
         "iPhone track fingerprints: {0} of {1}",
     "{0} | {1} | artist: {2} | album artist: {3} | album: {4} | {5}":
