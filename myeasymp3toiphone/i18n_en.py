@@ -7,6 +7,8 @@
 controlla. I testi tecnici restano uguali."""
 
 CATALOG = {
+    "Azioni: {0} · Album: {1} · Brani: {2} · Playlist: {3} · Suonerie: {4}. Tempo stimato: {5}.":
+        "Actions: {0} · Albums: {1} · Tracks: {2} · Playlists: {3} · Ringtones: {4}. Estimated time: {5}.",
     "Rilettura non riuscita. Riconnetti l'iPhone: {0}": "Refresh failed. Reconnect the iPhone: {0}",
     "dati dell'edizione non validi": "invalid release data",
     "dati delle tracce non validi": "invalid track data",

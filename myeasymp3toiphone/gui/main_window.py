@@ -26,7 +26,7 @@ from ..library import (
     album_folder, album_strays, assign_groups, copy_organized, group_by_album, load_track, scan_folder, set_various_artist_names,
     track_sort_key,
 )
-from .. import estimate, provenance
+from .. import provenance
 from ..phone_library import (
     DEVICE_ABSENT, DEVICE_SAME, DEVICE_STALE, PhoneIndex, PhonePlaylist, comparison, device_status, differences,
     load_listing, save_listing,
@@ -43,7 +43,7 @@ from ..tags import prepare_copy, protect_folder, read_cover
 from ..version import app_version
 from .about import AboutDialog
 from .checks_panel import ChecksPanel
-from .apply_dialog import ApplyDialog, songs, summary
+from .apply_dialog import ApplyDialog, job_estimate, songs, summary
 from .widgets import ICON_COLOR, ActionBar, ChipBar, CornerDot, Flasher
 from .browser import LibraryBrowser
 from .compare_tip import comparison_html, show_on_tooltip
@@ -160,6 +160,9 @@ class MainWindow(QMainWindow):
         set_various_artist_names(self.app_settings.various_artists)
         self._phone_index: Optional[PhoneIndex] = None   # la musica dell'app Musica, per la colonna "iPhone"
         self.phone_tracks = []     # la musica dell'app Musica (phone_library.PhoneTrack), letta o ricordata
+        self._phone_rows = {}
+        self._phone_songs = {}
+        self._phone_by_pid = {}
         self.phone_label = ""      # di quale iPhone e quando
         self.phone_playlists = None   # le playlist dell'iPhone (phone_library.PhonePlaylist); None: non lette
         self.registry = provenance.Registry.load(config_dir())   # da dove viene ogni brano dell'iPhone
@@ -513,6 +516,15 @@ class MainWindow(QMainWindow):
 
     def _show_phone_tracks(self, tracks: list, label: str) -> None:
         self.phone_tracks = list(tracks)
+        self._phone_rows = {}
+        self._phone_songs = {}
+        self._phone_by_pid = {}
+        for position, item in enumerate(self.phone_tracks):
+            self._phone_by_pid[item.pid] = item
+            if item.album_sync_id:
+                self._phone_rows.setdefault(item.album_sync_id, []).append(position)
+            if item.sync_id:
+                self._phone_songs.setdefault(item.sync_id, []).append(position)
         self.phone_label = label
         self._phone_index = PhoneIndex(tracks, self.registry.links_here())
         self._states = {}
@@ -1442,13 +1454,20 @@ class MainWindow(QMainWindow):
                 result = self.source_track(Path(path))
         return result
 
+    def _album_removals(self, rows: list, singles: list) -> list:
+        positions = set()
+        for row in rows:
+            positions.update(self._phone_rows.get(row, ()))
+        for sync_id in singles:
+            positions.update(self._phone_songs.get(sync_id, ()))
+        result = [self.phone_tracks[i] for i in sorted(positions)]
+        return result
+
     def pending_jobs(self) -> list:
         """Le azioni in attesa che si possono fare ora (pending.Job): per un file del PC serve il brano aperto e,
         tranne Copia, il suo brano dell'iPhone collegato dal registro; per un brano dell'iPhone, che ci sia ancora.
         Le altre restano in attesa (un file di una cartella non aperta, l'iPhone non ancora letto)."""
-        by_pid = {}
-        for item in self.phone_tracks:
-            by_pid[item.pid] = item
+        by_pid = self._phone_by_pid
         jobs = []
         for key, entry in self.pending.entries():
             action = entry["action"]
@@ -1466,10 +1485,7 @@ class MainWindow(QMainWindow):
                     track = self.track_for_path(path)
                     if track is not None and not track.error and Path(path).is_file():
                         tracks.append(track)
-                remove = []
-                for item in self.phone_tracks:
-                    if item.album_sync_id in entry["albums"] or (item.sync_id and item.sync_id in entry["tracks"]):
-                        remove.append(item)
+                remove = self._album_removals(entry["albums"], entry["tracks"])
                 if tracks and len(tracks) == len(entry["paths"]) and self._phone_index is not None:
                     jobs.append(Job(key, ALBUM, track=tracks, phone=remove, values={"name": entry["name"]}))
             elif key.startswith(PLAYLIST_PREFIX):
@@ -1823,10 +1839,6 @@ class MainWindow(QMainWindow):
                 copy = (track.album_key, album_folder(track.path), track.path.suffix.lower())
                 if not track.error and copy in copies:
                     copies[copy].append(track)
-        row_sizes = {}
-        for item in self.phone_tracks:
-            if item.album_sync_id:
-                row_sizes[item.album_sync_id] = row_sizes.get(item.album_sync_id, 0) + 1
         plans = []
         foreign = 0
         for copy in order:
@@ -1843,17 +1855,14 @@ class MainWindow(QMainWindow):
             singles = []
             for phone_track in found.values():
                 row = phone_track.album_sync_id
-                if row and per_row[row] * 2 >= row_sizes.get(row, 0):
+                if row and per_row[row] * 2 >= len(self._phone_rows.get(row, ())):
                     if row not in rows:
                         rows.append(row)
                 else:
                     singles.append(phone_track.sync_id)
-            removed = 0
-            for item in self.phone_tracks:
-                if item.album_sync_id in rows or (item.sync_id and item.sync_id in singles):
-                    removed += 1
-                    if not item.from_computer:
-                        foreign += 1
+            removals = self._album_removals(rows, singles)
+            removed = len(removals)
+            foreign += sum(not item.from_computer for item in removals)
             if members:
                 folder = copy[1]
                 key = album_key(folder, copy[2], copy[0])
@@ -2383,7 +2392,7 @@ class MainWindow(QMainWindow):
         else:
             seconds = self.iphone_panel.jobs_seconds(jobs)
             text = (f"Ci sono azioni in attesa per l'iPhone non ancora applicate: {summary(jobs)}.\n\n"
-                    + estimate.summary(count, seconds))
+                    + job_estimate(jobs, seconds))
             box = QMessageBox(QMessageBox.Warning, APP_NAME, "", QMessageBox.NoButton, self)
             apply_button = None
             if self.iphone_panel.connected:

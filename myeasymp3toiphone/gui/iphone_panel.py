@@ -2188,11 +2188,22 @@ class IPhonePanel(QWidget):
                 update_rest.append((phone_track, track))
         tag_edits, replacements = phone_actions.plan_updates(update_rest)
         sizes, spelling_removes = self._spelling_cost(whole)
+        leftovers = 0 if whole else len(self._service_leftovers())
         for track in sends:
             sizes.append(estimate.file_size(track.path))
         for job in jobs:
             if job.action == RING_SEND:
                 sizes.append(estimate.file_size(job.track.path))
+            elif job.action == ALBUM:
+                sizes.extend(estimate.file_size(track.path) for track in job.track)
+                removed = sum(item.from_computer for item in job.phone)
+                if removed:
+                    padding = phone_actions.service_padding(removed + leftovers)
+                    spelling_removes += removed + leftovers + padding
+                    sizes.extend([phone_actions.SERVICE_SIZE] * padding)
+                leftovers = 0
+            elif job.action in (RING_DELETE, PLAYLIST_DELETE):
+                spelling_removes += 1
         replaced = 0
         for _phone_track, track in replacements:
             sizes.append(estimate.file_size(track.path))

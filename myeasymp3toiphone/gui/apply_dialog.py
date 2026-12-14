@@ -84,6 +84,23 @@ def summary(jobs: list) -> str:
     return result
 
 
+def job_estimate(jobs: list, seconds: float) -> str:
+    albums = tracks = playlists = rings = 0
+    for job in jobs:
+        if job.action == ALBUM:
+            albums += 1
+            tracks += len(job.track)
+        elif job.action in RING_ACTIONS:
+            rings += 1
+        elif job.action == PLAYLIST_DELETE:
+            playlists += 1
+        else:
+            tracks += 1
+    result = tr(f"Azioni: {len(jobs)} · Album: {albums} · Brani: {tracks} · Playlist: {playlists} · Suonerie: {rings}."
+                f" Tempo stimato: {tr(estimate.describe(seconds))}.")
+    return result
+
+
 def describe(job) -> tuple:
     """(brano, dettaglio) di un'azione: "Artista — Titolo", e l'album o i campi che cambiano."""
     from ..phone_library import COMPARED_FIELDS, changed_fields
@@ -236,7 +253,7 @@ class ApplyDialog(QDialog):
                                  "schede.")
         else:
             self._header.setText("<b>Nessuna azione</b>: le hai tolte tutte.")
-        footer = estimate.summary(count, self._seconds(self.jobs)) if count else ""
+        footer = job_estimate(self.jobs, self._seconds(self.jobs)) if count else ""
         notes = self._notes(self.jobs) if count else ""
         footer += notes + "\n\n" + SYNC_WARNING
         self._footer.setText(footer.strip())

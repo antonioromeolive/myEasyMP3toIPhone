@@ -123,7 +123,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
 - [x] **B22 · Conteggio In attesa non aggiornato.** Dopo la spunta nella tabella PC, la coda contava 1 e il
   filtro ancora 0. Far aggiornare a [set_wanted](./myeasymp3toiphone/gui/main_window.py#L1274) gli stessi contatori
   e le stesse viste degli altri comandi di coda. Provare aggiunta e rimozione con *In attesa* attivo.
-- [ ] **B23 · Tempo e unità sbagliati per gli album interi.** Per una voce di 25 brani,
+- [x] **B23 · Tempo e unità sbagliati per gli album interi.** Per una voce di 25 brani,
   [jobs_seconds](./myeasymp3toiphone/gui/iphone_panel.py#L2165) ha restituito 0 secondi e il riepilogo «Brani: 1».
   Includere file, eliminazioni e brani di servizio nella stima; distinguere azioni, album, brani, playlist e suonerie.
 - [x] **B24 · La cache non riprova dopo un errore di scrittura.**
@@ -139,7 +139,7 @@ non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indic
 - [ ] **Non riscrivere dati illeggibili come se fossero nuovi.** [read_json](./myeasymp3toiphone/config.py#L193)
   restituisce lo stesso risultato per file assente e file illeggibile. Per impostazioni, coda e modifiche in sospeso
   distinguere i due casi, conservare il file originale e offrire il recupero prima del prossimo salvataggio.
-- [ ] **Evitare scansioni ripetute durante la selezione.** Per 100 album e 1.000 brani sull'iPhone,
+- [x] **Evitare scansioni ripetute durante la selezione.** Per 100 album e 1.000 brani sull'iPhone,
   [whole_album_plan](./myeasymp3toiphone/gui/main_window.py#L1750) ha percorso l'intero elenco del telefono 101
   volte. Indicizzare per album e brano una volta per lettura; verificare che i passaggi completi non crescano con
   gli album scelti e che i conteggi restino uguali, anche con identificativi condivisi.

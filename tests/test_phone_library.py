@@ -951,6 +951,49 @@ def test_right_click_menus_on_artists_and_albums(monkeypatch):
         app.processEvents()
 
 
+def test_whole_album_index_and_estimate(monkeypatch):
+    from PySide6.QtWidgets import QApplication
+    from myeasymp3toiphone import estimate, phone_actions
+    from myeasymp3toiphone.gui.apply_dialog import job_estimate
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    from myeasymp3toiphone.pending import ALBUM, Job
+
+    class Counted(list):
+        passes = 0
+
+        def __iter__(self):
+            self.passes += 1
+            return super().__iter__()
+
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(MainWindow, "_startup", lambda self: None)
+    window = MainWindow()
+    try:
+        phone = []
+        for i in range(1000):
+            name = f"Disco {i // 10}"
+            item = _phone(i + 1, str(i), "Gruppo", name)
+            item.album_sync_id = i // 10 + 1
+            item.sync_id = i + 10
+            phone.append(item)
+            window.tracks.append(_pc(str(i), "Gruppo", name))
+        phone[10].sync_id = phone[0].sync_id
+        window.set_phone_tracks(phone, "Telefono di prova")
+        window._rebuild_views()
+        window.phone_tracks = Counted(phone)
+        plans, _ = window.whole_album_plan(window.tracks)
+        assert len(plans) == 100 and window.phone_tracks.passes <= 1
+        assert len(window._album_removals([1], [10])) == 11
+        jobs = [Job("album", ALBUM, window.tracks[:25], phone[:10])]
+        seconds = window.iphone_panel.jobs_seconds(jobs)
+        sizes = [estimate.DEFAULT_SIZE] * 25 + [phone_actions.SERVICE_SIZE] * 90
+        assert seconds == estimate.seconds(sizes, removes=100)
+        assert "Azioni: 1 · Album: 1 · Brani: 25" in job_estimate(jobs, seconds)
+    finally:
+        window.close()
+        app.processEvents()
+
+
 def test_time_estimate():
     from myeasymp3toiphone import estimate
     assert estimate.seconds([]) == 0
