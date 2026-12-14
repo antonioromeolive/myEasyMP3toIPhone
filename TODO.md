@@ -1,5 +1,168 @@
 # TODO
 
+## Revisione del codice e dell'interfaccia (14/12/2026)
+
+**Da correggere prima della prossima distribuzione: B01–B03.** Possono cancellare dati o intervenire sull'iPhone
+sbagliato. Poi B04–B11, a partire dalle modifiche ai file originali e dal recupero dopo un'interruzione.
+
+Prove con file inventati in cartelle temporanee, interfaccia Qt fuori schermo, iPhone e cataloghi simulati.
+I 113 test mirati esistenti sono passati. I casi sotto sono prove aggiuntive da trasformare in test di regressione;
+non sono state effettuate scritture su un iPhone vero. Le caselle spuntate indicano gli interventi completati.
+
+### Bug — gravità critica
+
+- [x] **B01 · Copia da iPhone a PC può cancellare una cartella preesistente.**
+  [IPhonePanel._save_to](./myeasymp3toiphone/gui/iphone_panel.py#L2837) usa sempre `.salvataggio_iphone` dentro la
+  destinazione e ne chiede la rimozione completa anche se il collegamento fallisce prima del primo file.
+  Creare una cartella temporanea univoca per ogni operazione e pulire solo quella. **Prova:** un file già presente
+  nella cartella omonima deve restare intatto dopo successo, errore e annullamento.
+- [ ] **B02 · Ricopia può togliere il vecchio brano senza avere una copia pronta.**
+  Con una sorgente sparita dopo la lettura, [replace_tracks](./myeasymp3toiphone/phone_actions.py#L604) ha chiesto
+  prima l'eliminazione; la lettura del file e la verifica del formato arrivano solo in
+  [_send_batches](./myeasymp3toiphone/phone_actions.py#L307). Per un album con una sorgente non disponibile,
+  [pending_jobs](./myeasymp3toiphone/gui/main_window.py#L1397) ha proposto **2 eliminazioni e 1 invio** invece
+  dei 2 previsti. Preparare e verificare le copie prima di togliere gli originali dall'iPhone, anche per la grafia
+  e gli album interi. Se manca una sorgente prevista o il codec non è supportato, bloccare la sostituzione
+  interessata, indicare il file e non inviare alcuna eliminazione per quel brano o album.
+- [ ] **B03 · La destinazione può cambiare durante Applica.**
+  [_open_lockdown](./myeasymp3toiphone/iphone.py#L130) sceglie il primo dispositivo a ogni apertura. Invertendo
+  l'ordine di due iPhone USB simulati, due aperture consecutive hanno scelto prima A e poi B.
+  Legare elenco, coda e sessioni allo stesso identificativo stabile, non al nome. Se il dispositivo cambia, fermarsi
+  prima di scrivere, conservare la coda di A e richiedere una nuova anteprima. Provare anche due nomi uguali e lo
+  scambio del telefono fra due gruppi di invii.
+
+### Bug — gravità alta
+
+- [ ] **B04 · Usa i tag da iPhone a PC scrive anche campi non mostrati.**
+  Con *Genere* Pop nel file e Jazz in sospeso e sull'iPhone, la finestra mostrava solo *Titolo*, ma dopo la conferma
+  anche il genere dell'MP3 era Jazz. [Il confronto](./myeasymp3toiphone/gui/iphone_panel.py#L1653) e
+  [il piano di scrittura](./myeasymp3toiphone/gui/pc_write.py#L94) partono dai tag con le modifiche in sospeso.
+  Mostrare come *Ora sul PC* i valori del file e partire da quelli per scrivere solo i campi approvati. Nella prova
+  il genere deve restare Pop nel file e Jazz in sospeso.
+- [ ] **B05 · Un'esportazione fallita può aver già sostituito il file di destinazione.**
+  [_copy_and_prepare](./myeasymp3toiphone/library.py#L536) copia sul nome definitivo prima di preparare i tag.
+  Simulando un errore sui tag, il riepilogo dava un errore ma il contenuto precedente era già perso.
+  Preparare un file temporaneo nella stessa cartella e sostituire la destinazione solo a operazione riuscita e
+  quando l'aggiornamento è consentito. Provare anche disco pieno: vecchio file intatto, nessuna copia parziale.
+- [ ] **B06 · Due sorgenti diverse possono finire in un solo file.**
+  In [Importa/Esporta](./myeasymp3toiphone/library.py#L547), due brani con gli stessi tag di destinazione e
+  modifiche in sospeso hanno prodotto «1 file copiati, 1 aggiornati» ma un solo MP3. Distinguere gli aggiornamenti
+  di copie precedenti dalle collisioni nello stesso lavoro. Riservare nomi distinti o segnalare il conflitto prima
+  di scrivere; provare anche titoli che diventano uguali dopo il taglio o la sostituzione dei caratteri non validi.
+- [ ] **B07 · Se fallisce la rilettura finale, si perde l'esito di Applica.**
+  In [IPhonePanel._write](./myeasymp3toiphone/gui/iphone_panel.py#L2019), simulando una disconnessione dopo
+  l'azione, è comparso l'avviso ma non è partito il passaggio che rimette in coda i brani tolti e non ricopiati.
+  Salvare gli esiti già certi indipendentemente dalla rilettura. Alla riconnessione devono restare da copiare solo
+  i brani mancanti, senza ripetere le azioni riuscite.
+- [ ] **B08 · Annulla tutto resta attivo mentre Applica scrive.**
+  [La barra](./myeasymp3toiphone/gui/main_window.py#L1489) mostra *Ferma* ma consente anche di svuotare la coda
+  promettendo che sull'iPhone non cambia niente. [Il lavoro già avviato](./myeasymp3toiphone/gui/iphone_panel.py#L2325)
+  usa invece un elenco separato. Bloccare lo svuotamento e le modifiche alle voci in corso; lasciare *Ferma* e
+  verificare che le azioni non eseguite siano ancora in attesa dopo il riavvio.
+- [ ] **B09 · Annulla non ferma la scrittura dei tag sul PC.**
+  [write_pc_tags](./myeasymp3toiphone/gui/pc_write.py#L205) ignora la richiesta: con annullamento già segnalato
+  ha richiesto entrambe le scritture simulate. Finire il solo file in corso, non iniziare il successivo e distinguere
+  nel riepilogo file modificati, non riusciti e non iniziati. Mantenere in sospeso i campi non scritti.
+- [ ] **B10 · Due album nella stessa cartella si sostituiscono in coda.**
+  [Il piano](./myeasymp3toiphone/gui/main_window.py#L1750) distingue gli album, [la chiave](./myeasymp3toiphone/pending.py#L89)
+  solo cartella e formato. Con due album MP3 diversi la barra ha annunciato due aggiunte, ma è rimasta solo la seconda.
+  Distinguere anche l'identità dell'album e conservare la lettura delle vecchie voci. Verificare due azioni distinte
+  anche dopo salvataggio e riapertura e la possibilità di toglierne una sola.
+- [ ] **B11 · Un album inviato a metà risulta ricopiato per intero.**
+  In [rebuild_album](./myeasymp3toiphone/phone_actions.py#L876), per un album assente dall'iPhone, un invio riuscito
+  e uno fallito hanno prodotto la chiave dell'album fra le azioni fatte, senza brani da riprovare.
+  Verificare l'esito di ciascun file, mostrare «1 di 2» e rimettere in attesa solo ciò che manca. Provare anche
+  un brano vecchio che l'iPhone non ha tolto.
+
+### Bug — gravità media
+
+- [ ] **B12 · Controlli R2/R3: approvato non significa eseguito.**
+  [La vista](./myeasymp3toiphone/gui/check_results.py#L985) ha nascosto la correzione APE prima che il lavoro
+  partisse, anche se poi la scrittura è fallita. Segnare come tolti solo i vecchi tag di cui la rilettura conferma
+  l'assenza; lasciare visibili e riprovabili le righe non riuscite.
+- [ ] **B13 · Una spunta può perdere la Ricopia dell'album.** Togliendo la spunta a un brano ≈ di un album in
+  attesa, [set_wanted](./myeasymp3toiphone/gui/main_window.py#L1274) ha sostituito l'album con una voce per file
+  di tipo `album_intero`: zero azioni eseguibili, zero voci alla riapertura. Non convertire un'azione di gruppo
+  in una per file; indicare come togliere l'intero album dalla finestra di Applica.
+- [ ] **B14 · La ricerca cancella la bozza dei tag.** Nella scheda PC, scrivere un titolo e cercare l'artista
+  lasciando selezionato lo stesso brano: [il ridisegno](./myeasymp3toiphone/gui/main_window.py#L1209) ripristina
+  il titolo vecchio. Cambiando brano, invece, la spunta *Anche sull'iPhone* resta accesa. Conservare la bozza a
+  selezione invariata; al cambio effettivo offrire *Salva / Scarta / Resta* e azzerare la spunta per la nuova scelta.
+- [ ] **B15 · Rileggi selezionati annullato svuota la vista e avvia comunque il controllo.**
+  Con due cartelle e annullamento prima della lettura, [reload_paths](./myeasymp3toiphone/gui/main_window.py#L856)
+  è passato da due brani a zero e ha richiamato il controllo successivo. Non confondere «non letto» con «vuoto»:
+  conservare la vista precedente e non avviare il controllo. Verificare anche *Rileggi* su più cartelle.
+- [ ] **B16 · Selezionare una correzione grigia genera un errore.** In *Mostra anche quelli che vanno bene così*,
+  [le righe di dettaglio](./myeasymp3toiphone/gui/check_results.py#L723) non hanno tipo né indice:
+  [la selezione](./myeasymp3toiphone/gui/check_results.py#L803) usa `None` come indice e solleva `TypeError`.
+  Risalire al problema padre per dettagli e menu; provare clic e tastiera senza rendere applicabile la correzione.
+- [ ] **B17 · Verifica online può dichiarare «Completo (0 tracce)».** Con un'edizione trovata ma una scaletta
+  vuota, [il confronto](./myeasymp3toiphone/albumcheck.py#L649) non prova il catalogo successivo. Con un numero
+  di tracce non valido (`?`) esce invece con `ValueError`. Trattare questi dati come errore del singolo catalogo,
+  proseguire con gli altri e non dichiarare completo un album senza tracce di riferimento.
+- [ ] **B18 · Una voce malformata interrompe la lettura della coda.** Un anno `20xx` in *Cambia i tag* passa
+  [il caricamento](./myeasymp3toiphone/pending.py#L216) ma causa `ValueError` al confronto con l'iPhone.
+  Validare tipi e intervalli per campo, segnalare la voce non utilizzabile e conservare le altre senza applicare
+  automaticamente valori di ripiego.
+- [ ] **B19 · Suonerie in attesa perse a disco scollegato.** Nella stessa prova la coda ha mantenuto l'MP3 ma
+  [reconcile_ringtones](./myeasymp3toiphone/pending.py#L383) ha scartato il file `.m4r`. Distinguere il disco
+  assente dal file eliminato come per la musica. Ricollegando il disco, l'invio deve tornare disponibile una volta sola.
+- [ ] **B20 · La conferma dei tag può essere più larga dello schermo.**
+  [PcWriteDialog](./myeasymp3toiphone/gui/pc_write.py#L47) dispone tutte le caselle su una riga. Con 11 campi
+  Qt ha richiesto una larghezza minima di 2.908 pixel nella prova fuori schermo. Usare il
+  [FlowLayout già disponibile](./myeasymp3toiphone/gui/widgets.py) o un'area scorrevole. Verificare in italiano e
+  inglese a 1366×768 e con ridimensionamento al 150% che tutte le caselle e i pulsanti siano raggiungibili.
+- [ ] **B21 · I comandi dell'editor PC non seguono la selezione modificabile.** Con un album di due brani scelto
+  solo nell'elenco, [Cambia i tag](./myeasymp3toiphone/gui/main_window.py#L1146) era attivo ma l'editor ha ricevuto
+  zero brani. Con MP3 e WAV selezionati, [Numera in ordine](./myeasymp3toiphone/gui/tag_editor.py#L165) restava
+  attivo a campi bloccati. Usare gli stessi destinatari per pulsante, editor e salvataggio; se non si può procedere,
+  spiegare quale selezione serve e non creare modifiche per i file in sola lettura.
+
+### Bug — gravità bassa
+
+- [ ] **B22 · Conteggio In attesa non aggiornato.** Dopo la spunta nella tabella PC, la coda contava 1 e il
+  filtro ancora 0. Far aggiornare a [set_wanted](./myeasymp3toiphone/gui/main_window.py#L1274) gli stessi contatori
+  e le stesse viste degli altri comandi di coda. Provare aggiunta e rimozione con *In attesa* attivo.
+- [ ] **B23 · Tempo e unità sbagliati per gli album interi.** Per una voce di 25 brani,
+  [jobs_seconds](./myeasymp3toiphone/gui/iphone_panel.py#L2165) ha restituito 0 secondi e il riepilogo «Brani: 1».
+  Includere file, eliminazioni e brani di servizio nella stima; distinguere azioni, album, brani, playlist e suonerie.
+- [ ] **B24 · La cache non riprova dopo un errore di scrittura.**
+  [TagCache.save](./myeasymp3toiphone/tag_cache.py#L182) azzera l'indicatore delle modifiche prima del salvataggio.
+  Dopo un errore simulato, due salvataggi hanno fatto un solo tentativo. Ripristinare l'indicatore in caso di errore;
+  alla seconda chiamata, senza altre modifiche, la cache deve essere salvata.
+
+### Robustezza — interventi consigliati
+
+- [ ] **Rendere recuperabili le interruzioni.** Aggiungere prove con iPhone simulato nei punti B02, B07 e B11:
+  prima dell'eliminazione, dopo l'eliminazione e prima della rilettura finale. Riaprire la coda da disco e controllare
+  quali file restano da inviare. Non ripetere automaticamente un'operazione dall'esito incerto.
+- [ ] **Non riscrivere dati illeggibili come se fossero nuovi.** [read_json](./myeasymp3toiphone/config.py#L193)
+  restituisce lo stesso risultato per file assente e file illeggibile. Per impostazioni, coda e modifiche in sospeso
+  distinguere i due casi, conservare il file originale e offrire il recupero prima del prossimo salvataggio.
+- [ ] **Evitare scansioni ripetute durante la selezione.** Per 100 album e 1.000 brani sull'iPhone,
+  [whole_album_plan](./myeasymp3toiphone/gui/main_window.py#L1750) ha percorso l'intero elenco del telefono 101
+  volte. Indicizzare per album e brano una volta per lettura; verificare che i passaggi completi non crescano con
+  gli album scelti e che i conteggi restino uguali, anche con identificativi condivisi.
+
+### Interfaccia — miglioramenti di usabilità
+
+- [ ] **Mostrare prima le conseguenze di Applica.** Completare la proposta del 26/11 su *Usa i tag*: indicare
+  nella [finestra](./myeasymp3toiphone/gui/apply_dialog.py) quali azioni diventano *Ricopia*, quali altri brani
+  saranno coinvolti e quali playlist richiederanno un intervento. Usare la stessa anteprima per *Applica ed esci*,
+  con *Annulla* come scelta predefinita.
+- [ ] **Rendere gestibili anche le azioni bloccate.** Se nessuna voce è pronta, sostituire *Applica 0 azioni*
+  con *Vedi coda*. Mostrare per ogni voce il motivo e il rimedio (*Apri cartella*, *Ricollega disco*, *Connetti
+  iPhone*). Permettere di rimuovere una sola voce senza dover usare *Annulla tutto*.
+- [ ] **Mostrare tutti i file prima del Cestino.** Per [copie doppie](./myeasymp3toiphone/gui/check_results.py#L687)
+  e [suonerie](./myeasymp3toiphone/gui/ringtones_panel.py#L415) sostituire «… e altri N» dopo il quindicesimo file
+  con un elenco completo scorrevole e copiabile. Per gli album evidenziare i brani presenti solo nella copia scelta.
+- [ ] **Distinguere le fasi della copia.** Nel [riepilogo da iPhone a PC](./myeasymp3toiphone/gui/iphone_panel.py#L2880)
+  separare *Scaricati*, *Salvati*, *Già presenti* e *Non salvati*. Includere gli errori di sistemazione finale con
+  percorso e motivo. Un brano scaricato ma non salvato non deve essere presentato come copiato.
+- [ ] **Rendere gli stati leggibili senza colore o mouse.** Affiancare a ⟳ una descrizione accessibile che distingua
+  *Tag diversi*, *Aggiornamento in attesa* e *Ricopia in attesa*. Dare un nome accessibile alle ✕. Nel
+  [tema](./myeasymp3toiphone/gui/theme.py) il testo bianco sul verde ha contrasto 4,25:1, al passaggio del mouse
+  3,10:1: puntare ad almeno 4,5:1 per il testo normale. Provare con tastiera, Assistente vocale e temi chiaro/scuro.
 
 ## Ricopia, album interi, sync_id (02/12/2026)
 

@@ -2841,9 +2841,9 @@ class IPhonePanel(QWidget):
         connected = self._connected
 
         def work(progress, cancel):
-            temp = target / DOWNLOAD_TEMP_FOLDER
             linked = 0
-            try:
+            with tempfile.TemporaryDirectory(dir=target, prefix=DOWNLOAD_TEMP_FOLDER + "_") as folder:
+                temp = Path(folder)
                 transfer, downloaded = iphone.download_music(items, temp, progress, cancel)
                 tracks = []
                 by_local = {}
@@ -2866,8 +2866,6 @@ class IPhonePanel(QWidget):
                                                         mtime=info.st_mtime, fingerprint=printed,
                                                         how=provenance.HOW_SAVED))
                         linked += 1
-            finally:
-                shutil.rmtree(temp, ignore_errors=True)
             if linked and connected:
                 iphone.store_registry(config_dir(), registry)
             elif linked:
