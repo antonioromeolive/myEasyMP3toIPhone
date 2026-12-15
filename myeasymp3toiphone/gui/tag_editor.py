@@ -4,7 +4,7 @@ in sospeso e valgono per le copie inviate all'iPhone (vedi overlay.py)."""
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QIntValidator, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
@@ -19,6 +19,8 @@ from .theme import note_color, set_role
 
 MIXED = "(valori diversi)"
 COVER_SIZE = 180
+COVER_WAIT_MS = 300       # la copertina non è ancora arrivata (un disco a riposo): solo allora lo si dice
+COVER_LOADING = "Lettura della\ncopertina…"
 ALBUM_COVER_TRIES = 5     # un album scelto senza brani selezionati: la copertina del primo brano che ne ha una
 
 
@@ -46,6 +48,11 @@ class TagEditor(QWidget):
         self._editors = {}
         self._covers = CoverLoader(self)       # la copertina arriva dopo: il clic non aspetta il disco
         self._covers.ready.connect(self._cover_arrived)
+        self._cover_waiting = 0                # la richiesta di cui si aspetta la copertina (0: nessuna)
+        self._cover_timer = QTimer(self)
+        self._cover_timer.setSingleShot(True)
+        self._cover_timer.setInterval(COVER_WAIT_MS)
+        self._cover_timer.timeout.connect(self._cover_slow)
 
         self._header = QLabel("Seleziona uno o più brani")
         self._header.setWordWrap(True)
@@ -312,15 +319,26 @@ class TagEditor(QWidget):
         return result
 
     def _load_cover(self, read) -> None:
-        """Il riquadro resta vuoto finché la copertina non è letta (un disco esterno a riposo ci mette qualche
-        secondo); intanto i tag e i pulsanti sono già pronti."""
+        """Il riquadro resta vuoto finché la copertina non è letta; intanto i tag e i pulsanti sono già pronti. Se
+        tarda (un disco esterno a riposo ci mette qualche secondo) dopo COVER_WAIT_MS lo dice: prima no, scorrendo
+        i brani lampeggerebbe a ogni clic."""
         self._cover_label.setPixmap(QPixmap())
         self._cover_label.setText("")
-        self._covers.request(read)
+        self._cover_waiting = self._covers.request(read)
+        self._cover_timer.start()
+
+    def _cover_slow(self) -> None:
+        if self._cover_waiting and self._covers.current(self._cover_waiting):
+            self._cover_label.setText(COVER_LOADING)
+
+    def _stop_waiting(self) -> None:
+        self._cover_waiting = 0
+        self._cover_timer.stop()
 
     def _cover_arrived(self, payload) -> None:
         generation, data = payload
         if self._covers.current(generation):
+            self._stop_waiting()
             self._show_cover(data)
 
     def _show_cover(self, data: Optional[bytes]) -> None:
@@ -341,6 +359,7 @@ class TagEditor(QWidget):
             if pixmap.loadFromData(data):
                 self._new_cover = data
                 self._covers.cancel()          # una copertina del file ancora in lettura non la sostituisce
+                self._stop_waiting()
                 self._show_cover(data)
                 self._update_buttons()
             else:

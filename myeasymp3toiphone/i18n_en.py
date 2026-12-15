@@ -3112,6 +3112,8 @@ CATALOG = {
         "<b>Pending actions for {0}: {1}</b>. The ✕ (or Delete on the selected rows) removes an action: it won't run, the track stays as it is and you can add it again from the tabs.",
     'Togli dalla coda':
         'Remove from the queue',
+    'Lettura della\ncopertina…':
+        'Loading\nthe cover…',
     "L'iPhone della coda («{0}») non è collegato. Ricollegalo e riapri Applica.":
         'The iPhone of the queue («{0}») is not connected. Reconnect it and open Apply again.',
     'un altro iPhone':
