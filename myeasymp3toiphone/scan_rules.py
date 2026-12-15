@@ -927,6 +927,72 @@ def _same_songs(first: list, second: list) -> list:
     return result
 
 
+def album_parts(tracks: list) -> dict:
+    """{percorso del file (str): la cartella della sua copia dell'album}. Come library.album_folder, ma le cartelle
+    dello stesso album e formato che sono dischi diversi diventano una copia sola, con il nome della prima: tag Disco
+    diversi e senza dischi in comune ("Concerto 1" disco 1, "Concerto 2" disco 2) o, se una non ha il tag Disco,
+    canzoni diverse (_same_songs). Le stesse canzoni (o lo stesso disco) in due cartelle restano due copie; FLAC e MP3
+    sempre. Unisce soltanto: niente che library.album_folder mette insieme si divide."""
+    albums = {}
+    for track in tracks:
+        albums.setdefault((track.album_key, track.path.suffix.lower()), []).append(track)
+    result = {}
+    for album_tracks in albums.values():
+        result.update(_disc_parts(album_tracks))
+    return result
+
+
+def _disc_parts(album_tracks: list) -> dict:
+    folders = {}
+    for track in album_tracks:
+        folders.setdefault(album_folder(track.path), []).append(track)
+    groups = []                     # [(cartella che dà il nome, [brani di ogni sua cartella])]
+    for folder in sorted(folders):
+        members = folders[folder]
+        chosen = None
+        for group in groups:
+            if chosen is None and _other_disc_of_all(group[1], members):
+                chosen = group
+        if chosen is None:
+            groups.append((folder, [members]))
+        else:
+            chosen[1].append(members)
+    result = {}
+    for folder, parts in groups:
+        for members in parts:
+            for track in members:
+                result[str(track.path)] = folder
+    return result
+
+
+def _other_disc_of_all(parts: list, members: list) -> bool:
+    """members (i brani di una cartella) è un altro disco rispetto a ognuna delle cartelle parts: una copia di una di
+    loro non entra nel gruppo, anche se è un disco diverso da un'altra."""
+    result = True
+    for part in parts:
+        if not _other_disc(part, members):
+            result = False
+    return result
+
+
+def _other_disc(first: list, second: list) -> bool:
+    one = _disc_set(first)
+    two = _disc_set(second)
+    if one and two:
+        result = not (one & two)
+    else:
+        result = not _same_songs(first, second)
+    return result
+
+
+def _disc_set(tracks: list) -> set:
+    result = set()
+    for track in tracks:
+        if track.tags.disc_number:
+            result.add(track.tags.disc_number)
+    return result
+
+
 def _inside(folder: str, outer: str) -> bool:
     """La cartella folder è outer o sta dentro outer (a qualsiasi livello), senza badare a maiuscole e barre."""
     from pathlib import PureWindowsPath

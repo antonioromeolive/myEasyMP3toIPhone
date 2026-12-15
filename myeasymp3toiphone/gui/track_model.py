@@ -13,7 +13,8 @@ from __future__ import annotations
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 from PySide6.QtGui import QBrush, QColor, QFont
 
-from ..library import album_folder, short_folder, track_sort_key
+from ..library import short_folder, track_sort_key
+from ..scan_rules import album_parts
 from ..i18n import tr
 from ..pending import ALBUM, DELETE, REMOVE, REPLACE, SEND, UPDATE, wanted
 from ..phone_library import DEVICE_ABSENT, DEVICE_SAME, DEVICE_STALE
@@ -73,15 +74,12 @@ class TrackTableModel(QAbstractTableModel):
 
     def _update_bands(self) -> None:
         """La tinta cambia con l'album e, per lo stesso album in due copie, con la copia: la cartella
-        (library.album_folder: "CD1" e "CD2" dello stesso album restano insieme) e il formato (FLAC e MP3 nella stessa
-        cartella sono due copie)."""
+        (scan_rules.album_parts: "CD1" e "CD2" dello stesso album, e i dischi in cartelle diverse, restano insieme) e il
+        formato (FLAC e MP3 nella stessa cartella sono due copie)."""
+        part_of = album_parts(self.rows)
         keys = []
-        folders = {}
         for track in self.rows:
-            parent = track.path.parent
-            if parent not in folders:
-                folders[parent] = album_folder(track.path).lower()
-            keys.append((track.album_key, folders[parent], track.path.suffix.lower()))
+            keys.append((track.album_key, part_of[str(track.path)].lower(), track.path.suffix.lower()))
         self._bands = album_bands(keys)
 
     def _background(self, row: int, track):

@@ -2487,3 +2487,35 @@ def test_the_chosen_folder_only_gives_the_same_album(tmp_path):
         window._exit_checked = True
         window.close()
         app.processEvents()
+
+
+def test_whole_album_of_two_disc_folders_is_one_album(monkeypatch):
+    """«Concerto 1» (disco 1) e «Concerto 2» (disco 2): Ricopia gli album interi dice 1 album con tutti i brani, anche
+    scegliendo un brano solo; nella tabella i due dischi hanno la stessa fascia di colore, il disco 1 prima."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(MainWindow, "_startup", lambda self: None)
+    window = MainWindow()
+    try:
+        tracks = []
+        phone = []
+        for disc, titles in ((2, ["Duna", "Eco"]), (1, ["Alba", "Bosco", "Cielo"])):
+            for number, title in enumerate(titles, 1):
+                tracks.append(Track(path=Path(f"C:/musica/Gruppo/Concerto {disc}/{number:02d} {title}.mp3"),
+                                    tags=TrackTags(title=title, artist="Gruppo", album="Concerto", track_number=number,
+                                                   disc_number=disc, disc_total=2)))
+                phone.append(_phone(len(phone) + 1, title, "Gruppo", "Concerto"))
+        window.tracks = tracks
+        window.set_phone_tracks(phone, "Telefono di prova")
+        window._rebuild_views()
+        plans, _ = window.whole_album_plan([tracks[0]])
+        assert len(plans) == 1 and len(plans[0].tracks) == 5
+        model = window._model
+        assert [model.track(row).title for row in range(model.rowCount())] == ["Alba", "Bosco", "Cielo", "Duna", "Eco"]
+        assert len({model._bands[row][0] for row in range(model.rowCount())}) == 1
+    finally:
+        window._exit_checked = True
+        window.close()
+        app.processEvents()

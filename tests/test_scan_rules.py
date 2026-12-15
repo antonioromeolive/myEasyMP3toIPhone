@@ -459,3 +459,30 @@ def test_an_album_incomplete_on_the_iphone_is_information():
     stale = scan.Issue(scan.KIND_NOT_UPDATED, scan.SEVERITY_HIGH, "t", "d", rule_id="I1.1")
     scan.mark_information([issue, stale])
     assert issue.severity == scan.SEVERITY_INFO and stale.severity == scan.SEVERITY_HIGH
+
+
+def _disc(folder: str, titles: list, suffix: str = ".mp3", album: str = "Concerto", **values) -> list:
+    result = []
+    for number, title in enumerate(titles, 1):
+        result.append(Track(path=Path(f"C:/m/Gruppo/{folder}/{number:02d} {title}{suffix}"), length=200.0 + number,
+                            tags=TrackTags(title=title, artist="Gruppo", album=album, track_number=number, **values)))
+    return result
+
+
+def test_album_parts_join_discs_and_keep_copies_apart():
+    """«Concerto 1» e «Concerto 2» (nomi che library.album_folder non riconosce come dischi) sono una copia con il tag
+    Disco diverso, e anche senza tag se le canzoni sono diverse. Le stesse canzoni in un'altra cartella, lo stesso disco
+    o il FLAC restano copie a parte: una copia del disco 1 non entra nel gruppo dei dischi 1 e 2."""
+    first = _disc("Concerto 1", ["Alba", "Bosco", "Cielo"], disc_number=1, disc_total=2)
+    second = _disc("Concerto 2", ["Duna", "Eco"], disc_number=2, disc_total=2)
+    again = _disc("Concerto copia", ["Alba", "Bosco", "Cielo"], disc_number=1, disc_total=2)
+    flac = _disc("Concerto FLAC", ["Duna", "Eco"], suffix=".flac", disc_number=2)
+    untagged = _disc("Live 1", ["Fiume", "Gelo"], album="Live") + _disc("Live 2", ["Lago", "Monte"], album="Live")
+    copies = _disc("Live A", ["Neve", "Onda"], album="Copie") + _disc("Live B", ["Neve", "Onda"], album="Copie")
+    parts = scan_rules.album_parts(first + second + again + flac + untagged + copies)
+    one = {parts[str(t.path)] for t in first + second}
+    assert len(one) == 1 and "Concerto 1" in one.pop()
+    assert parts[str(again[0].path)].endswith("Concerto copia")
+    assert parts[str(flac[0].path)].endswith("Concerto FLAC")
+    assert len({parts[str(t.path)] for t in untagged}) == 1
+    assert len({parts[str(t.path)] for t in copies}) == 2

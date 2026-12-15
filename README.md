@@ -187,7 +187,8 @@ alterne dentro l'album, anche per i brani con un'azione in attesa (si riconoscon
 *iPhone*). Nella scheda PC lo
 stesso album in due copie (due cartelle, o FLAC e MP3 nella stessa cartella) non si mescola: prima tutti i brani di
 una copia, poi quelli dell'altra, ognuna con la sua tinta (le cartelle dei dischi, "CD1" e "CD2" dello stesso album,
-restano un album solo).
+restano un album solo; così anche cartelle con altri nomi, come "Concerto 1" e "Concerto 2", quando il tag *Disco* è
+diverso o, senza tag, le canzoni sono diverse).
 
 **Colonne.** #, iPhone, Titolo, Artista, **Artista album**, Album, Anno, Genere, Durata, **Cartella**, File. *File*
 è il nome del file; *Cartella* è il nome della cartella che lo contiene, o il suo percorso completo con *Impostazioni →
@@ -683,7 +684,7 @@ CopyTrans Manager (*AirTrafficControl*), senza iTunes e senza sincronizzare tutt
 |---|---|---|
 | Scheda **PC** | **Copia da PC a iPhone** | i brani che non sono sull'iPhone: una copia con i tag e la copertina modificati (i file del PC non cambiano) |
 | Schede **PC** e **iPhone** | **Ricopia da PC a iPhone** | i brani **associati** con tag diversi (⟳): vedi *Ricopia* qui sotto |
-| Scheda **PC** | **Ricopia l'album intero da PC a iPhone** | l'album dei brani scelti (basta un brano) rifatto da zero: la stessa copia dell'album sul PC (stessa cartella dell'album e stesso formato, così un album in FLAC e in MP3 non va due volte). Una voce sola in attesa per album; ad *Applica* si **tolgono dall'iPhone tutti i brani dell'album** (associati, abbinati solo per i tag ≈, anche quelli che sul PC non ci sono), si aspetta che l'album sparisca dall'app Musica e si **inviano tutti i file del PC**: i brani nuovi li manda questo PC, quindi la loro sorgente è certa. Le playlist messe da un computer si rifanno con i brani nuovi. Un brano dell'album non messo da un computer (comprato sul telefono) non si può togliere, e allora l'album resta con il nome vecchio: la barra lo dice prima |
+| Scheda **PC** | **Ricopia l'album intero da PC a iPhone** | l'album dei brani scelti (basta un brano) rifatto da zero: la stessa copia dell'album sul PC (stessa cartella dell'album e stesso formato, così un album in FLAC e in MP3 non va due volte; i dischi in cartelle diverse sono una copia sola: tag *Disco* diversi o, senza tag, canzoni diverse; le stesse canzoni in due cartelle restano due copie). Una voce sola in attesa per album; ad *Applica* si **tolgono dall'iPhone tutti i brani dell'album** (associati, abbinati solo per i tag ≈, anche quelli che sul PC non ci sono), si aspetta che l'album sparisca dall'app Musica e si **inviano tutti i file del PC**: i brani nuovi li manda questo PC, quindi la loro sorgente è certa. Le playlist messe da un computer si rifanno con i brani nuovi. Un brano dell'album non messo da un computer (comprato sul telefono) non si può togliere, e allora l'album resta con il nome vecchio: la barra lo dice prima |
 | Schede **PC** e **iPhone** | **Usa i tag da PC a iPhone** | i brani associati ⟳ prendono i tag del PC: dove basta si cambiano i tag (restano ascolti e playlist), per artista e artista dell'album si ricopiano |
 | Scheda **iPhone** | **Cambia i tag…** (riquadro a destra) | titolo (un brano alla volta), album, genere, anno, numero di traccia e di disco, la spunta **Compilation** (a tre stati con brani diversi); un campo vuoto non cambia, 0 svuota anno o numero |
 | Schede **PC** e **iPhone** | **Elimina dall'iPhone** | toglie i brani dall'app Musica; l'iPhone cancella i loro file da solo, entro qualche minuto |

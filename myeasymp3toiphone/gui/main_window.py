@@ -27,6 +27,7 @@ from ..library import (
     track_sort_key,
 )
 from .. import provenance
+from ..scan_rules import album_parts
 from ..phone_library import (
     DEVICE_ABSENT, DEVICE_SAME, DEVICE_STALE, PhoneIndex, PhonePlaylist, comparison, device_status, differences,
     load_listing, save_listing,
@@ -1276,8 +1277,9 @@ class MainWindow(QMainWindow):
         self._chips.set_shown(len(visible), without_chip)
         self._chips.set_outside(self.browser.chosen_text(), outside)
         # lo stesso album in due copie (due cartelle, o FLAC e MP3 nella stessa cartella): prima tutta una copia, poi
-        # l'altra, non mescolate
-        visible.sort(key=lambda t: (t.album_key[0].lower(), t.album_key[1].lower(), album_folder(t.path).lower(),
+        # l'altra, non mescolate; i dischi in cartelle diverse sono una copia, in ordine di disco (album_parts)
+        part_of = album_parts(visible)
+        visible.sort(key=lambda t: (t.album_key[0].lower(), t.album_key[1].lower(), part_of[str(t.path)].lower(),
                                     t.path.suffix.lower()) + track_sort_key(t))
         return visible
 
@@ -1945,23 +1947,34 @@ class MainWindow(QMainWindow):
     def whole_album_plan(self, tracks: list) -> tuple:
         """Ricopia l'album intero da PC a iPhone per i brani scelti: ([WholeAlbum], quanti brani sull'iPhone non si
         possono togliere perché non messi da un computer). Una voce per ogni copia dei loro album: stesso album, stessa
-        cartella dell'album e stesso formato (con FLAC e MP3 dello stesso album non si mandano tutti e due). Si
+        cartella dell'album e stesso formato (con FLAC e MP3 dello stesso album non si mandano tutti e due; i dischi
+        in cartelle diverse sono una copia sola, scan_rules.album_parts: tag Disco o canzoni diverse). Si
         tolgono dall'iPhone tutti i brani dell'album, che siano associati o abbinati solo per i tag: le righe d'album
         dei brani ritrovati (se almeno metà dei loro brani è di questa copia; altrimenti solo i brani ritrovati), poi
         si reinviano tutti i file; i brani nuovi li manda questo PC, quindi la loro sorgente è certa."""
+        wanted = set()
+        for track in tracks:
+            if not track.error:
+                wanted.add((track.album_key, track.path.suffix.lower()))
+        library = []                     # i brani della libreria di quegli album, in tutte le loro cartelle
+        if self._phone_index is not None:
+            for track in self.tracks:
+                if not track.error and (track.album_key, track.path.suffix.lower()) in wanted:
+                    library.append(track)
+        part_of = album_parts(library)
         copies = {}
         order = []
         for track in tracks:
             if not track.error:
-                copy = (track.album_key, album_folder(track.path), track.path.suffix.lower())
+                folder = part_of.get(str(track.path), album_folder(track.path))
+                copy = (track.album_key, folder, track.path.suffix.lower())
                 if copy not in copies:
                     copies[copy] = []
                     order.append(copy)
-        if self._phone_index is not None:
-            for track in self.tracks:
-                copy = (track.album_key, album_folder(track.path), track.path.suffix.lower())
-                if not track.error and copy in copies:
-                    copies[copy].append(track)
+        for track in library:
+            copy = (track.album_key, part_of[str(track.path)], track.path.suffix.lower())
+            if copy in copies:
+                copies[copy].append(track)
         plans = []
         foreign = 0
         for copy in order:
