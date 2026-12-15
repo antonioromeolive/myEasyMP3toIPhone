@@ -223,6 +223,10 @@ suggerimento sull'intestazione dice di quando è l'elenco).
 L'elenco e le azioni in attesa sono legati all'identificativo del dispositivo, non al nome. Al primo collegamento
 lascia collegato un solo iPhone. Se lo cambi durante l'invio, le sessioni successive si fermano: ricollega quello
 iniziale e riapri *Applica*. Per una vecchia coda senza identificativo conferma prima il telefono a cui associarla.
+Le azioni messe in coda a telefono scollegato valgono per l'ultimo iPhone collegato, di cui la coda mostra il nome.
+Se colleghi un iPhone diverso mentre la coda ha azioni (o un Applica interrotto da riprendere), un avviso nomina i due
+telefoni e chiede se svuotare la coda: con *Sì* la coda si svuota e si usa il nuovo iPhone (su nessuno dei due cambia
+niente); con *No* il nuovo iPhone resta scollegato e la coda resta per quello di prima.
 Gli esiti vengono salvati prima della rilettura finale. Dopo un'interruzione il programma aspetta un elenco
 aggiornato dello stesso dispositivo e confronta gli identificativi vecchi e nuovi. Controlla le azioni rimaste
 in *Applica*: nessuna copia riparte da sola.
@@ -252,7 +256,7 @@ per artista*.
   *Ricopia da PC a iPhone*, *Usa i tag da PC a iPhone*, *Cambia i tag sull'iPhone*, *Elimina dall'iPhone*), ognuna
   con il brano e cosa cambia (il formato, i campi diversi, i valori nuovi). La **✕** di una riga, o **Togli il
   gruppo**, toglie le azioni dalla coda subito: non partono, il brano resta com'è e le rimetti dalle schede; per
-  molte righe insieme selezionale e premi **Togli le selezionate** (o Canc). Un gruppo di più di 300 azioni si apre
+  molte righe insieme selezionale e premi **Togli dalla coda** (o Canc). Un gruppo di più di 300 azioni si apre
   chiuso (si apre con la freccia). In fondo trovi il tempo stimato e un riepilogo scorrevole: quando *Usa i tag*
   o *Copia* diventano *Ricopia*, i brani coinvolti anche se non selezionati, le copie eliminate senza sostituzione
   e le playlist ricreate dal programma o da sistemare a mano.

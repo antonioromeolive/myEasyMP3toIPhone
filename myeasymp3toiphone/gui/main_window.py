@@ -498,6 +498,7 @@ class MainWindow(QMainWindow):
         if listing and not self.pending.needs_refresh and (
                 not self.pending.total() or self.pending.device_id == listing["device_id"]):
             self.pending.device_id = listing["device_id"]
+            self.pending.device_name = listing["device"]
             self.phone_playlists = listing["playlists"]
             self._show_phone_tracks(listing["tracks"], f"{listing['device']}, elenco del {listing['saved_at']}")
 
@@ -1720,10 +1721,14 @@ class MainWindow(QMainWindow):
                                       f"Togliere tutte le {total} azioni in attesa per l'iPhone? Sull'iPhone non "
                                       "cambia niente; le spunte tornano come sono sull'iPhone.")
         if answer == QMessageBox.Yes:
-            self.pending.clear()
-            self._last_pending = "Tolte tutte le azioni in attesa: sull'iPhone non è cambiato niente."
-            self.pending_changed()
-            self._fill_table()
+            self.clear_pending("Tolte tutte le azioni in attesa: sull'iPhone non è cambiato niente.")
+
+    def clear_pending(self, message: str) -> None:
+        """Svuota la coda (anche il recupero di un Applica interrotto) dopo la conferma di chi chiama."""
+        self.pending.clear()
+        self._last_pending = message
+        self.pending_changed()
+        self._fill_table()
 
     def pending_done(self, keys: list, failed: int) -> None:
         """Alla fine di Applica: le azioni riuscite escono dalla coda subito (senza aspettare che l'iPhone aggiorni il
@@ -1793,8 +1798,9 @@ class MainWindow(QMainWindow):
         panel = self.iphone_panel
         preview = self.phone_tracks
         ready, _reason = self._apply_status()
+        device = self.pending.device_name or panel.device_name      # anche a telefono scollegato: quello della coda
         dialog = ApplyDialog(self, self._preview_jobs(), self._remove_pending, panel.jobs_seconds, panel.jobs_notes,
-                             ready, panel.device_name, self._apply_status, self.runner.busy_changed,
+                             ready, device, self._apply_status, self.runner.busy_changed,
                              blocked=self._blocked_jobs, closing=closing)
         answer = dialog.exec()
         jobs = []

@@ -129,6 +129,60 @@ def test_every_session_uses_the_queued_phone(tmp_path, monkeypatch):
         iphone.target_device.reset(token)
 
 
+@pytest.mark.parametrize("answer", ["yes", "no"])
+def test_another_phone_empties_the_queue_only_after_the_warning(tmp_path, monkeypatch, answer):
+    """La coda è per l'iPhone A (anche messa a telefono scollegato: vale l'ultimo collegato) ed è collegato B: un
+    avviso che nomina i due telefoni, senza leggere la musica di B. Sì: la coda si svuota e B si connette; no: la
+    coda resta per A e B resta scollegato."""
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(MainWindow, "_startup", lambda self: None)
+    window = MainWindow()
+    panel = window.iphone_panel
+    window.pending.device_id = "id-a"
+    window.pending.device_name = "iPhone A"
+    window.pending.set(tmp_path / "uno.mp3", SEND)
+    window._save_pending()
+    phone_b = iphone.DeviceInfo(name="iPhone B", model="Modello", ios_version="18", device_id="id-b")
+    asked = []
+    read = []
+
+    def device_info(expected=""):
+        if expected == "id-a":
+            raise iphone.IPhoneError(iphone.WRONG_DEVICE)
+        return phone_b
+
+    def warning(_parent, _title, text, *_args):
+        asked.append(text)
+        return QMessageBox.Yes if answer == "yes" else QMessageBox.No
+
+    def run(title, work, done, failed):
+        done(work(lambda *_: None, threading.Event()))
+        return True
+
+    monkeypatch.setattr(iphone, "get_device_info", device_info)
+    monkeypatch.setattr(iphone, "list_music_app_playlists", lambda: read.append(1) or ([], []))
+    monkeypatch.setattr(iphone, "sync_registry", lambda *_: window.registry)
+    monkeypatch.setattr(QMessageBox, "warning", staticmethod(warning))
+    monkeypatch.setattr(window.runner, "run", run)
+    try:
+        panel.connect_device()
+        assert len(asked) == 1 and "«iPhone A»" in asked[0] and "iPhone B" in asked[0]
+        saved = Pending(window.pending.home)
+        if answer == "yes":
+            assert read == [1] and panel.connected
+            assert saved.total() == 0 and saved.device_id == "id-b" and saved.device_name == "iPhone B"
+        else:
+            assert read == [] and not panel.connected
+            assert saved.total() == 1 and saved.device_id == "id-a" and saved.device_name == "iPhone A"
+            assert "iPhone A" in panel._status.text()
+    finally:
+        window._exit_checked = True
+        window.close()
+        app.processEvents()
+
+
 @pytest.mark.parametrize("outcome", ["ok", "error", "cancel"])
 def test_download_only_cleans_its_own_folder(tmp_path, monkeypatch, outcome):
     existing = tmp_path / ".salvataggio_iphone"

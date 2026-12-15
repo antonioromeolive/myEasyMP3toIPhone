@@ -8,6 +8,7 @@ cartella dati, confronto con il PC, scansione e scheda iPhone. Nomi e valori inv
 import os
 import shutil
 import sqlite3
+import time
 from pathlib import Path
 
 from conftest import write_mp3
@@ -1549,6 +1550,9 @@ def test_choosing_an_album_shows_its_cover_without_selected_tracks():
                 item.setSelected(True)
         app.processEvents()
         editor = window.editor
+        deadline = time.monotonic() + 5
+        while editor._cover_label.pixmap().isNull() and time.monotonic() < deadline:
+            app.processEvents()                                      # la copertina arriva dal suo thread
         assert not editor._cover_label.pixmap().isNull()             # la copertina dell'album
         assert "Disco Uno" in editor._header.text() and "2 brani" in editor._header.text()
         assert not editor._cover_button.isEnabled()                  # niente da modificare senza brani
@@ -2020,7 +2024,7 @@ def test_everything_for_the_iphone_waits_for_apply(tmp_path, monkeypatch):
         dialog.close()
         assert "iPhone · 3 in attesa" == window._tabs.tabText(tab)
 
-        # la ✕ si clicca nella terza colonna; "Togli le selezionate" e Canc tolgono le righe scelte
+        # la ✕ si clicca nella terza colonna; "Togli dalla coda" e Canc tolgono le righe scelte
         from PySide6.QtCore import QEvent, Qt
         from PySide6.QtGui import QKeyEvent
         dialog = ApplyDialog(window, window.pending_jobs(), window._remove_pending, panel.jobs_seconds,

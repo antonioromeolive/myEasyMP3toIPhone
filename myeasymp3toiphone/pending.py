@@ -223,6 +223,7 @@ class Pending:
     def __init__(self, home: Path) -> None:
         self.home = home
         self.device_id = ""
+        self.device_name = ""         # il nome dell'iPhone della coda, da mostrare quando non è collegato
         self.invalid = 0
         self.recovery = {}
         self.needs_refresh = False
@@ -238,6 +239,8 @@ class Pending:
         if isinstance(data, dict) and isinstance(data.get("items"), dict):
             if isinstance(data.get("device_id"), str):
                 self.device_id = data["device_id"]
+            if isinstance(data.get("device_name"), str):
+                self.device_name = data["device_name"]
             self.needs_refresh = data.get("needs_refresh") is True
             recovery = data.get("recovery")
             if isinstance(recovery, dict):
@@ -667,5 +670,6 @@ class Pending:
     def save(self) -> None:
         self.home.mkdir(parents=True, exist_ok=True)
         write_json(self.home / PENDING_FILE, {"version": PENDING_VERSION, "device_id": self.device_id,
+                                              "device_name": self.device_name,
                                               "needs_refresh": self.needs_refresh, "recovery": self.recovery,
                                               "items": self.items})

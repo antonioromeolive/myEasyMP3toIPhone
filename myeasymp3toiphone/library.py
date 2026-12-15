@@ -118,7 +118,14 @@ def album_folder(path) -> str:
       * "Album\\CD1\\01.mp3", "Album\\cd 2 - studio\\01.mp3": la cartella sopra, "Album";
       * "Artista\\Album (Disc 1)\\01.mp3", "Artista\\Album CD2\\01.mp3": "Artista\\Album", il nome senza il disco
         (una cartella che magari non esiste: serve a mettere insieme i dischi);
-      * altrimenti la cartella del file."""
+      * altrimenti la cartella del file.
+    Calcolata una volta per percorso: la barra delle azioni la chiede per tutta la libreria a ogni clic."""
+    result = _album_folder(str(path))
+    return result
+
+
+@lru_cache(maxsize=200_000)
+def _album_folder(path: str) -> str:
     parent = Path(path).parent
     stripped = DISC_SUFFIX.sub("", parent.name)
     if DISC_FOLDER.match(parent.name) and parent.parent != parent:

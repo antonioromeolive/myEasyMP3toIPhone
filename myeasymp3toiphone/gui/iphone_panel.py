@@ -2175,7 +2175,7 @@ class IPhonePanel(QWidget):
             self._window.pending = Pending(config_dir())
             self.disconnect_device()
             self._window._update_pending_bar()
-            QMessageBox.warning(self, title, message)
+            QMessageBox.warning(self, title, self._named(message))
             if then is not None:
                 then()
 
@@ -3183,13 +3183,22 @@ class IPhonePanel(QWidget):
         self._connected = False
         self._status.setText(NOT_CONNECTED)
         self._update_enabled()
-        QMessageBox.warning(self, "iPhone", message)
+        QMessageBox.warning(self, "iPhone", self._named(message))
 
     def _show_auto_error(self, message: str) -> None:
         """La connessione automatica non riuscita non apre finestre: lo dice qui; "Connetti iPhone" riprova."""
         self._connected = False
-        self._status.setText(message.replace("\n\n", " "))
+        self._status.setText(self._named(message).replace("\n\n", " "))
         self._update_enabled()
+
+    def _named(self, message: str) -> str:
+        """L'iPhone della coda non è quello collegato: l'avviso dice quale iPhone serve."""
+        name = self._window.pending.device_name
+        if message == iphone.WRONG_DEVICE and name:
+            result = f"L'iPhone della coda («{name}») non è collegato. Ricollegalo e riapri Applica."
+        else:
+            result = message
+        return result
 
     def connect_device(self, auto: bool = False) -> None:
         pending = self._window.pending
@@ -3197,16 +3206,27 @@ class IPhonePanel(QWidget):
 
         def work(progress, _cancel):
             progress(0, 0, "se l'iPhone lo chiede, tocca Autorizza e inserisci il codice")
-            info = iphone.get_device_info(expected)
-            progress(0, 0, "lettura della musica dell'app Musica")
-            tracks, phone_playlists = iphone.list_music_app_playlists()
-            progress(0, 0, "registro della provenienza")
-            sync_ids = set()
-            for track in tracks:
-                if track.sync_id:
-                    sync_ids.add(track.sync_id)
-            registry = iphone.sync_registry(config_dir(), sync_ids)
-            value = (info, tracks, registry, phone_playlists)
+            try:
+                info = iphone.get_device_info(expected)
+                other = False
+            except iphone.IPhoneError as exc:
+                if not expected or str(exc) != iphone.WRONG_DEVICE:
+                    raise
+                # un altro iPhone: solo chi è, senza leggerne la musica finché l'utente non decide della coda
+                info = iphone.get_device_info("")
+                other = True
+            if other:
+                value = (info, None, None, None)
+            else:
+                progress(0, 0, "lettura della musica dell'app Musica")
+                tracks, phone_playlists = iphone.list_music_app_playlists()
+                progress(0, 0, "registro della provenienza")
+                sync_ids = set()
+                for track in tracks:
+                    if track.sync_id:
+                        sync_ids.add(track.sync_id)
+                registry = iphone.sync_registry(config_dir(), sync_ids)
+                value = (info, tracks, registry, phone_playlists)
             return value
 
         if auto:
@@ -3219,7 +3239,9 @@ class IPhonePanel(QWidget):
     def _connected_ok(self, value) -> None:
         info, tracks, registry, phone_playlists = value
         pending = self._window.pending
-        if pending.total() and pending.device_id and pending.device_id != info.device_id:
+        if tracks is None:
+            self._other_device(info)
+        elif pending.total() and pending.device_id and pending.device_id != info.device_id:
             self._show_error(iphone.WRONG_DEVICE)
         elif pending.total() and not pending.device_id and QMessageBox.question(
                 self, "iPhone", f"La coda non identifica il telefono. Associarla a {info.label()}?",
@@ -3228,9 +3250,35 @@ class IPhonePanel(QWidget):
         else:
             self._use_device(info, tracks, registry, phone_playlists)
 
+    def _other_device(self, info) -> None:
+        """È collegato un iPhone diverso da quello della coda: la coda si svuota (e il telefono si usa) solo con il sì
+        dell'utente; con il no il telefono resta scollegato e la coda com'è."""
+        pending = self._window.pending
+        queued = pending.device_name or "un altro iPhone"
+        total = pending.total()
+        if total:
+            lines = [f"La coda ha {total} azioni in attesa per «{queued}», ma è collegato «{info.label()}»."]
+        else:
+            lines = [f"C'è un Applica interrotto da riprendere su «{queued}», ma è collegato «{info.label()}»."]
+        if total and pending.recovery:
+            lines.append("C'è anche un Applica interrotto da riprendere.")
+        lines.append("Svuotare la coda e usare questo iPhone? Le azioni in attesa si perdono; su nessuno dei due "
+                     "iPhone cambia niente.")
+        text = "\n\n".join(lines)
+        answer = QMessageBox.warning(self, "Un altro iPhone", text, QMessageBox.Yes | QMessageBox.No,
+                                     QMessageBox.No)
+        if answer == QMessageBox.Yes:
+            self._window.clear_pending(f"Coda svuotata per usare «{info.name}»: sugli iPhone non è cambiato niente.")
+            self.connect_device()
+        else:
+            self.disconnect_device()
+            self._status.setText(f"La coda è per «{queued}»: collega quell'iPhone, oppure svuota la coda con "
+                                 "Annulla tutto")
+
     def _use_device(self, info, tracks, registry, phone_playlists) -> None:
         self._window.runner.device_id = info.device_id
         self._window.pending.device_id = info.device_id
+        self._window.pending.device_name = info.name
         self._window._save_pending()
         self._window.ringtones_panel.device_changed(info.device_id)
         self._window.registry = registry

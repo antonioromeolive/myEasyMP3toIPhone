@@ -208,7 +208,7 @@ class ApplyDialog(QDialog):
             leave.clicked.connect(lambda: self.done(EXIT_WITHOUT_APPLY))
         cancel = self._buttons.addButton(tr("Annulla"), QDialogButtonBox.RejectRole)
         cancel.setDefault(True)
-        self._remove_selected = QPushButton("Togli le selezionate")
+        self._remove_selected = QPushButton("Togli dalla coda")
         self._remove_selected.setToolTip("Toglie dalla coda le azioni delle righe selezionate (anche il tasto Canc)")
         self._remove_selected.clicked.connect(self._drop_selected)
         self._buttons.addButton(self._remove_selected, QDialogButtonBox.ResetRole)

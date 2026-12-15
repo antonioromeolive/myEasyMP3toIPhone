@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 from ..tags import (
     BOOL_FIELDS, COVER_EXTENSIONS, INT_FIELDS, READ_ONLY_EXTENSIONS, TAG_FIELDS, audio_format, read_cover, tag_kinds,
 )
+from .cover_loader import CoverLoader
 from .theme import note_color, set_role
 
 MIXED = "(valori diversi)"
@@ -43,6 +44,8 @@ class TagEditor(QWidget):
         self._dirty = set()
         self._new_cover: Optional[bytes] = None
         self._editors = {}
+        self._covers = CoverLoader(self)       # la copertina arriva dopo: il clic non aspetta il disco
+        self._covers.ready.connect(self._cover_arrived)
 
         self._header = QLabel("Seleziona uno o più brani")
         self._header.setWordWrap(True)
@@ -152,12 +155,8 @@ class TagEditor(QWidget):
         """Nessun brano selezionato, ma un album scelto negli elenchi: la sua copertina e il suo nome, senza niente da
         modificare (la copertina del primo dei suoi brani che ne ha una, tra i primi ALBUM_COVER_TRIES)."""
         self.set_tracks([])
-        cover = None
-        index = 0
-        while cover is None and index < len(tracks) and index < ALBUM_COVER_TRIES:
-            cover = self._cover_of(tracks[index])
-            index += 1
-        self._show_cover(cover)
+        tries = list(tracks[:ALBUM_COVER_TRIES])
+        self._load_cover(lambda: self._first_cover(tries))
         if tracks:
             tags = tracks[0].tags
             artist = tags.album_artist or tags.artist
@@ -221,7 +220,8 @@ class TagEditor(QWidget):
                 edited = True
         self._restore_button.setEnabled(edited)
         self._update_buttons()
-        self._show_cover(self._current_cover())
+        chosen = list(self._tracks)
+        self._load_cover(lambda: self._current_cover(chosen))
         self._format_label.setText(self._format_text())
         self._format_label.setVisible(bool(self._format_label.text()))
 
@@ -289,17 +289,39 @@ class TagEditor(QWidget):
             result = read_cover(track.path)
         return result
 
-    def _current_cover(self) -> Optional[bytes]:
+    def _first_cover(self, tracks: list) -> Optional[bytes]:
+        """La copertina del primo dei brani che ne ha una (nel thread delle copertine)."""
         result = None
-        if len(self._tracks) == 1:
-            result = self._cover_of(self._tracks[0])
-        elif len(self._tracks) > 1:
-            result = self._cover_of(self._tracks[0])
+        index = 0
+        while result is None and index < len(tracks):
+            result = self._cover_of(tracks[index])
+            index += 1
+        return result
+
+    def _current_cover(self, tracks: list) -> Optional[bytes]:
+        """Nel thread delle copertine: tracks è la selezione del momento della richiesta."""
+        result = None
+        if len(tracks) == 1:
+            result = self._cover_of(tracks[0])
+        elif len(tracks) > 1:
+            result = self._cover_of(tracks[0])
             if result is not None:
-                same_album = len({track.album_key for track in self._tracks}) == 1
+                same_album = len({track.album_key for track in tracks}) == 1
                 if not same_album:
                     result = None
         return result
+
+    def _load_cover(self, read) -> None:
+        """Il riquadro resta vuoto finché la copertina non è letta (un disco esterno a riposo ci mette qualche
+        secondo); intanto i tag e i pulsanti sono già pronti."""
+        self._cover_label.setPixmap(QPixmap())
+        self._cover_label.setText("")
+        self._covers.request(read)
+
+    def _cover_arrived(self, payload) -> None:
+        generation, data = payload
+        if self._covers.current(generation):
+            self._show_cover(data)
 
     def _show_cover(self, data: Optional[bytes]) -> None:
         pixmap = QPixmap()
@@ -318,6 +340,7 @@ class TagEditor(QWidget):
             pixmap = QPixmap()
             if pixmap.loadFromData(data):
                 self._new_cover = data
+                self._covers.cancel()          # una copertina del file ancora in lettura non la sostituisce
                 self._show_cover(data)
                 self._update_buttons()
             else:

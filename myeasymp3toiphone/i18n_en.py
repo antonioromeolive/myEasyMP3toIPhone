@@ -3110,8 +3110,24 @@ CATALOG = {
         'Remove all the actions of this group',
     "<b>Azioni in attesa per {0}: {1}</b>. La ✕ (o Canc sulle righe selezionate) toglie un'azione: non parte, il brano resta com'è e la rimetti dalle schede.":
         "<b>Pending actions for {0}: {1}</b>. The ✕ (or Delete on the selected rows) removes an action: it won't run, the track stays as it is and you can add it again from the tabs.",
-    'Togli le selezionate':
-        'Remove the selected',
+    'Togli dalla coda':
+        'Remove from the queue',
+    "L'iPhone della coda («{0}») non è collegato. Ricollegalo e riapri Applica.":
+        'The iPhone of the queue («{0}») is not connected. Reconnect it and open Apply again.',
+    'un altro iPhone':
+        'another iPhone',
+    'La coda ha {0} azioni in attesa per «{1}», ma è collegato «{2}».':
+        'The queue has {0} pending actions for «{1}», but «{2}» is connected.',
+    "C'è un Applica interrotto da riprendere su «{0}», ma è collegato «{1}».":
+        'An interrupted Apply is waiting to be resumed on «{0}», but «{1}» is connected.',
+    "C'è anche un Applica interrotto da riprendere.":
+        'There is also an interrupted Apply to resume.',
+    'Svuotare la coda e usare questo iPhone? Le azioni in attesa si perdono; su nessuno dei due iPhone cambia niente.':
+        'Empty the queue and use this iPhone? The pending actions are lost; nothing changes on either iPhone.',
+    'Coda svuotata per usare «{0}»: sugli iPhone non è cambiato niente.':
+        'Queue emptied to use «{0}»: nothing changed on the iPhones.',
+    "La coda è per «{0}»: collega quell'iPhone, oppure svuota la coda con Annulla tutto":
+        'The queue is for «{0}»: connect that iPhone, or empty the queue with Cancel all',
     'Associa sorgenti: cartelle che non ci sono, saltate: {0}':
         "Link sources: folders that don't exist, skipped: {0}",
     'Scrivi la cartella dove cercare.':
