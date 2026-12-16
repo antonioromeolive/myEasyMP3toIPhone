@@ -348,9 +348,61 @@ def test_open_in_tagscanner(tmp_path, monkeypatch):
     assert file_actions.start_folder(paths[:1]) == str(album / "CD1")
     started = []
     monkeypatch.setattr(file_actions.subprocess, "Popen", lambda arguments: started.append(arguments))
-    assert file_actions.open_in_tagscan(program / "Tagscan.exe", paths) == str(album)
+    assert file_actions.open_in_tagscan(program / "Tagscan.exe", str(album)) == str(album)
     assert started == [[str(program / "Tagscan.exe"), str(album)]]
-    assert file_actions.open_in_tagscan(program / "Tagscan.exe", [tmp_path / "manca" / "x.mp3"]) == ""
+    assert file_actions.open_in_tagscan(program / "Tagscan.exe", str(tmp_path / "manca")) == ""
+
+
+def test_tagscanner_opens_the_albums_of_an_artist_not_the_whole_music_folder(tmp_path, monkeypatch):
+    from myeasymp3toiphone.gui import file_actions
+    program = tmp_path / "Programmi" / "TagScanner"
+    program.mkdir(parents=True)
+    (program / "Tagscan.exe").write_bytes(b"")
+    monkeypatch.setenv("ProgramFiles", str(tmp_path / "Programmi"))
+    started = []
+    monkeypatch.setattr(file_actions.subprocess, "Popen", lambda arguments: started.append(arguments))
+    music = tmp_path / "Music"
+    artist = music / "Gruppo Finto"
+    first = [artist / "Primo" / f"{number:02}.mp3" for number in range(1, 5)]
+    second = [artist / "Secondo" / "CD1" / "01.mp3", artist / "Secondo" / "CD1" / "02.mp3",
+              artist / "Secondo" / "CD2" / "01.mp3"]
+    single = [music / "Singoli" / "Gruppo Finto - Estate.mp3"]
+    compilation = [music / "Raccolte" / "Estate 1999" / "07.mp3", music / "Raccolte" / "Estate 1999" / "12.mp3"]
+    for path in first + second + single + compilation:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    roots = [music]
+    # i singoli e i brani delle raccolte non contano: la cartella dell'artista, non Music
+    everything = single + first + compilation + second
+    assert file_actions.album_folders(everything) == [(str(artist / "Primo"), 4), (str(artist / "Secondo"), 3)]
+    assert file_actions.start_folder(everything, roots) == str(artist)
+    entry = file_actions.tagscan_entry(everything, "", roots)
+    assert entry[:2] == ("Apri in TagScanner", True)
+    entry[2]()
+    assert started == [[str(program / "Tagscan.exe"), str(artist)]]
+    # solo brani sparsi, nessun album: sarebbe Music, troppo in alto; si sceglie la cartella
+    scattered = single + compilation
+    assert file_actions.start_folder(scattered, roots) == ""
+    text, enabled, choices = file_actions.tagscan_entry(scattered, "", roots)
+    assert (text, enabled) == ("Apri in TagScanner: scegli l'album", True)
+    labels = [label for label, _enabled, _slot in choices]
+    assert labels == [str(Path("Raccolte") / "Estate 1999") + " (2)", str(Path("Singoli")) + " (1)",
+                      f"Tutte insieme: {music} (lento: TagScanner legge tutta la cartella)"]
+    choices[0][2]()
+    assert started[-1] == [str(program / "Tagscan.exe"), str(music / "Raccolte" / "Estate 1999")]
+    # gli album sotto due generi: la cartella comune è la cartella aperta
+    rock = [music / "Rock" / "Album" / f"{number}.mp3" for number in range(3)]
+    live = [music / "Live" / "Album" / f"{number}.mp3" for number in range(3)]
+    assert file_actions.start_folder(rock + live, roots) == ""
+    assert file_actions.start_folder(rock + live) == str(music)                       # Music non è aperta
+    assert file_actions.start_folder(rock[:1], roots) == str(music / "Rock" / "Album")
+    assert file_actions.start_folder(rock, [music / "Rock" / "Album"]) == str(music / "Rock" / "Album")
+    # nel menu fatto di voci il sottomenu diventa un QMenu
+    from PySide6.QtWidgets import QApplication, QMenu
+    QApplication.instance() or QApplication([])
+    menu = QMenu()
+    file_actions.add_tagscan_entry(menu, scattered, "", roots=roots)
+    submenu = menu.actions()[0].menu()
+    assert submenu is not None and len(submenu.actions()) == 3
 
 
 def test_two_real_albums_with_a_common_name_are_not_a_split_compilation():

@@ -435,15 +435,20 @@ def _playlist_note(phone_tracks: list) -> str:
 
 
 def show_entries_menu(parent, entries: list, where, connected: bool) -> None:
-    """Un menu da [(testo, attiva, funzione)] (funzione None: una nota grigia), aperto nel punto where dello schermo."""
+    """Un menu da [(testo, attiva, funzione)] (funzione None: una nota grigia; una lista di voci: un sottomenu), aperto
+    nel punto where dello schermo."""
+    from .file_actions import add_entries
     menu = QMenu(parent)
     for text, enabled, slot in entries:
-        action = menu.addAction(text)
-        action.setEnabled(enabled)
-        if slot is not None:
-            action.triggered.connect(slot)
-            if not connected:
-                action.setToolTip("Connetti l'iPhone")
+        if isinstance(slot, list):
+            add_entries(menu, [(text, enabled, slot)])
+        else:
+            action = menu.addAction(text)
+            action.setEnabled(enabled)
+            if slot is not None:
+                action.triggered.connect(slot)
+                if not connected:
+                    action.setToolTip("Connetti l'iPhone")
     menu.setToolTipsVisible(True)
     menu.exec(where)
 
@@ -1912,7 +1917,7 @@ class IPhonePanel(QWidget):
             add_file_entries(menu, self._source_paths(items),
                              lambda text: self._window.statusBar().showMessage(text, 8000),
                              tagscan=self._window.app_settings.tagscan_path, texts=track_texts(items),
-                             explorer_text="Apri la cartella della sorgente")
+                             explorer_text="Apri la cartella della sorgente", roots=self._window.root_folders)
             menu.setToolTipsVisible(True)
             menu.exec(where)
 

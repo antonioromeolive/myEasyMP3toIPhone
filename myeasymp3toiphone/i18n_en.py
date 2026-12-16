@@ -4284,6 +4284,14 @@ CATALOG = {
         "Open in TagScanner (not found: Settings → General)",
     "Apri in TagScanner":
         "Open in TagScanner",
+    "Apri in TagScanner: scegli l'album":
+        "Open in TagScanner: choose the album",
+    "… e altre {0} cartelle":
+        "… and {0} more folders",
+    "Tutte insieme: {0} (lento: TagScanner legge tutta la cartella)":
+        "All together: {0} (slow: TagScanner reads the whole folder)",
+    "Gli album sono in cartelle lontane: scegli quale aprire. TagScanner cambia i file direttamente, fuori da questo programma: quando hai finito, Rileggi (F5) mostra i tag nuovi.":
+        "The albums are in far-apart folders: choose which one to open. TagScanner changes the files directly, outside this program: when you have finished, Reload (F5) shows the new tags.",
     "Apre TagScanner sulla cartella {0}. TagScanner cambia i file direttamente, fuori da questo programma: quando hai finito, Rileggi (F5) mostra i tag nuovi.":
         "Opens TagScanner on the folder {0}. TagScanner changes the files directly, outside this program: when you have finished, Reload (F5) shows the new tags.",
     "vuoto: cercato in Programmi":

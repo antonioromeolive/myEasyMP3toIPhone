@@ -651,7 +651,8 @@ class CheckResultsView(QWidget):
         add_section(menu, "Testi e file")
         add_file_entries(menu, self._pc_paths(),
                          lambda text: self.window.statusBar().showMessage(text, 8000),
-                         tagscan=self.window.app_settings.tagscan_path, texts=track_texts(scanned))
+                         tagscan=self.window.app_settings.tagscan_path, texts=track_texts(scanned),
+                         roots=self.window.root_folders)
         menu.addSeparator()
         for button in (self.show_button, self.again_button, self.online_button):
             action = menu.addAction(button.text())

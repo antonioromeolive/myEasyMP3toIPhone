@@ -1414,9 +1414,18 @@ Le colonne dei file mostrano sempre il solo nome; il suggerimento delle celle mo
 3. Senza nessuno: la voce *Apri in TagScanner* del tasto destro è spenta e dice dove sceglierlo.
 
 *Apri in TagScanner* (tasto destro sui brani della scheda PC, sugli artisti e album, sui risultati dei Controlli, e
-in *File della sorgente* della scheda iPhone) apre TagScanner sulla cartella dei brani scelti; con brani in più
-cartelle, sulla cartella che le contiene tutte (un album con CD1 e CD2: la cartella dell'album). TagScanner cambia i
-file direttamente, fuori da questo programma: quando hai finito, *Rileggi* (F5) mostra i tag nuovi.
+in *File della sorgente* della scheda iPhone) apre TagScanner sulla cartella dell'album dei brani scelti (un album con
+CD1 e CD2: la cartella dell'album). Con più album, come su un artista:
+
+1. contano solo le cartelle degli album: una cartella con meno di 3 brani della scelta (un singolo, un brano in una
+   raccolta) si lascia fuori, se c'è almeno un album più grande;
+2. si apre la cartella che contiene tutti gli album (la cartella dell'artista), ma mai una cartella aperta nel
+   programma (Music, la Libreria), una che ne contiene una o la radice di un disco: TagScanner la leggerebbe tutta;
+3. altrimenti la voce diventa *Apri in TagScanner: scegli l'album*, un sottomenu con una voce per album (la più piena
+   prima, con i brani) e in fondo *Tutte insieme*, lenta.
+
+TagScanner cambia i file direttamente, fuori da questo programma: quando hai finito, *Rileggi* (F5) mostra i tag
+nuovi.
 
 ### La pulizia della cache dei tag
 

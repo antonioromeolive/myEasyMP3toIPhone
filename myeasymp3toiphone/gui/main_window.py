@@ -2023,27 +2023,15 @@ class MainWindow(QMainWindow):
 
     def browser_menu_entries(self, tracks: list) -> list:
         """Le voci del tasto destro su un artista o un album: le stesse dei brani (pc_entries), per tutti i suoi, e
-        Apri in TagScanner sulla cartella dell'album (o quella che contiene le sue cartelle)."""
-        from .file_actions import find_tagscan, open_in_tagscan, start_folder
+        Apri in TagScanner sulla cartella dell'album, o di tutti gli album dell'artista se non è una cartella aperta
+        (Music): i singoli e i brani delle raccolte non contano; con gli album sparsi, un sottomenu (tagscan_entry)."""
+        from .file_actions import tagscan_entry
         result = list(self.pc_entries(tracks))
         paths = []
         for track in tracks:
             paths.append(track.path)
-        executable = find_tagscan(self.app_settings.tagscan_path)
-
-        def start() -> None:
-            opened = open_in_tagscan(executable, paths)
-            if opened:
-                self.statusBar().showMessage(f"TagScanner aperto su {opened}: quando hai finito di cambiare i tag, "
-                                             "premi Rileggi (F5)", 8000)
-            else:
-                self.statusBar().showMessage("La cartella non c'è su questo PC (disco scollegato o file spostati)",
-                                             8000)
-
-        if executable is None:
-            result.append(("Apri in TagScanner (non trovato: Impostazioni → Generale)", False, None))
-        else:
-            result.append(("Apri in TagScanner", bool(start_folder(paths)), start))
+        result.append(tagscan_entry(paths, self.app_settings.tagscan_path, self.root_folders,
+                                    lambda text: self.statusBar().showMessage(text, 8000)))
         return result
 
     def _browser_menu(self, where) -> None:
@@ -2072,7 +2060,8 @@ class MainWindow(QMainWindow):
             for track in tracks:
                 paths.append(track.path)
             add_file_entries(menu, paths, lambda text: self.statusBar().showMessage(text, 8000),
-                             tagscan=self.app_settings.tagscan_path, texts=track_texts(tracks))
+                             tagscan=self.app_settings.tagscan_path, texts=track_texts(tracks),
+                             roots=self.root_folders)
             menu.addSeparator()
             distinct = []
             for path in paths:
