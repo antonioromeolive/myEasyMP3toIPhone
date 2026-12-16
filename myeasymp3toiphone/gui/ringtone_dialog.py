@@ -17,14 +17,16 @@ from pathlib import Path
 from PySide6.QtCore import QElapsedTimer, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QKeySequence, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (
-    QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+    QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
     QProgressBar, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from .. import ringtones
 from ..i18n import tr
 from .worker import BackgroundJob
+from .icons import icon
 from .theme import note_color
+from .widgets import ICON_COLOR, SideSwitch
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +36,7 @@ HANDLE_COLOR = QColor(40, 110, 230)
 CURSOR_COLOR = QColor(220, 60, 60)
 HANDLE_GRAB = 6          # pixel: quanto vicino a un bordo del pezzo si prende il bordo
 TICK_MS = 40
+PLAYER_ICONS = ("play", "pause", "stop")    # le icone di Ascolta, Pausa, Ferma (icons.py)
 STOPPED, LOADING, PLAYING, PAUSED = 0, 1, 2, 3     # gli stati dell'ascolto: fermo, ffmpeg lo prepara, suona, pausa
 
 
@@ -314,25 +317,19 @@ class RingtoneDialog(QDialog):
         self._start.valueChanged.connect(lambda _value: self._typed(True))
         self._end.valueChanged.connect(lambda _value: self._typed(False))
         self._length = QLabel()
-        # Suoneria / Avviso: due pulsanti attaccati, quello scelto blu pieno con ✔ (lo stile :checked del tema)
-        self._ringtone_mode = QPushButton()
-        self._ringtone_mode.setToolTip(tr("Una suoneria per le chiamate. Tornando qui da Avviso, il pezzo riprende la "
-                                          "sua lunghezza da dove inizia ora, e dissolvenze e volume crescente tornano "
-                                          "come li avevi; dal nome si toglie \"Avviso - \""))
-        self._alert_mode = QPushButton()
-        self._alert_mode.setToolTip(tr(f"Un pezzo di {ringtones.ALERT_SECONDS:g} secondi da dove inizia ora, con una "
-                                       "dissolvenza corta alla fine, e il nome comincia con \"Avviso - \": un suono per "
-                                       "messaggi, email, calendario o promemoria. Sull'iPhone le suonerie si scelgono "
-                                       "anche lì (Impostazioni → Suoni e feedback aptico) e si distinguono solo dal "
-                                       "nome. Poi si può ancora cambiare tutto"))
-        self._mode_group = QButtonGroup(self)
-        self._mode_group.setExclusive(True)
-        for button in (self._ringtone_mode, self._alert_mode):
-            button.setCheckable(True)
-            button.setEnabled(False)
-            self._mode_group.addButton(button)
-        self._ringtone_mode.clicked.connect(lambda: self._set_alert(False))
-        self._alert_mode.clicked.connect(lambda: self._set_alert(True))
+        # Suoneria / Avviso: un interruttore vero, la levetta dalla parte della scelta (il suo nome in grassetto)
+        self._mode_switch = SideSwitch(tr("Suoneria"), tr(f"Avviso ({ringtones.ALERT_SECONDS:g} s)"))
+        ringtone_help = tr("Una suoneria per le chiamate. Tornando qui da Avviso, il pezzo riprende la sua lunghezza da "
+                           "dove inizia ora, e dissolvenze e volume crescente tornano come li avevi; dal nome si toglie "
+                           "\"Avviso - \"")
+        alert_help = tr(f"Un pezzo di {ringtones.ALERT_SECONDS:g} secondi da dove inizia ora, con una dissolvenza corta "
+                        "alla fine, e il nome comincia con \"Avviso - \": un suono per messaggi, email, calendario o "
+                        "promemoria. Sull'iPhone le suonerie si scelgono anche lì (Impostazioni → Suoni e feedback "
+                        "aptico) e si distinguono solo dal nome. Poi si può ancora cambiare tutto")
+        self._mode_switch.setToolTip(f"{tr('Suoneria')}: {ringtone_help}\n\n"
+                                     f"{tr(f'Avviso ({ringtones.ALERT_SECONDS:g} s)')}: {alert_help}")
+        self._mode_switch.setEnabled(False)
+        self._mode_switch.changed.connect(self._set_alert)
         # una suoneria riaperta con il nome "Avviso - …" si apre su Avviso
         self._alert_on = self._reopened and self._has_alert_prefix(title)
         self._show_mode()
@@ -364,16 +361,15 @@ class RingtoneDialog(QDialog):
         self._name = QLineEdit(title)
         self._name.setToolTip(tr("Il nome che vedrai nell'elenco delle suonerie dell'iPhone (e del file sul PC)"))
         self._send = QCheckBox("Mettila anche in attesa per l'iPhone (Invia come suoneria, parte con Applica)")
-        # l'ascolto, come un lettore: dall'inizio, Ascolta/Continua, Pausa, Ferma; Posizione è la riga rossa
-        self._rewind = QPushButton("⏮")
-        self._rewind.setToolTip(tr("Riporta la riga rossa all'inizio del pezzo (se sta suonando, riparte da lì)"))
+        # l'ascolto, come un lettore: Ascolta/Continua, Pausa, Ferma; Posizione è la riga rossa. Le icone sono
+        # disegnate (icons.py), non caratteri: si spengono in grigio con il pulsante
         self._play = QPushButton()
         self._play.setCheckable(True)
-        self._pause = QPushButton(tr("⏸ Pausa"))
+        self._pause = QPushButton(tr("Pausa"))
         self._pause.setCheckable(True)
         self._pause.setToolTip(tr("Ferma l'ascolto dove sei: la riga rossa resta lì e si può spostare (Posizione, o "
-                                  "trascinandola), poi ▶ Continua riparte da lì. Barra spaziatrice: Ascolta / Pausa"))
-        self._stop = QPushButton(tr("⏹ Ferma"))
+                                  "trascinandola), poi Continua riparte da lì. Barra spaziatrice: Ascolta / Pausa"))
+        self._stop = QPushButton(tr("Ferma"))
         self._stop.setToolTip(tr("Ferma l'ascolto e torna all'inizio del pezzo"))
         self._position_spin = QDoubleSpinBox()
         self._position_spin.setDecimals(1)
@@ -389,7 +385,6 @@ class RingtoneDialog(QDialog):
         self._use_start.setToolTip(tr("Il pezzo comincia dalla riga rossa"))
         self._use_end = QPushButton(tr("Usa come fine"))
         self._use_end.setToolTip(tr("Il pezzo finisce alla riga rossa"))
-        self._rewind.clicked.connect(self._rewind_clicked)
         self._play.clicked.connect(self._play_clicked)
         self._pause.clicked.connect(self._pause_clicked)
         self._stop.clicked.connect(self._stop_clicked)
@@ -397,7 +392,7 @@ class RingtoneDialog(QDialog):
         self._use_end.clicked.connect(lambda: self._use_position(False))
         self._space = QShortcut(QKeySequence(Qt.Key_Space), self)
         self._space.activated.connect(self._space_pressed)
-        self._player_controls = [self._rewind, self._play, self._pause, self._stop, self._position_spin,
+        self._player_controls = [self._play, self._pause, self._stop, self._position_spin,
                                  self._use_start, self._use_end]
         if not Player.available():
             self._play.setToolTip(tr("L'ascolto c'è solo su Windows"))
@@ -411,13 +406,9 @@ class RingtoneDialog(QDialog):
         times.addWidget(QLabel("Fine"))
         times.addWidget(self._end)
         times.addWidget(self._length, 1)
-        mode = QHBoxLayout()
-        mode.setSpacing(0)                          # attaccati: un interruttore, non due pulsanti
-        mode.addWidget(self._ringtone_mode)
-        mode.addWidget(self._alert_mode)
-        times.addLayout(mode)
+        times.addWidget(self._mode_switch)
         listen = QHBoxLayout()
-        for button in (self._rewind, self._play, self._pause, self._stop):
+        for button in (self._play, self._pause, self._stop):
             listen.addWidget(button)
         listen.addSpacing(16)
         listen.addWidget(QLabel("Posizione"))
@@ -470,11 +461,10 @@ class RingtoneDialog(QDialog):
         self._busy_text.setVisible(False)
         self._busy_bar.setVisible(False)
         # quello che si spegne mentre ffmpeg crea la suoneria: i valori sono già presi, cambiarli non servirebbe
-        self._inputs = [self._wave, self._start, self._end, self._ringtone_mode, self._alert_mode, self._fade_in,
-                        self._fade_in_seconds, self._fade_out, self._fade_out_seconds, self._normalize, self._gain,
+        self._inputs = [self._wave, self._start, self._end, self._mode_switch, self._fade_in, self._fade_in_seconds, self._fade_out, self._fade_out_seconds, self._normalize, self._gain,
                         self._rise, self._rise_from, self._rise_seconds, self._steps, self._rise_step, self._name,
                         self._send, self._buttons] + self._player_controls
-        # cambiare il suono mentre suona mette in pausa lì: ▶ fa sentire subito la differenza
+        # cambiare il suono mentre suona mette in pausa lì: Continua fa sentire subito la differenza
         for box in (self._fade_in, self._fade_out, self._normalize, self._rise, self._steps):
             box.toggled.connect(lambda _on: self._interrupt())
         for spin in (self._fade_in_seconds, self._fade_out_seconds, self._gain, self._rise_from, self._rise_seconds,
@@ -634,14 +624,9 @@ class RingtoneDialog(QDialog):
         self._show_mode()
 
     def _show_mode(self) -> None:
-        """L'interruttore com'è: la scelta blu pieno con ✔; attivo quando il brano è letto."""
-        alert = self._alert_on
-        self._ringtone_mode.setChecked(not alert)
-        self._alert_mode.setChecked(alert)
-        self._ringtone_mode.setText(("✔ " if not alert else "") + tr("Suoneria"))
-        self._alert_mode.setText(("✔ " if alert else "") + tr(f"Avviso ({ringtones.ALERT_SECONDS:g} s)"))
-        for button in (self._ringtone_mode, self._alert_mode):
-            button.setEnabled(self._wave.total > 0)
+        """L'interruttore com'è (la levetta dalla parte della scelta); attivo quando il brano è letto."""
+        self._mode_switch.set_right(self._alert_on)
+        self._mode_switch.setEnabled(self._wave.total > 0)
 
     def _effects(self) -> ringtones.Effects:
         """Dissolvenze, volume e volume crescente come sono scelti nella finestra."""
@@ -699,22 +684,24 @@ class RingtoneDialog(QDialog):
         self._wave.update()
 
     def _show_state(self) -> None:
-        """I pulsanti dell'ascolto come lo stato: quello in corso (▶ che suona, ⏸ in pausa) blu pieno; Posizione si
-        cambia solo da fermi o in pausa, e in pausa la riga rossa si trascina."""
+        """I pulsanti dell'ascolto come lo stato: si può premere solo quello che serve in quel momento (gli altri
+        spenti, icona compresa); quello in corso (Ascolta che suona, Pausa in pausa) blu pieno con l'icona bianca.
+        Posizione si cambia solo da fermi o in pausa, e in pausa la riga rossa si trascina."""
         ready = self._wave.total > 0 and Player.available()
         state = self._state
         moving = state in (PLAYING, LOADING)
-        self._play.setText(tr("▶ Continua") if state == PAUSED else tr("▶ Ascolta"))
+        self._play.setText(tr("Continua") if state == PAUSED else tr("Ascolta"))
         self._play.setChecked(moving)
         self._pause.setChecked(state == PAUSED)
         self._play.setEnabled(ready and state != LOADING)
         self._pause.setEnabled(ready and state != STOPPED)
         self._stop.setEnabled(ready and state != STOPPED)
-        self._rewind.setEnabled(ready and state in (PLAYING, PAUSED))
         self._position_spin.setEnabled(ready)
         self._position_spin.setReadOnly(moving)
         self._use_start.setEnabled(ready and state in (PLAYING, PAUSED))
         self._use_end.setEnabled(ready and state in (PLAYING, PAUSED))
+        for button, name in zip((self._play, self._pause, self._stop), PLAYER_ICONS):
+            button.setIcon(icon(name, "white" if button.isChecked() else ICON_COLOR))
         self._wave.cursor_movable = state == PAUSED
         self._wave.cursor = self._position if state != STOPPED else -1.0
         self._wave.update()
@@ -739,7 +726,8 @@ class RingtoneDialog(QDialog):
             self._play_clicked()
 
     def _play_clicked(self) -> None:
-        """▶: da fermo dall'inizio del pezzo, in pausa dalla riga rossa (alla fine del pezzo: da capo)."""
+        """Ascolta: da fermo dall'inizio del pezzo; Continua: in pausa dalla riga rossa (alla fine del pezzo: da
+        capo)."""
         if self._state in (STOPPED, PAUSED):
             start = self._start.value()
             end = self._end.value()
@@ -772,14 +760,6 @@ class RingtoneDialog(QDialog):
 
     def _finished(self) -> None:
         self._halt(STOPPED, self._start.value())
-
-    def _rewind_clicked(self) -> None:
-        """⏮: la riga rossa all'inizio del pezzo; se suonava, riparte da lì (il WAV è pronto: subito)."""
-        if self._state == PLAYING:
-            self._halt(PAUSED, self._start.value())
-            self._play_clicked()
-        elif self._state == PAUSED:
-            self._show_position(self._start.value())
 
     def _position_typed(self, value: float) -> None:
         """Posizione scritta o cambiata con le frecce, da fermi o in pausa: la riga rossa va lì (in pausa)."""

@@ -1018,18 +1018,20 @@ non cambia. La casella *Mettila anche in attesa per l'iPhone* (spenta di serie) 
 un brano dell'iPhone si parte dal suo file sul PC, se ha la sorgente; altrimenti lo si legge dall'iPhone (connesso) in
 una cartella temporanea, tolta alla fine.
 
-L'ascolto si comanda come un lettore, sotto la forma d'onda: **▶ Ascolta** (da fermo parte dall'inizio del pezzo),
-**⏸ Pausa**, **▶ Continua** (dopo la pausa riparte dalla riga rossa), **⏹ Ferma** (torna all'inizio) e **⏮**
-(riporta la riga rossa all'inizio del pezzo); la barra spaziatrice fa Ascolta / Pausa. Il pulsante dello stato in corso
-è blu pieno. Accanto, **Posizione** dice dove è arrivato l'ascolto, in secondi dall'inizio del brano come *Inizio* e
+L'ascolto si comanda come un lettore, sotto la forma d'onda: **Ascolta** (da fermo parte dall'inizio del pezzo),
+**Pausa**, **Continua** (dopo la pausa riparte dalla riga rossa) e **Ferma** (torna all'inizio); la barra spaziatrice
+fa Ascolta / Pausa. Si può premere solo quello che serve in quel momento (gli altri sono grigi, icona compresa), e il
+pulsante dello stato in corso è blu pieno. Accanto, **Posizione** dice dove è arrivato l'ascolto, in secondi dall'inizio del brano come *Inizio* e
 *Fine* (e in grigio in minuti e dentro il pezzo). In pausa la riga rossa resta, e si sposta al decimo di secondo con il
 campo o trascinandola sulla forma d'onda, mai prima dell'inizio né oltre la fine del pezzo. **Usa come inizio** e **Usa
 come fine** mettono lì l'inizio o la fine del pezzo: così il punto di taglio si trova a orecchio. Cambiare il pezzo, le
-dissolvenze o il volume mentre suona mette in pausa lì: ▶ fa sentire subito la differenza. Il pezzo da ascoltare lo
+dissolvenze o il volume mentre suona mette in pausa lì: Continua fa sentire subito la differenza. Il pezzo da ascoltare lo
 prepara ffmpeg una volta (un WAV temporaneo, suonato da Windows); Continua ne suona una copia tagliata dalla riga rossa,
 senza rifare il lavoro di ffmpeg.
 
-L'interruttore **Suoneria / Avviso (4 s)** (la scelta è blu pieno con ✔) dice cosa stai creando. **Avviso** sceglie 4
+L'interruttore **Suoneria / Avviso (4 s)** dice cosa stai creando: la levetta sta dalla parte della scelta, e quel
+nome è in grassetto. Un clic su un nome sceglie quel lato, un clic sulla levetta passa all'altro (da tastiera: Spazio, o
+le frecce). **Avviso** sceglie 4
 secondi da dove inizia il pezzo (indietro, se il brano finisce prima), toglie la dissolvenza all'inizio e il volume
 crescente, mette una dissolvenza di mezzo secondo alla fine e fa cominciare il nome con "Avviso - " (se non comincia già
 così): un suono per gli avvisi. Tornando a **Suoneria**, il pezzo riprende la lunghezza di prima da dove inizia ora, le

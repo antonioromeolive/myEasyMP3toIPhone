@@ -3764,14 +3764,10 @@ CATALOG = {
         'A ringtone for calls. Coming back here from Alert, the part gets its length back from where it starts now, and fades and rising volume return as you had them; "Alert - " is removed from the name',
     'cursor':
         'cursor',
-    "Riporta la riga rossa all'inizio del pezzo (se sta suonando, riparte da lì)":
-        'Moves the red line back to the start of the part (if it is playing, it starts again from there)',
-    '⏸ Pausa':
-        '⏸ Pause',
-    "Ferma l'ascolto dove sei: la riga rossa resta lì e si può spostare (Posizione, o trascinandola), poi ▶ Continua riparte da lì. Barra spaziatrice: Ascolta / Pausa":
-        'Stops playing where you are: the red line stays there and can be moved (Position, or by dragging it), then ▶ Resume starts again from there. Space bar: Play / Pause',
-    '⏹ Ferma':
-        '⏹ Stop',
+    'Pausa':
+        'Pause',
+    "Ferma l'ascolto dove sei: la riga rossa resta lì e si può spostare (Posizione, o trascinandola), poi Continua riparte da lì. Barra spaziatrice: Ascolta / Pausa":
+        'Stops playing where you are: the red line stays there and can be moved (Position, or by dragging it), then Resume starts again from there. Space bar: Play / Pause',
     "Ferma l'ascolto e torna all'inizio del pezzo":
         'Stops playing and goes back to the start of the part',
     "Dove è arrivato l'ascolto, in secondi dall'inizio del brano (come Inizio e Fine). In pausa si cambia, al decimo di secondo, dentro il pezzo":
@@ -3788,10 +3784,6 @@ CATALOG = {
         'Position',
     '{0} · {1} s nel pezzo':
         '{0} · {1} s into the part',
-    '▶ Continua':
-        '▶ Resume',
-    '▶ Ascolta':
-        '▶ Play',
     "L'ascolto non riparte da quel punto: {0}":
         'Playback cannot resume from that point: {0}',
     'Avviso - ':

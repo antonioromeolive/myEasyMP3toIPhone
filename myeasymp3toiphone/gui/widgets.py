@@ -10,13 +10,15 @@
 - ActionBar: la riga delle azioni sopra la tabella dei brani, che cambia con la scelta: "N brani scelti", i pulsanti
   [(testo, attiva, funzione)] e una nota grigia a destra;
 - CornerDot e Flasher: il pallino giallo nell'angolo di un pulsante (azioni da fare) e il breve lampeggio giallo
-  quando se ne aggiunge una (Applica)."""
+  quando se ne aggiunge una (Applica);
+- SideSwitch: un interruttore a due lati, per scegliere tra due cose (Suoneria / Avviso)."""
 
 from __future__ import annotations
 
 from html import escape
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QButtonGroup, QDialog, QDialogButtonBox, QFrame, QLabel, QLayout, QMenu, QPushButton, QSizePolicy, QTextEdit,
     QVBoxLayout, QWidget,
@@ -407,3 +409,113 @@ class ActionBar(QFrame):
     def button(self, key: str) -> QPushButton:
         result = self._buttons[key]
         return result
+
+
+class SideSwitch(QWidget):
+    """Un interruttore a due lati, per una scelta tra due cose (non acceso/spento): «Suoneria (●—) Avviso». La
+    levetta sta dalla parte della scelta e il suo nome è in grassetto, nel colore del testo; l'altro è grigio. Un clic
+    su un nome sceglie quel lato, un clic sulla levetta passa all'altro; da tastiera Spazio o Invio cambiano lato, le
+    frecce scelgono il lato. changed(destra) quando la scelta cambia per mano dell'utente (set_right non lo manda)."""
+
+    changed = Signal(bool)
+    TRACK_WIDTH = 40
+    TRACK_HEIGHT = 22
+    GAP = 8
+
+    def __init__(self, left: str, right: str, parent=None) -> None:
+        super().__init__(parent)
+        self._texts = [left, right]
+        self._right = False
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.setAccessibleName(f"{left} / {right}")
+
+    def is_right(self) -> bool:
+        result = self._right
+        return result
+
+    def set_right(self, right: bool) -> None:
+        self._right = bool(right)
+        self.setAccessibleDescription(self._texts[1] if self._right else self._texts[0])
+        self.update()
+
+    def choose(self, right: bool) -> None:
+        """La scelta dell'utente: cambia lato e manda changed, solo se cambia davvero."""
+        if bool(right) != self._right:
+            self.set_right(right)
+            self.changed.emit(self._right)
+
+    def _bold(self):
+        font = self.font()
+        font.setBold(True)
+        return font
+
+    def _areas(self) -> tuple:
+        """I rettangoli del nome a sinistra, della levetta e del nome a destra (larghi come il nome in grassetto,
+        così nulla si sposta quando cambia la scelta)."""
+        metrics = QFontMetrics(self._bold())
+        height = self.height()
+        left_width = metrics.horizontalAdvance(self._texts[0])
+        right_width = metrics.horizontalAdvance(self._texts[1])
+        left = QRect(0, 0, left_width, height)
+        track = QRect(left_width + self.GAP, (height - self.TRACK_HEIGHT) // 2, self.TRACK_WIDTH, self.TRACK_HEIGHT)
+        right = QRect(track.right() + 1 + self.GAP, 0, right_width, height)
+        result = (left, track, right)
+        return result
+
+    def sizeHint(self) -> QSize:
+        metrics = QFontMetrics(self._bold())
+        width = (metrics.horizontalAdvance(self._texts[0]) + metrics.horizontalAdvance(self._texts[1])
+                 + self.TRACK_WIDTH + 2 * self.GAP + 2)
+        result = QSize(width, max(metrics.height(), self.TRACK_HEIGHT) + 8)
+        return result
+
+    def paintEvent(self, _event) -> None:
+        from .theme import BLUE, GRAY_DISABLED, note_color
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        left, track, right = self._areas()
+        enabled = self.isEnabled()
+        chosen_color = self.palette().color(QPalette.WindowText) if enabled else QColor(note_color())
+        for index, area in enumerate((left, right)):
+            chosen = (index == 1) == self._right
+            painter.setFont(self._bold() if chosen else self.font())
+            painter.setPen(chosen_color if chosen else QColor(note_color()))
+            painter.drawText(area, Qt.AlignVCenter | (Qt.AlignRight if index == 0 else Qt.AlignLeft),
+                             self._texts[index])
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor(BLUE) if enabled else QColor(GRAY_DISABLED))
+        radius = track.height() / 2
+        painter.drawRoundedRect(QRectF(track), radius, radius)
+        knob = track.height() - 6
+        x = track.right() - 2 - knob if self._right else track.left() + 3
+        painter.setBrush(QColor(255, 255, 255))
+        painter.drawEllipse(QRectF(x, track.top() + 3, knob, knob))
+        if self.hasFocus():
+            painter.setPen(QPen(QColor(BLUE), 1, Qt.DotLine))
+            painter.setBrush(Qt.NoBrush)
+            painter.drawRoundedRect(QRectF(self.rect().adjusted(0, 1, -1, -2)), 4, 4)
+        painter.end()
+
+    def mouseReleaseEvent(self, event) -> None:
+        if self.isEnabled() and event.button() == Qt.LeftButton:
+            left, track, right = self._areas()
+            x = event.position().x()
+            if x < track.left():
+                self.choose(False)
+            elif x > track.right():
+                self.choose(True)
+            else:
+                self.choose(not self._right)
+
+    def keyPressEvent(self, event) -> None:
+        key = event.key()
+        if key in (Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter):
+            self.choose(not self._right)
+        elif key == Qt.Key_Left:
+            self.choose(False)
+        elif key == Qt.Key_Right:
+            self.choose(True)
+        else:
+            super().keyPressEvent(event)
