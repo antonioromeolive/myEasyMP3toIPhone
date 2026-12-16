@@ -3756,10 +3756,44 @@ CATALOG = {
         'Also queue it for the iPhone (Send as ringtone, runs with Apply)',
     'Ascolta il pezzo':
         'Play the part',
-    'Avviso breve ({0} s)':
-        'Short alert ({0} s)',
-    "Un pezzo di {0} secondi da dove inizia ora, con una dissolvenza corta alla fine, e il nome comincia con \"Avviso - \": un suono per messaggi, email, calendario o promemoria. Sull'iPhone le suonerie si scelgono anche lì (Impostazioni → Suoni e feedback aptico) e si distinguono solo dal nome":
-        'A {0}-second part from where it starts now, with a short fade out, and the name starts with "Alert - ": a sound for messages, mail, calendar or reminders. On the iPhone ringtones can be chosen there too (Settings → Sounds & Haptics) and can only be told apart by their name',
+    'Avviso ({0} s)':
+        'Alert ({0} s)',
+    "Un pezzo di {0} secondi da dove inizia ora, con una dissolvenza corta alla fine, e il nome comincia con \"Avviso - \": un suono per messaggi, email, calendario o promemoria. Sull'iPhone le suonerie si scelgono anche lì (Impostazioni → Suoni e feedback aptico) e si distinguono solo dal nome. Poi si può ancora cambiare tutto":
+        'A {0}-second part from where it starts now, with a short fade out, and the name starts with "Alert - ": a sound for messages, mail, calendar or reminders. On the iPhone ringtones can be chosen there too (Settings → Sounds & Haptics) and can only be told apart by their name. Everything can still be changed afterwards',
+    'Una suoneria per le chiamate. Tornando qui da Avviso, il pezzo riprende la sua lunghezza da dove inizia ora, e dissolvenze e volume crescente tornano come li avevi; dal nome si toglie "Avviso - "':
+        'A ringtone for calls. Coming back here from Alert, the part gets its length back from where it starts now, and fades and rising volume return as you had them; "Alert - " is removed from the name',
+    'cursor':
+        'cursor',
+    "Riporta la riga rossa all'inizio del pezzo (se sta suonando, riparte da lì)":
+        'Moves the red line back to the start of the part (if it is playing, it starts again from there)',
+    '⏸ Pausa':
+        '⏸ Pause',
+    "Ferma l'ascolto dove sei: la riga rossa resta lì e si può spostare (Posizione, o trascinandola), poi ▶ Continua riparte da lì. Barra spaziatrice: Ascolta / Pausa":
+        'Stops playing where you are: the red line stays there and can be moved (Position, or by dragging it), then ▶ Resume starts again from there. Space bar: Play / Pause',
+    '⏹ Ferma':
+        '⏹ Stop',
+    "Ferma l'ascolto e torna all'inizio del pezzo":
+        'Stops playing and goes back to the start of the part',
+    "Dove è arrivato l'ascolto, in secondi dall'inizio del brano (come Inizio e Fine). In pausa si cambia, al decimo di secondo, dentro il pezzo":
+        'Where playback has got to, in seconds from the start of the track (like Start and End). While paused it can be changed, to the tenth of a second, within the part',
+    'Usa come inizio':
+        'Use as start',
+    'Il pezzo comincia dalla riga rossa':
+        'The part starts at the red line',
+    'Usa come fine':
+        'Use as end',
+    'Il pezzo finisce alla riga rossa':
+        'The part ends at the red line',
+    'Posizione':
+        'Position',
+    '{0} · {1} s nel pezzo':
+        '{0} · {1} s into the part',
+    '▶ Continua':
+        '▶ Resume',
+    '▶ Ascolta':
+        '▶ Play',
+    "L'ascolto non riparte da quel punto: {0}":
+        'Playback cannot resume from that point: {0}',
     'Avviso - ':
         'Alert - ',
     "L'ascolto c'è solo su Windows":

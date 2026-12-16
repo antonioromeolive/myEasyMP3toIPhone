@@ -439,14 +439,26 @@ def test_dialog_waits_visibly_while_ffmpeg_creates(tmp_path, monkeypatch):
         assert condition()
 
     wait_for(dialog._create.isEnabled)
+    assert dialog._ringtone_mode.isChecked() and dialog._ringtone_mode.text() == "✔ Suoneria"
     dialog._rise.setChecked(True)
-    dialog._alert.click()                                # Avviso breve: 4 s, dissolvenza corta, niente crescita
+    dialog._fade_in.setChecked(True)
+    dialog._alert_mode.click()                           # Avviso: 4 s, dissolvenza corta, niente crescita
+    assert dialog._alert_mode.isChecked() and not dialog._ringtone_mode.isChecked()
+    assert dialog._alert_mode.text().startswith("✔ ")    # la scelta si vede
     assert (dialog._start.value(), dialog._end.value()) == (0.0, ringtones.ALERT_SECONDS)
     effects = dialog._effects()
     assert effects.fade_in == 0 and effects.fade_out == ringtones.ALERT_FADE_OUT and effects.rise_seconds == 0
     assert dialog._name.text() == "Avviso - Squillo"     # sull'iPhone si distingue solo dal nome
-    dialog._alert.click()
+    dialog._alert_mode.click()
     assert dialog._name.text() == "Avviso - Squillo"     # una volta sola
+    dialog._start.setValue(10.0)                         # spostato mentre è un avviso
+    dialog._ringtone_mode.click()                        # di nuovo suoneria: com'era, da dove inizia ora
+    assert dialog._ringtone_mode.isChecked() and not dialog._alert_mode.isChecked()
+    assert (dialog._start.value(), dialog._end.value()) == (10.0, 10.0 + ringtones.DEFAULT_SECONDS)
+    effects = dialog._effects()
+    assert effects.fade_in == 0.5 and effects.fade_out == 2.0 and effects.rise_seconds > 0
+    assert dialog._name.text() == "Squillo"
+    dialog._alert_mode.click()
     dialog._make()
     assert not dialog._create.isEnabled() and dialog._create.text() == "Creazione in corso…"
     assert not dialog._busy_text.isHidden() and not dialog._name.isEnabled()
@@ -455,3 +467,116 @@ def test_dialog_waits_visibly_while_ffmpeg_creates(tmp_path, monkeypatch):
     release.set()
     wait_for(lambda: not dialog.isVisible())
     assert dialog.created == target and dialog.result() == RingtoneDialog.Accepted
+
+
+def _write_wav(path: Path, seconds: float, rate: int = 1000) -> Path:
+    """Un WAV mono a 16 bit in cui ogni campione è il suo numero: si vede da dove parte una copia tagliata."""
+    import wave
+    samples = array.array("h", [index % 30000 for index in range(int(seconds * rate))])
+    with wave.open(str(path), "wb") as writer:
+        writer.setnchannels(1)
+        writer.setsampwidth(2)
+        writer.setframerate(rate)
+        writer.writeframes(samples.tobytes())
+    return path
+
+
+def test_cut_wav_starts_at_the_offset(tmp_path):
+    import wave
+    source = _write_wav(tmp_path / "pezzo.wav", 2.0)
+    cut = ringtones.cut_wav(source, 0.5)
+    try:
+        with wave.open(str(cut), "rb") as reader:
+            assert reader.getnframes() == 1500 and reader.getframerate() == 1000
+            first = array.array("h", reader.readframes(1))
+        assert first[0] == 500
+    finally:
+        cut.unlink()
+    with pytest.raises(ringtones.RingtoneError):
+        ringtones.cut_wav(tmp_path / "manca.wav", 0.5)
+
+
+def test_dialog_plays_pauses_and_continues_like_a_stereo(tmp_path, monkeypatch):
+    """▶ ⏸ ⏹ ⏮ e Posizione: in pausa la riga rossa resta, si sposta (campo o trascinandola, solo dentro il pezzo) e
+    ▶ Continua riparte da lì senza rifare il lavoro di ffmpeg. ffmpeg e winsound finti: niente suono."""
+    import time
+    import winsound
+
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from myeasymp3toiphone.gui.ringtone_dialog import PAUSED, PLAYING, STOPPED, RingtoneDialog
+    app = QApplication.instance() or QApplication([])
+    previews = []
+    played = []
+
+    def preview(_ffmpeg, _source, start, end, _effects):
+        target = _write_wav(tmp_path / f"anteprima{len(previews)}.wav", end - start)
+        previews.append((start, end))
+        return target
+
+    monkeypatch.setattr(ringtones, "waveform", lambda _ffmpeg, _source: (60.0, [0.5] * 100))
+    monkeypatch.setattr(ringtones, "make_preview", preview)
+    monkeypatch.setattr(winsound, "PlaySound", lambda sound, _flags: played.append(sound))
+    source = tmp_path / "brano.mp3"
+    source.write_bytes(b"x")
+    dialog = RingtoneDialog(None, tmp_path / "ffmpeg.exe", source, "Squillo", tmp_path)
+    dialog.resize(900, 600)
+    dialog.show()
+
+    def wait_for(condition):
+        end = time.monotonic() + 10
+        while not condition() and time.monotonic() < end:
+            app.processEvents()
+            time.sleep(0.01)
+        assert condition()
+
+    wait_for(dialog._create.isEnabled)
+    assert dialog._state == STOPPED and not dialog._pause.isEnabled() and dialog._wave.cursor < 0
+    assert dialog._play.text() == "▶ Ascolta"
+    dialog._play.click()
+    wait_for(lambda: dialog._state == PLAYING)
+    assert dialog._play.isChecked() and not dialog._pause.isChecked()      # ▶ blu: sta suonando
+    assert dialog._position_spin.isReadOnly()                               # mentre suona scorre da sola
+    assert previews == [(0.0, 30.0)] and played[-1] == str(tmp_path / "anteprima0.wav")
+    dialog._pause.click()
+    assert dialog._state == PAUSED and dialog._pause.isChecked() and not dialog._play.isChecked()
+    assert dialog._play.text() == "▶ Continua" and not dialog._position_spin.isReadOnly()
+    assert played[-1] is None                                               # il suono si è fermato
+    assert dialog._wave.cursor >= 0 and dialog._wave.cursor_movable         # la riga rossa resta
+    dialog._position_spin.setValue(12.3)                                    # al decimo di secondo
+    assert dialog._wave.cursor == pytest.approx(12.3)
+    assert dialog._position_text.text() == "0:12.3 · 12.3 s nel pezzo"
+    # la riga rossa si trascina, ma non oltre la fine del pezzo
+    wave = dialog._wave
+    x = int(wave._x(12.3))
+    QTest.mousePress(wave, Qt.LeftButton, Qt.NoModifier, QPoint(x, 10))
+    QTest.mouseMove(wave, QPoint(wave.width() - 2, 10))
+    QTest.mouseRelease(wave, Qt.LeftButton, Qt.NoModifier, QPoint(wave.width() - 2, 10))
+    assert dialog._position == pytest.approx(30.0)
+    assert (dialog._start.value(), dialog._end.value()) == (0.0, 30.0)     # il pezzo non è cambiato
+    dialog._position_spin.setValue(12.3)
+    dialog._play.click()                                                    # Continua: dalla riga rossa, subito
+    assert dialog._state == PLAYING and previews == [(0.0, 30.0)]           # niente ffmpeg di nuovo
+    assert played[-1] != str(tmp_path / "anteprima0.wav")                   # una copia tagliata da lì
+    assert dialog._play_start == pytest.approx(12.3)
+    dialog._fade_in.setChecked(True)                                        # cambiare il suono: pausa lì
+    assert dialog._state == PAUSED and dialog._position >= 12.3
+    dialog._position_spin.setValue(15.0)
+    dialog._use_start.click()                                               # Usa come inizio
+    assert (dialog._start.value(), dialog._end.value()) == (15.0, 30.0)
+    assert dialog._position_spin.minimum() == 15.0
+    dialog._position_spin.setValue(25.0)
+    dialog._use_end.click()                                                 # Usa come fine
+    assert (dialog._start.value(), dialog._end.value()) == (15.0, 25.0)
+    dialog._rewind.click()                                                  # ⏮: all'inizio del pezzo
+    assert dialog._position == 15.0 and dialog._state == PAUSED
+    dialog._stop.click()                                                    # ⏹: fermo, niente riga
+    assert dialog._state == STOPPED and dialog._wave.cursor < 0 and not dialog._stop.isEnabled()
+    dialog._play.click()                                                    # pezzo nuovo: ffmpeg di nuovo
+    wait_for(lambda: dialog._state == PLAYING)
+    assert previews[-1] == (15.0, 25.0)
+    dialog._player._finish()                                                # arrivato alla fine da solo
+    assert dialog._state == STOPPED and dialog._play.text() == "▶ Ascolta"
+    dialog.reject()

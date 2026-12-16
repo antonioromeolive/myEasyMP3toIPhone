@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import wave
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Optional
@@ -284,6 +285,28 @@ def make_preview(ffmpeg: Path, source: Path, start: float, end: float, effects: 
     except RingtoneError:
         target.unlink(missing_ok=True)
         raise
+    return target
+
+
+def cut_wav(source: Path, offset: float) -> Path:
+    """Una copia del WAV dal secondo offset alla fine, in un file temporaneo (chi chiama lo cancella): l'ascolto
+    riprende da lì senza rifare il lavoro di ffmpeg (winsound non sa partire a metà di un file)."""
+    handle, name = tempfile.mkstemp(prefix="myEasyMP3toIPhone_suoneria_", suffix=".wav")
+    os.close(handle)
+    target = Path(name)
+    try:
+        with wave.open(str(source), "rb") as reader:
+            params = reader.getparams()
+            count = reader.getnframes()
+            first = min(max(0, int(offset * reader.getframerate())), count)
+            reader.setpos(first)
+            frames = reader.readframes(count - first)
+        with wave.open(str(target), "wb") as writer:
+            writer.setparams(params)
+            writer.writeframes(frames)
+    except (OSError, EOFError, wave.Error) as exc:
+        target.unlink(missing_ok=True)
+        raise RingtoneError(f"L'ascolto non riparte da quel punto: {exc}") from exc
     return target
 
 

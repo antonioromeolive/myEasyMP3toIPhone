@@ -1013,20 +1013,33 @@ caricato da un altro programma poteva far cancellare la musica del telefono.
 
 **Crea una suoneria…** (tasto destro su un brano nella scheda PC o nella scheda iPhone): la forma d'onda del brano, il
 pezzo da usare (al massimo 39,5 secondi: l'iPhone rifiuta le suonerie oltre i 40) da scegliere trascinando o con i
-campi *Inizio* e *Fine*, le dissolvenze facoltative all'inizio e alla fine, **Ascolta il pezzo**. *Crea la suoneria*
-scrive un `.m4r` (AAC) **nuovo** nella **cartella delle suonerie**, con il nome scelto (" (2)" se c'è già): il brano
+campi *Inizio* e *Fine*, le dissolvenze facoltative all'inizio e alla fine, l'ascolto. *Crea la suoneria* scrive un `.m4r` (AAC) **nuovo** nella **cartella delle suonerie**, con il nome scelto (" (2)" se c'è già): il brano
 non cambia. La casella *Mettila anche in attesa per l'iPhone* (spenta di serie) la mette subito in coda per l'invio. Da
 un brano dell'iPhone si parte dal suo file sul PC, se ha la sorgente; altrimenti lo si legge dall'iPhone (connesso) in
 una cartella temporanea, tolta alla fine.
 
-**Avviso breve (4 s)** sceglie 4 secondi da dove inizia il pezzo (indietro, se il brano finisce prima), toglie la
-dissolvenza all'inizio e il volume crescente, mette una dissolvenza di mezzo secondo alla fine e fa cominciare il nome
-con "Avviso - " (se non comincia già così): un suono per gli avvisi. L'iPhone non ha un tipo di file per gli avvisi:
-le suonerie personalizzate si scelgono anche per messaggi, email, calendario, promemoria e sveglia (*Impostazioni →
-Suoni e feedback aptico*, o il singolo contatto), nella sezione *Suonerie*, e si distinguono solo dal nome. Dopo si può
-ancora cambiare tutto.
+L'ascolto si comanda come un lettore, sotto la forma d'onda: **▶ Ascolta** (da fermo parte dall'inizio del pezzo),
+**⏸ Pausa**, **▶ Continua** (dopo la pausa riparte dalla riga rossa), **⏹ Ferma** (torna all'inizio) e **⏮**
+(riporta la riga rossa all'inizio del pezzo); la barra spaziatrice fa Ascolta / Pausa. Il pulsante dello stato in corso
+è blu pieno. Accanto, **Posizione** dice dove è arrivato l'ascolto, in secondi dall'inizio del brano come *Inizio* e
+*Fine* (e in grigio in minuti e dentro il pezzo). In pausa la riga rossa resta, e si sposta al decimo di secondo con il
+campo o trascinandola sulla forma d'onda, mai prima dell'inizio né oltre la fine del pezzo. **Usa come inizio** e **Usa
+come fine** mettono lì l'inizio o la fine del pezzo: così il punto di taglio si trova a orecchio. Cambiare il pezzo, le
+dissolvenze o il volume mentre suona mette in pausa lì: ▶ fa sentire subito la differenza. Il pezzo da ascoltare lo
+prepara ffmpeg una volta (un WAV temporaneo, suonato da Windows); Continua ne suona una copia tagliata dalla riga rossa,
+senza rifare il lavoro di ffmpeg.
 
-Il volume, tutto facoltativo (spento di serie, e *Ascolta il pezzo* lo fa già sentire):
+L'interruttore **Suoneria / Avviso (4 s)** (la scelta è blu pieno con ✔) dice cosa stai creando. **Avviso** sceglie 4
+secondi da dove inizia il pezzo (indietro, se il brano finisce prima), toglie la dissolvenza all'inizio e il volume
+crescente, mette una dissolvenza di mezzo secondo alla fine e fa cominciare il nome con "Avviso - " (se non comincia già
+così): un suono per gli avvisi. Tornando a **Suoneria**, il pezzo riprende la lunghezza di prima da dove inizia ora, le
+dissolvenze e il volume crescente tornano come li avevi e dal nome si toglie "Avviso - ". Una suoneria riaperta il cui
+nome comincia con "Avviso - " si apre su Avviso (tornando a Suoneria: 30 secondi e i valori di serie). In tutte e due
+le posizioni si può ancora cambiare tutto. L'iPhone non ha un tipo di file per gli avvisi: le suonerie personalizzate
+si scelgono anche per messaggi, email, calendario, promemoria e sveglia (*Impostazioni → Suoni e feedback aptico*, o il
+singolo contatto), nella sezione *Suonerie*, e si distinguono solo dal nome.
+
+Il volume, tutto facoltativo (spento di serie, e l'ascolto lo fa già sentire):
 
 - **Normalizza**: misura il pezzo e, se è registrato piano, lo alza fino a −11 LUFS (al massimo di 12 dB); un pezzo
   già forte, come quasi tutta la musica recente, resta com'è. Non abbassa mai.
