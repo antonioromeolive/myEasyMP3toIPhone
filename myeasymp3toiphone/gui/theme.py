@@ -5,7 +5,8 @@
 """I colori del programma: barre dei titoli (intestazioni delle colonne, riquadri, scheda scelta) in blu; i pulsanti
 con una gerarchia: neutri di serie (bordo blu al passaggio del mouse), **verdi** per l'azione principale (role="go":
 Applica, Copia da PC a iPhone, Avvia…), **rossi** per quelli che cancellano o interrompono (role="danger":
-mark_danger), grigi quando non si possono premere. I filtri a pulsanti (role="chip") sono pillole, blu quando
+mark_danger), **gialli** con il testo scuro per Pause dell'ascolto delle suonerie (role="pause"), grigi quando non si
+possono premere. I filtri a pulsanti (role="chip") sono pillole, blu quando
 scelte. Le icone sono in icons.py.
 
 Lo stile Fusion serve perché lo stile nativo di Windows ignora in parte i colori dei pulsanti. I grigi sono
@@ -48,6 +49,8 @@ AMBER_ON_DARK = "#e0a040"
 GRAY_BORDER = "rgba(128, 128, 128, 0.35)"
 YELLOW = "#ffcc00"             # il pallino e il lampeggio di Applica: ci sono azioni da applicare
 YELLOW_DARK = "#967300"
+YELLOW_HOVER = "#f2c200"       # Pause (role="pause"), giallo con il testo scuro: al passaggio del mouse
+YELLOW_PRESSED = "#e0b400"
 YELLOW_MUTED = "#c9a227"       # il pallino a iPhone scollegato: giallo pieno ma più spento (non trasparente: sul verde
                                # o sul grigio diventava color oliva)
 AMBER_TEXT = "#8a5200"        # gli avvisi (non sincronizzare con iTunes) sul chiaro; sullo scuro AMBER_ON_DARK
@@ -69,7 +72,11 @@ QPushButton[role="go"]:pressed {{ background-color: {GREEN_DARK}; }}
 QPushButton[role="danger"] {{ background-color: {RED}; color: white; border-color: {RED_DARK}; font-weight: 600; }}
 QPushButton[role="danger"]:hover {{ background-color: {RED_HOVER}; }}
 QPushButton[role="danger"]:pressed {{ background-color: {RED_DARK}; }}
-QPushButton:disabled, QPushButton[role="danger"]:disabled, QPushButton[role="go"]:disabled {{
+QPushButton[role="pause"] {{ background-color: {YELLOW}; color: #222222; border-color: {YELLOW_DARK}; font-weight: 600; }}
+QPushButton[role="pause"]:hover {{ background-color: {YELLOW_HOVER}; }}
+QPushButton[role="pause"]:pressed {{ background-color: {YELLOW_PRESSED}; }}
+QPushButton:disabled, QPushButton[role="danger"]:disabled, QPushButton[role="go"]:disabled,
+QPushButton[role="pause"]:disabled {{
     background-color: {GRAY_BACK}; color: {GRAY_DISABLED}; border: 1px solid {GRAY_BORDER}; font-weight: normal;
 }}
 QPushButton[flash="true"], QPushButton[role="go"][flash="true"], QPushButton[role="go"][flash="true"]:hover {{
@@ -246,7 +253,8 @@ def install_italian(app) -> bool:
 
 
 def set_role(button, role: str) -> None:
-    """Il colore di un pulsante: "go" verde (avvia), "danger" rosso (cancella o interrompe), "" neutro."""
+    """Il colore di un pulsante: "go" verde (avvia), "danger" rosso (cancella o interrompe), "pause" giallo (Pause
+    mentre suona), "" neutro."""
     button.setProperty("role", role)
     button.style().unpolish(button)
     button.style().polish(button)

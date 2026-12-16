@@ -177,8 +177,8 @@ segnala la variante, perché l'iPhone la considera un artista diverso.
 **La barra in alto** è a gruppi: la musica (*La mia musica*, *Apri cartella…*), le copie (*Importa nella
 Libreria…*, *Esporta…*) e, a destra, *Impostazioni* e *Informazioni*. **I pulsanti** hanno un colore che dice cosa
 fanno: **verde** l'azione principale (*Applica*, *Copia da PC a iPhone*, *Connetti iPhone*, *Avvia…*), **rosso** quelli
-che cancellano o interrompono (*Elimina dall'iPhone*, *Disconnetti*, *Ferma*), neutri gli altri (bordo blu al passaggio
-del mouse), grigi quando non si possono premere. Le icone sono disegnate dal programma.
+che cancellano o interrompono (*Elimina dall'iPhone*, *Disconnetti*, *Ferma*), **giallo** *Pause* mentre suona
+l'ascolto di una suoneria, neutri gli altri (bordo blu al passaggio del mouse), grigi quando non si possono premere. Le icone sono disegnate dal programma.
 
 La riga scelta è **blu con il testo bianco** in tutti gli elenchi e le tabelle, anche in quello che non stai usando
 (negli elenchi Artisti e Album si vede sempre cosa è scelto). Nelle tabelle dei brani (schede PC e iPhone) **ogni
@@ -1018,16 +1018,23 @@ non cambia. La casella *Mettila anche in attesa per l'iPhone* (spenta di serie) 
 un brano dell'iPhone si parte dal suo file sul PC, se ha la sorgente; altrimenti lo si legge dall'iPhone (connesso) in
 una cartella temporanea, tolta alla fine.
 
-L'ascolto si comanda come un lettore, sotto la forma d'onda: **Ascolta** (da fermo parte dall'inizio del pezzo),
-**Pausa**, **Continua** (dopo la pausa riparte dalla riga rossa) e **Ferma** (torna all'inizio); la barra spaziatrice
-fa Ascolta / Pausa. Si può premere solo quello che serve in quel momento (gli altri sono grigi, icona compresa), e il
-pulsante dello stato in corso è blu pieno. Accanto, **Posizione** dice dove è arrivato l'ascolto, in secondi dall'inizio del brano come *Inizio* e
+L'ascolto si comanda come un lettore, sotto la forma d'onda, con due pulsanti di larghezza fissa (cambiando scritta
+non si spostano). **Play**, verde: da fermo parte dall'inizio del pezzo, in pausa riparte dalla riga rossa; mentre
+suona diventa **Pause**, giallo. **Stop** è rosso quando c'è qualcosa da fermare (torna all'inizio), grigio e spento
+quando è già tutto fermo. La barra spaziatrice fa Play / Pause. Accanto, **Posizione** dice dove è arrivato l'ascolto,
+in secondi dall'inizio del brano come *Inizio* e
 *Fine* (e in grigio in minuti e dentro il pezzo). In pausa la riga rossa resta, e si sposta al decimo di secondo con il
 campo o trascinandola sulla forma d'onda, mai prima dell'inizio né oltre la fine del pezzo. **Usa come inizio** e **Usa
 come fine** mettono lì l'inizio o la fine del pezzo: così il punto di taglio si trova a orecchio. Cambiare il pezzo, le
-dissolvenze o il volume mentre suona mette in pausa lì: Continua fa sentire subito la differenza. Il pezzo da ascoltare lo
-prepara ffmpeg una volta (un WAV temporaneo, suonato da Windows); Continua ne suona una copia tagliata dalla riga rossa,
-senza rifare il lavoro di ffmpeg.
+dissolvenze o il volume mentre suona mette in pausa lì: Play fa sentire subito la differenza. Il pezzo da ascoltare lo
+prepara ffmpeg una volta (un WAV temporaneo, suonato da Windows); dopo la pausa Play ne suona una copia tagliata dalla
+riga rossa, senza rifare il lavoro di ffmpeg.
+
+Sopra la forma d'onda un righello con i minuti e i secondi del brano. **Zoom ±5 s** (blu quando è premuto) mostra solo
+il pezzo con 5 secondi prima e dopo, per scegliere inizio e fine con precisione: la forma d'onda ha un picco ogni 20 ms,
+e le tacche del righello si infittiscono fino al mezzo secondo. Mentre trascini un bordo la vista resta ferma (il bordo
+si ferma al margine); quando lo lasci la vista si rifà sul pezzo nuovo, di nuovo con 5 secondi di margine, e si può
+trascinare ancora. Scrivendo *Inizio* e *Fine* la vista segue subito. Premuto di nuovo: tutto il brano.
 
 L'interruttore **Suoneria / Avviso (4 s)** dice cosa stai creando: la levetta sta dalla parte della scelta, e quel
 nome è in grassetto. Un clic su un nome sceglie quel lato, un clic sulla levetta passa all'altro (da tastiera: Spazio, o

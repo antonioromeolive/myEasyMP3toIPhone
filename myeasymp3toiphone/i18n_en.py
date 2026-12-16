@@ -3764,10 +3764,24 @@ CATALOG = {
         'A ringtone for calls. Coming back here from Alert, the part gets its length back from where it starts now, and fades and rising volume return as you had them; "Alert - " is removed from the name',
     'cursor':
         'cursor',
-    'Pausa':
+    'pause':
+        'pause',
+    'Play':
+        'Play',
+    'Pause':
         'Pause',
-    "Ferma l'ascolto dove sei: la riga rossa resta lì e si può spostare (Posizione, o trascinandola), poi Continua riparte da lì. Barra spaziatrice: Ascolta / Pausa":
-        'Stops playing where you are: the red line stays there and can be moved (Position, or by dragging it), then Resume starts again from there. Space bar: Play / Pause',
+    'Stop':
+        'Stop',
+    "Ferma l'ascolto dove sei: la riga rossa resta lì e si può spostare (Posizione, o trascinandola), poi Play riparte da lì. Barra spaziatrice: Play / Pause":
+        'Stops playing where you are: the red line stays there and can be moved (Position, or by dragging it), then Play starts again from there. Space bar: Play / Pause',
+    'Riparte dalla riga rossa. Barra spaziatrice: Play / Pause':
+        'Starts again from the red line. Space bar: Play / Pause',
+    "Ascolta il pezzo dall'inizio, con dissolvenze e volume come sono scelti. Barra spaziatrice: Play / Pause":
+        'Plays the part from the start, with fades and volume as chosen. Space bar: Play / Pause',
+    'Zoom ±{0} s':
+        'Zoom ±{0} s',
+    "Ingrandisce la forma d'onda: si vede solo il pezzo, con {0} secondi prima e dopo, per scegliere inizio e fine con precisione. Trascinando un bordo fino al margine, quando lo lasci la vista si allarga di nuovo. Premuto di nuovo: tutto il brano":
+        'Enlarges the waveform: only the part is shown, with {0} seconds before and after, to choose start and end precisely. Dragging an edge up to the margin, the view widens again when you let go. Pressed again: the whole track',
     "Ferma l'ascolto e torna all'inizio del pezzo":
         'Stops playing and goes back to the start of the part',
     "Dove è arrivato l'ascolto, in secondi dall'inizio del brano (come Inizio e Fine). In pausa si cambia, al decimo di secondo, dentro il pezzo":

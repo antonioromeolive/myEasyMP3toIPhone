@@ -38,6 +38,8 @@ SVG_PATH = {
     "check": '<path d="m5 12 5 5 9-10"/>',
     "play": '<path d="M7 4v16l13-8z"/>',
     "stop": '<rect x="6" y="6" width="12" height="12" rx="1"/>',
+    "zoom": '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.9-4.9"/><path d="M10.5 7.5v6"/>'
+            '<path d="M7.5 10.5h6"/>',
     "pause": '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
     "help": '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7"/>'
             '<path d="M12 17h.01"/>',

@@ -12,10 +12,11 @@ cambiarne il volume: anche quella non cambia, la nuova è un altro file."""
 from __future__ import annotations
 
 import logging
+import math
 from pathlib import Path
 
 from PySide6.QtCore import QElapsedTimer, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QKeySequence, QPainter, QPen, QShortcut
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
     QProgressBar, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
@@ -25,7 +26,7 @@ from .. import ringtones
 from ..i18n import tr
 from .worker import BackgroundJob
 from .icons import icon
-from .theme import note_color
+from .theme import note_color, set_role
 from .widgets import ICON_COLOR, SideSwitch
 
 log = logging.getLogger(__name__)
@@ -36,8 +37,29 @@ HANDLE_COLOR = QColor(40, 110, 230)
 CURSOR_COLOR = QColor(220, 60, 60)
 HANDLE_GRAB = 6          # pixel: quanto vicino a un bordo del pezzo si prende il bordo
 TICK_MS = 40
-PLAYER_ICONS = ("play", "pause", "stop")    # le icone di Ascolta, Pausa, Ferma (icons.py)
+ZOOM_MARGIN = 5.0        # lo zoom mostra il pezzo con questi secondi prima e dopo
+TICK_STEPS = (0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0)   # i passi possibili del righello (secondi)
+TICK_PIXELS = 70         # almeno tanti pixel tra due tacche del righello
+PAUSE_TEXT = "#222222"   # il testo e l'icona di Pause sul giallo
 STOPPED, LOADING, PLAYING, PAUSED = 0, 1, 2, 3     # gli stati dell'ascolto: fermo, ffmpeg lo prepara, suona, pausa
+
+
+def _steady_width(buttons: list, texts: list) -> None:
+    """Tutti i pulsanti larghi come il più largo con la scritta più lunga (in grassetto, come quando sono colorati o
+    premuti): cambiando scritta o colore non si allargano e non spostano quelli accanto."""
+    widest = 0
+    for button in buttons:
+        button.ensurePolished()
+        before = button.text()
+        bold = QFont(button.font())
+        bold.setBold(True)
+        for text in texts:
+            button.setText(text)
+            extra = QFontMetrics(bold).horizontalAdvance(text) - QFontMetrics(button.font()).horizontalAdvance(text)
+            widest = max(widest, button.sizeHint().width() + extra)
+        button.setText(before)
+    for button in buttons:
+        button.setFixedWidth(widest + 6)
 
 
 def _format_seconds(value: float) -> str:
@@ -57,7 +79,7 @@ def _remove(path) -> None:
 class Player:
     """L'ascolto: il pezzo con gli effetti in un WAV temporaneo (ringtones.make_preview, in sottofondo), suonato da
     winsound. winsound non ha la pausa e non sa partire a metà: il WAV resta pronto finché pezzo ed effetti non
-    cambiano, e per partire da un punto (Continua dopo Pausa) se ne suona una copia tagliata da lì
+    cambiano, e per partire da un punto (Play dopo Pause) se ne suona una copia tagliata da lì
     (ringtones.cut_wav, subito). on_started(offset: i secondi dall'inizio del pezzo) quando parte, on_finished()
     quando arriva alla fine da solo, on_error(messaggio). stop() non avvisa: chi lo chiama sa perché."""
 
@@ -157,9 +179,31 @@ class Player:
         self._key = None
 
 
+def _tick_step(pixels_per_second: float) -> float:
+    """Ogni quanti secondi una tacca del righello: la più fitta con almeno TICK_PIXELS tra una tacca e l'altra."""
+    result = TICK_STEPS[-1]
+    index = len(TICK_STEPS) - 1
+    while index >= 0:
+        if TICK_STEPS[index] * pixels_per_second >= TICK_PIXELS:
+            result = TICK_STEPS[index]
+        index -= 1
+    return result
+
+
+def _tick_label(seconds: float, step: float) -> str:
+    """La scritta di una tacca: m:ss, con i decimi se le tacche sono più fitte di un secondo."""
+    whole = int(round(seconds, 1))
+    result = f"{whole // 60}:{whole % 60:02d}"
+    if step < 1:
+        result = _format_seconds(seconds)
+    return result
+
+
 class WaveformView(QWidget):
     """La forma d'onda con il pezzo scelto: un clic e un trascinamento scelgono il pezzo, i bordi si spostano. In
-    pausa (cursor_movable) la riga rossa dell'ascolto si trascina, solo dentro il pezzo (cursor_moved)."""
+    pausa (cursor_movable) la riga rossa dell'ascolto si trascina, solo dentro il pezzo (cursor_moved). Con lo zoom
+    (set_zoom) si vede solo il pezzo con ZOOM_MARGIN secondi prima e dopo: la vista non si muove mentre si trascina,
+    si rifà sul pezzo nuovo al rilascio. In alto un righello con i minuti e i secondi del brano."""
 
     selection_changed = Signal(float, float)
     cursor_moved = Signal(float)
@@ -175,6 +219,9 @@ class WaveformView(QWidget):
         self.end = 0.0
         self.cursor = -1.0           # la posizione dell'ascolto (secondi), -1 = niente
         self.cursor_movable = False  # in pausa: la riga rossa si trascina
+        self.zoomed = False
+        self.view_start = 0.0        # la parte del brano che si vede (secondi): tutto, o il pezzo ± ZOOM_MARGIN
+        self.view_end = 0.0
         self._drag = ""              # "cursor", "start", "end" o "new"
         self._anchor = 0.0
         self.message = tr("Lettura del brano…")
@@ -183,39 +230,88 @@ class WaveformView(QWidget):
         self.total = total
         self.peaks = list(peaks)
         self.message = ""
+        self._fit_view()
         self.update()
 
     def set_selection(self, start: float, end: float) -> None:
         self.start = start
         self.end = end
+        if not self._drag:
+            self._fit_view()
         self.update()
 
+    def set_zoom(self, zoomed: bool) -> None:
+        self.zoomed = zoomed
+        self._fit_view()
+        self.update()
+
+    def _fit_view(self) -> None:
+        """La vista: tutto il brano, o con lo zoom il pezzo con ZOOM_MARGIN secondi prima e dopo."""
+        if self.zoomed:
+            self.view_start = max(0.0, self.start - ZOOM_MARGIN)
+            self.view_end = min(self.total, self.end + ZOOM_MARGIN)
+        else:
+            self.view_start = 0.0
+            self.view_end = self.total
+
+    def _span(self) -> float:
+        result = self.view_end - self.view_start
+        return result
+
     def _x(self, seconds: float) -> float:
-        result = seconds / self.total * self.width() if self.total else 0.0
+        span = self._span()
+        result = (seconds - self.view_start) / span * self.width() if span > 0 else 0.0
         return result
 
     def _seconds(self, x: float) -> float:
-        result = min(max(0.0, x / max(1, self.width()) * self.total), self.total)
+        """I secondi del brano sotto x, dentro la parte che si vede."""
+        seconds = self.view_start + x / max(1, self.width()) * self._span()
+        result = min(max(self.view_start, seconds), self.view_end)
         return result
+
+    def _peak(self, first: float, last: float) -> float:
+        """Il picco più alto tra i secondi first e last (tutti i picchi che cadono in una colonna di pixel)."""
+        count = len(self.peaks)
+        low = min(count - 1, max(0, int(first / self.total * count)))
+        high = min(count, max(low + 1, int(last / self.total * count)))
+        result = max(self.peaks[low:high])
+        return result
+
+    def _paint_ruler(self, painter: QPainter) -> None:
+        """Le tacche dei secondi in alto, con il tempo del brano."""
+        span = self._span()
+        if span > 0:
+            step = _tick_step(self.width() / span)
+            painter.setPen(QPen(QColor(note_color()), 1))
+            metrics = painter.fontMetrics()
+            moment = math.ceil(self.view_start / step - 1e-6) * step
+            while moment <= self.view_end:
+                x = int(self._x(moment))
+                painter.drawLine(x, 0, x, 5)
+                painter.drawText(x + 3, metrics.ascent() + 1, _tick_label(moment, step))
+                moment += step
 
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)
         painter.fillRect(self.rect(), self.palette().base())
         if self.message:
             painter.drawText(self.rect(), Qt.AlignCenter, self.message)
-        elif self.peaks:
+        elif self.peaks and self._span() > 0:
             painter.fillRect(QRectF(self._x(self.start), 0, self._x(self.end) - self._x(self.start), self.height()),
                              SELECTION_COLOR)
-            middle = self.height() / 2
+            ruler = painter.fontMetrics().height() + 2
+            middle = ruler + (self.height() - ruler) / 2
+            room = (self.height() - ruler) / 2 - 2
             painter.setPen(QPen(WAVE_COLOR, 1))
             width = self.width()
-            count = len(self.peaks)
+            per_column = self._span() / max(1, width)
             column = 0
             while column < width:
-                peak = self.peaks[min(count - 1, column * count // max(1, width))]
-                half = peak * (middle - 2)
+                first = self.view_start + column * per_column
+                half = self._peak(first, first + per_column) * room
                 painter.drawLine(column, int(middle - half), column, int(middle + half))
                 column += 1
+            self._paint_ruler(painter)
             painter.setPen(QPen(HANDLE_COLOR, 2))
             for seconds in (self.start, self.end):
                 x = int(self._x(seconds))
@@ -268,6 +364,8 @@ class WaveformView(QWidget):
             length = self.end - self.start
             self.selection_changed.emit(self._anchor, self._anchor + length)
         self._drag = ""
+        self._fit_view()             # con lo zoom: la vista si rifà sul pezzo nuovo
+        self.update()
 
 
 class RingtoneDialog(QDialog):
@@ -361,16 +459,27 @@ class RingtoneDialog(QDialog):
         self._name = QLineEdit(title)
         self._name.setToolTip(tr("Il nome che vedrai nell'elenco delle suonerie dell'iPhone (e del file sul PC)"))
         self._send = QCheckBox("Mettila anche in attesa per l'iPhone (Invia come suoneria, parte con Applica)")
-        # l'ascolto, come un lettore: Ascolta/Continua, Pausa, Ferma; Posizione è la riga rossa. Le icone sono
-        # disegnate (icons.py), non caratteri: si spengono in grigio con il pulsante
+        # l'ascolto, come un lettore: Play (verde) che mentre suona diventa Pause (giallo), Stop rosso solo quando c'è
+        # qualcosa da fermare; Posizione è la riga rossa. Le icone sono disegnate (icons.py): si spengono in grigio con
+        # il pulsante. Larghezza fissa: cambiando la scritta i pulsanti non si spostano
         self._play = QPushButton()
-        self._play.setCheckable(True)
-        self._pause = QPushButton(tr("Pausa"))
-        self._pause.setCheckable(True)
-        self._pause.setToolTip(tr("Ferma l'ascolto dove sei: la riga rossa resta lì e si può spostare (Posizione, o "
-                                  "trascinandola), poi Continua riparte da lì. Barra spaziatrice: Ascolta / Pausa"))
-        self._stop = QPushButton(tr("Ferma"))
+        self._play.setIcon(icon("play", "white"))
+        self._stop = QPushButton(tr("Stop"))
         self._stop.setToolTip(tr("Ferma l'ascolto e torna all'inizio del pezzo"))
+        set_role(self._stop, "danger")
+        self._stop.setIcon(icon("stop", "white"))
+        _steady_width([self._play, self._stop], [tr("Play"), tr("Pause"), tr("Stop")])
+        # lo zoom: il pezzo con ZOOM_MARGIN secondi prima e dopo, per scegliere inizio e fine al decimo di secondo
+        self._zoom = QPushButton(tr(f"Zoom ±{ZOOM_MARGIN:g} s"))
+        self._zoom.setCheckable(True)
+        self._zoom.setEnabled(False)
+        self._zoom.setToolTip(tr(f"Ingrandisce la forma d'onda: si vede solo il pezzo, con {ZOOM_MARGIN:g} secondi "
+                                 "prima e dopo, per scegliere inizio e fine con precisione. Trascinando un bordo fino al "
+                                 "margine, quando lo lasci la vista si allarga di nuovo. Premuto di nuovo: tutto il "
+                                 "brano"))
+        self._zoom.toggled.connect(self._zoom_toggled)
+        self._show_zoom()
+        _steady_width([self._zoom], [self._zoom.text()])
         self._position_spin = QDoubleSpinBox()
         self._position_spin.setDecimals(1)
         self._position_spin.setSingleStep(0.1)
@@ -386,13 +495,12 @@ class RingtoneDialog(QDialog):
         self._use_end = QPushButton(tr("Usa come fine"))
         self._use_end.setToolTip(tr("Il pezzo finisce alla riga rossa"))
         self._play.clicked.connect(self._play_clicked)
-        self._pause.clicked.connect(self._pause_clicked)
         self._stop.clicked.connect(self._stop_clicked)
         self._use_start.clicked.connect(lambda: self._use_position(True))
         self._use_end.clicked.connect(lambda: self._use_position(False))
         self._space = QShortcut(QKeySequence(Qt.Key_Space), self)
         self._space.activated.connect(self._space_pressed)
-        self._player_controls = [self._play, self._pause, self._stop, self._position_spin,
+        self._player_controls = [self._play, self._stop, self._position_spin,
                                  self._use_start, self._use_end]
         if not Player.available():
             self._play.setToolTip(tr("L'ascolto c'è solo su Windows"))
@@ -406,9 +514,11 @@ class RingtoneDialog(QDialog):
         times.addWidget(QLabel("Fine"))
         times.addWidget(self._end)
         times.addWidget(self._length, 1)
+        times.addWidget(self._zoom)
+        times.addSpacing(16)
         times.addWidget(self._mode_switch)
         listen = QHBoxLayout()
-        for button in (self._play, self._pause, self._stop):
+        for button in (self._play, self._stop):
             listen.addWidget(button)
         listen.addSpacing(16)
         listen.addWidget(QLabel("Posizione"))
@@ -461,10 +571,11 @@ class RingtoneDialog(QDialog):
         self._busy_text.setVisible(False)
         self._busy_bar.setVisible(False)
         # quello che si spegne mentre ffmpeg crea la suoneria: i valori sono già presi, cambiarli non servirebbe
-        self._inputs = [self._wave, self._start, self._end, self._mode_switch, self._fade_in, self._fade_in_seconds, self._fade_out, self._fade_out_seconds, self._normalize, self._gain,
+        self._inputs = [self._wave, self._start, self._end, self._zoom, self._mode_switch, self._fade_in,
+                        self._fade_in_seconds, self._fade_out, self._fade_out_seconds, self._normalize, self._gain,
                         self._rise, self._rise_from, self._rise_seconds, self._steps, self._rise_step, self._name,
                         self._send, self._buttons] + self._player_controls
-        # cambiare il suono mentre suona mette in pausa lì: Continua fa sentire subito la differenza
+        # cambiare il suono mentre suona mette in pausa lì: Play fa sentire subito la differenza
         for box in (self._fade_in, self._fade_out, self._normalize, self._rise, self._steps):
             box.toggled.connect(lambda _on: self._interrupt())
         for spin in (self._fade_in_seconds, self._fade_out_seconds, self._gain, self._rise_from, self._rise_seconds,
@@ -541,6 +652,7 @@ class RingtoneDialog(QDialog):
         start, end = ringtones.clamp_selection(0.0, proposed, total)
         self._set_selection(start, end)
         self._create.setEnabled(True)
+        self._zoom.setEnabled(True)
         self._show_mode()
         self._show_state()
 
@@ -684,24 +796,33 @@ class RingtoneDialog(QDialog):
         self._wave.update()
 
     def _show_state(self) -> None:
-        """I pulsanti dell'ascolto come lo stato: si può premere solo quello che serve in quel momento (gli altri
-        spenti, icona compresa); quello in corso (Ascolta che suona, Pausa in pausa) blu pieno con l'icona bianca.
-        Posizione si cambia solo da fermi o in pausa, e in pausa la riga rossa si trascina."""
+        """I pulsanti dell'ascolto come lo stato, come un lettore: Play verde da fermi e in pausa (in pausa riparte
+        dalla riga rossa), Pause giallo mentre suona; Stop rosso solo quando c'è qualcosa da fermare, altrimenti
+        grigio e spento. Posizione si cambia solo da fermi o in pausa, e in pausa la riga rossa si trascina."""
         ready = self._wave.total > 0 and Player.available()
         state = self._state
         moving = state in (PLAYING, LOADING)
-        self._play.setText(tr("Continua") if state == PAUSED else tr("Ascolta"))
-        self._play.setChecked(moving)
-        self._pause.setChecked(state == PAUSED)
-        self._play.setEnabled(ready and state != LOADING)
-        self._pause.setEnabled(ready and state != STOPPED)
+        if moving:
+            self._play.setText(tr("Pause"))
+            self._play.setIcon(icon("pause", PAUSE_TEXT))
+            set_role(self._play, "pause")
+            self._play.setToolTip(tr("Ferma l'ascolto dove sei: la riga rossa resta lì e si può spostare (Posizione, "
+                                     "o trascinandola), poi Play riparte da lì. Barra spaziatrice: Play / Pause"))
+        else:
+            self._play.setText(tr("Play"))
+            self._play.setIcon(icon("play", "white"))
+            set_role(self._play, "go")
+            if state == PAUSED:
+                self._play.setToolTip(tr("Riparte dalla riga rossa. Barra spaziatrice: Play / Pause"))
+            elif Player.available():
+                self._play.setToolTip(tr("Ascolta il pezzo dall'inizio, con dissolvenze e volume come sono scelti. "
+                                         "Barra spaziatrice: Play / Pause"))
+        self._play.setEnabled(ready)
         self._stop.setEnabled(ready and state != STOPPED)
         self._position_spin.setEnabled(ready)
         self._position_spin.setReadOnly(moving)
         self._use_start.setEnabled(ready and state in (PLAYING, PAUSED))
         self._use_end.setEnabled(ready and state in (PLAYING, PAUSED))
-        for button, name in zip((self._play, self._pause, self._stop), PLAYER_ICONS):
-            button.setIcon(icon(name, "white" if button.isChecked() else ICON_COLOR))
         self._wave.cursor_movable = state == PAUSED
         self._wave.cursor = self._position if state != STOPPED else -1.0
         self._wave.update()
@@ -720,15 +841,15 @@ class RingtoneDialog(QDialog):
             self._halt(PAUSED, self._current())
 
     def _space_pressed(self) -> None:
-        if self._state in (PLAYING, LOADING):
-            self._pause_clicked()
-        elif self._play.isEnabled():
+        if self._play.isEnabled():
             self._play_clicked()
 
     def _play_clicked(self) -> None:
-        """Ascolta: da fermo dall'inizio del pezzo; Continua: in pausa dalla riga rossa (alla fine del pezzo: da
-        capo)."""
-        if self._state in (STOPPED, PAUSED):
+        """Play / Pause. Play: da fermo dall'inizio del pezzo, in pausa dalla riga rossa (alla fine del pezzo: da
+        capo); Pause: mentre suona (o ffmpeg lo prepara) si ferma lì."""
+        if self._state in (PLAYING, LOADING):
+            self._halt(PAUSED, self._current())
+        else:
             start = self._start.value()
             end = self._end.value()
             position = self._position if self._state == PAUSED else start
@@ -738,7 +859,6 @@ class RingtoneDialog(QDialog):
             self._show_position(position)
             self._show_state()
             self._player.play(self._ffmpeg, self._source, start, end, self._effects(), position - start)
-        self._show_state()                           # il clic ha cambiato la spunta: torna com'è lo stato
 
     def _playing(self, offset: float) -> None:
         self._play_start = self._start.value() + offset
@@ -749,11 +869,6 @@ class RingtoneDialog(QDialog):
 
     def _advance(self) -> None:
         self._show_position(self._current())
-
-    def _pause_clicked(self) -> None:
-        if self._state in (PLAYING, LOADING):
-            self._halt(PAUSED, self._current())
-        self._show_state()
 
     def _stop_clicked(self) -> None:
         self._halt(STOPPED, self._start.value())
@@ -771,6 +886,14 @@ class RingtoneDialog(QDialog):
     def _cursor_dragged(self, seconds: float) -> None:
         if self._state == PAUSED:
             self._show_position(seconds)
+
+    def _zoom_toggled(self, zoomed: bool) -> None:
+        self._wave.set_zoom(zoomed)
+        self._show_zoom()
+
+    def _show_zoom(self) -> None:
+        """Zoom premuto: blu pieno con l'icona bianca."""
+        self._zoom.setIcon(icon("zoom", "white" if self._zoom.isChecked() else ICON_COLOR))
 
     def _use_position(self, as_start: bool) -> None:
         """Usa come inizio / Usa come fine: il pezzo comincia o finisce alla riga rossa (l'ascolto va in pausa)."""

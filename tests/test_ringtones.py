@@ -504,9 +504,9 @@ def test_cut_wav_starts_at_the_offset(tmp_path):
 
 
 def test_dialog_plays_pauses_and_continues_like_a_stereo(tmp_path, monkeypatch):
-    """Ascolta, Pausa, Ferma e Posizione: si preme solo quello che serve; in pausa la riga rossa resta, si sposta
-    (campo o trascinandola, solo dentro il pezzo) e Continua riparte da lì senza rifare il lavoro di ffmpeg. ffmpeg
-    e winsound finti: niente suono."""
+    """Play / Pause, Stop e Posizione: Play verde che mentre suona diventa Pause giallo, Stop rosso solo quando c'è
+    qualcosa da fermare; in pausa la riga rossa resta, si sposta (campo o trascinandola, solo dentro il pezzo) e Play
+    riparte da lì senza rifare il lavoro di ffmpeg. ffmpeg e winsound finti: niente suono."""
     import time
     import winsound
 
@@ -541,16 +541,18 @@ def test_dialog_plays_pauses_and_continues_like_a_stereo(tmp_path, monkeypatch):
         assert condition()
 
     wait_for(dialog._create.isEnabled)
-    assert dialog._state == STOPPED and not dialog._pause.isEnabled() and dialog._wave.cursor < 0
-    assert dialog._play.text() == "Ascolta" and dialog._play.isEnabled() and not dialog._stop.isEnabled()
+    assert dialog._state == STOPPED and dialog._wave.cursor < 0
+    assert dialog._play.text() == "Play" and dialog._play.property("role") == "go" and dialog._play.isEnabled()
+    assert not dialog._stop.isEnabled()                                     # niente da fermare: grigio
     dialog._play.click()
     wait_for(lambda: dialog._state == PLAYING)
-    assert dialog._play.isChecked() and not dialog._pause.isChecked()      # Ascolta blu: sta suonando
+    assert dialog._play.text() == "Pause" and dialog._play.property("role") == "pause"   # giallo: sta suonando
+    assert dialog._stop.isEnabled() and dialog._stop.property("role") == "danger"       # rosso: si può fermare
     assert dialog._position_spin.isReadOnly()                               # mentre suona scorre da sola
     assert previews == [(0.0, 30.0)] and played[-1] == str(tmp_path / "anteprima0.wav")
-    dialog._pause.click()
-    assert dialog._state == PAUSED and dialog._pause.isChecked() and not dialog._play.isChecked()
-    assert dialog._play.text() == "Continua" and not dialog._position_spin.isReadOnly()
+    dialog._play.click()                                                    # Pause
+    assert dialog._state == PAUSED and dialog._play.text() == "Play" and dialog._play.property("role") == "go"
+    assert dialog._stop.isEnabled() and not dialog._position_spin.isReadOnly()
     assert played[-1] is None                                               # il suono si è fermato
     assert dialog._wave.cursor >= 0 and dialog._wave.cursor_movable         # la riga rossa resta
     dialog._position_spin.setValue(12.3)                                    # al decimo di secondo
@@ -565,7 +567,7 @@ def test_dialog_plays_pauses_and_continues_like_a_stereo(tmp_path, monkeypatch):
     assert dialog._position == pytest.approx(30.0)
     assert (dialog._start.value(), dialog._end.value()) == (0.0, 30.0)     # il pezzo non è cambiato
     dialog._position_spin.setValue(12.3)
-    dialog._play.click()                                                    # Continua: dalla riga rossa, subito
+    dialog._play.click()                                                    # Play: dalla riga rossa, subito
     assert dialog._state == PLAYING and previews == [(0.0, 30.0)]           # niente ffmpeg di nuovo
     assert played[-1] != str(tmp_path / "anteprima0.wav")                   # una copia tagliata da lì
     assert dialog._play_start == pytest.approx(12.3)
@@ -578,11 +580,64 @@ def test_dialog_plays_pauses_and_continues_like_a_stereo(tmp_path, monkeypatch):
     dialog._position_spin.setValue(25.0)
     dialog._use_end.click()                                                 # Usa come fine
     assert (dialog._start.value(), dialog._end.value()) == (15.0, 25.0)
-    dialog._stop.click()                                                    # ⏹: fermo, niente riga
+    dialog._stop.click()                                                    # Stop: fermo, niente riga
     assert dialog._state == STOPPED and dialog._wave.cursor < 0 and not dialog._stop.isEnabled()
     dialog._play.click()                                                    # pezzo nuovo: ffmpeg di nuovo
     wait_for(lambda: dialog._state == PLAYING)
     assert previews[-1] == (15.0, 25.0)
     dialog._player._finish()                                                # arrivato alla fine da solo
-    assert dialog._state == STOPPED and dialog._play.text() == "Ascolta"
+    assert dialog._state == STOPPED and dialog._play.text() == "Play"
     dialog.reject()
+
+
+def test_dialog_zoom_shows_the_piece_with_five_seconds_around(tmp_path, monkeypatch):
+    """Zoom: si vede il pezzo con 5 s prima e dopo; la vista resta ferma mentre si trascina un bordo e si rifà al
+    rilascio. Play e Stop hanno la stessa larghezza qualunque cosa ci sia scritto."""
+    import time
+
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    from myeasymp3toiphone.gui.ringtone_dialog import RingtoneDialog
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(ringtones, "waveform", lambda _ffmpeg, _source: (120.0, [0.5] * 6000))
+    source = tmp_path / "brano.mp3"
+    source.write_bytes(b"x")
+    dialog = RingtoneDialog(None, tmp_path / "ffmpeg.exe", source, "Squillo", tmp_path)
+    dialog.resize(900, 600)
+    dialog.show()
+    end = time.monotonic() + 10
+    while not dialog._create.isEnabled() and time.monotonic() < end:
+        app.processEvents()
+        time.sleep(0.01)
+    wave = dialog._wave
+    assert dialog._zoom.isEnabled() and (wave.view_start, wave.view_end) == (0.0, 120.0)
+    width = dialog._play.width()
+    assert dialog._stop.width() == width
+    dialog._end.setValue(50.0)
+    dialog._start.setValue(20.0)                                            # il pezzo 20…50
+    assert (dialog._start.value(), dialog._end.value()) == (20.0, 50.0)
+    dialog._zoom.click()
+    assert dialog._zoom.isChecked() and (wave.view_start, wave.view_end) == (15.0, 55.0)
+    # il bordo della fine trascinato oltre il margine: si ferma al margine, la vista non si muove mentre trascina
+    x = int(wave._x(50.0))
+    QTest.mousePress(wave, Qt.LeftButton, Qt.NoModifier, QPoint(x, 40))
+    QTest.mouseMove(wave, QPoint(wave.width() + 50, 40))
+    assert dialog._end.value() == pytest.approx(55.0) and wave.view_end == 55.0
+    QTest.mouseRelease(wave, Qt.LeftButton, Qt.NoModifier, QPoint(wave.width() + 50, 40))
+    assert (wave.view_start, wave.view_end) == (15.0, 60.0)                 # al rilascio: di nuovo 5 s dopo la fine
+    dialog._end.setValue(45.0)                                              # scritto: la vista segue subito
+    assert wave.view_end == 50.0
+    dialog._zoom.click()
+    assert (wave.view_start, wave.view_end) == (0.0, 120.0)
+    assert dialog._play.width() == width                                    # la scritta cambia, la larghezza no
+    dialog.reject()
+
+
+def test_ruler_ticks_are_never_too_close():
+    from myeasymp3toiphone.gui.ringtone_dialog import _tick_label, _tick_step
+    assert _tick_step(900 / 40) == 5.0              # 40 s su 900 pixel: una tacca ogni 5 s
+    assert _tick_step(900 / 240) == 30.0            # un brano di 4 minuti: ogni 30 s
+    assert _tick_step(900 / 3) == 0.5               # 3 s: ogni mezzo secondo
+    assert _tick_label(75.0, 5.0) == "1:15" and _tick_label(12.5, 0.5) == "0:12.5"

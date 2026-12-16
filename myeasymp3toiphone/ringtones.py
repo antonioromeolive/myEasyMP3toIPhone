@@ -35,6 +35,8 @@ DEFAULT_SECONDS = 30.0      # il pezzo proposto all'apertura della finestra
 ALERT_SECONDS = 4.0         # Avviso breve: il pezzo per messaggi, email, calendario, promemoria
 ALERT_FADE_OUT = 0.5        # Avviso breve: la dissolvenza alla fine (quella di serie, 2 s, è metà del pezzo)
 PEAK_RATE = 4000            # campioni al secondo letti per la forma d'onda (mono)
+PEAKS_PER_SECOND = 50      # i picchi della forma d'onda: uno ogni 20 ms, fitti abbastanza per lo zoom
+MIN_PEAKS = 1200           # un brano corto ne ha comunque tanti da riempire la finestra
 AAC_BITRATE = "192k"
 FFMPEG_TIMEOUT = 300
 FFMPEG_MISSING = ("Per creare una suoneria serve ffmpeg, che il programma non contiene: installalo (per esempio "
@@ -165,14 +167,16 @@ def peaks_from_pcm(data: bytes, buckets: int) -> list:
     return result
 
 
-def waveform(ffmpeg: Path, source: Path, buckets: int = 1200) -> tuple:
-    """(durata in secondi, picchi) del brano, letto da ffmpeg in mono a PEAK_RATE campioni al secondo."""
+def waveform(ffmpeg: Path, source: Path, buckets: int = 0) -> tuple:
+    """(durata in secondi, picchi) del brano, letto da ffmpeg in mono a PEAK_RATE campioni al secondo; buckets 0:
+    PEAKS_PER_SECOND picchi al secondo (almeno MIN_PEAKS), per vedere i dettagli anche con lo zoom."""
     data = _run_ffmpeg([str(ffmpeg), "-v", "error", "-nostdin", "-i", str(source), "-vn", "-ac", "1",
                         "-ar", str(PEAK_RATE), "-f", "s16le", "-"], binary=True)
     seconds = (len(data) // 2) / PEAK_RATE
     if seconds <= 0:
         raise RingtoneError(f"{source.name}: ffmpeg non ha letto audio")
-    result = (seconds, peaks_from_pcm(data, buckets))
+    count = buckets if buckets > 0 else max(MIN_PEAKS, int(seconds * PEAKS_PER_SECOND))
+    result = (seconds, peaks_from_pcm(data, count))
     return result
 
 
