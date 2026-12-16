@@ -85,6 +85,9 @@ SEVERITY_ORDER = {SEVERITY_HIGH: 0, SEVERITY_MEDIUM: 1, SEVERITY_LOW: 2, SEVERIT
 # Verifica online) e solo estetica (R20 numero o artista nel titolo, R21 spazi, R31 totali, R34 numero oltre il totale);
 # D-13: R35, gli stessi brani due volte dentro un cofanetto (si dice, i file non si toccano)
 INFO_RULES = frozenset({"R9", "R10", "R20", "R21", "R31", "R34", "R35", "W1", "I2"})    # I2: album incompleto sull'iPhone
+# un album "con pochi brani" (R10 sul PC, un'informazione; I6 sull'iPhone, un problema: D-15): fino a quanti brani, di
+# serie (la linguetta Controlli lo cambia: settings.scan_few_tracks)
+FEW_TRACKS = 3
 
 ORIGIN_RULE = "regola"
 ORIGIN_AI = "AI"
@@ -92,6 +95,7 @@ ORIGIN_ONLINE = "online"
 
 FIX_TAGS = "tags"            # modifiche dei tag: restano in sospeso (overlay), i file sul PC non cambiano
 FIX_EMPTY_PLAYLISTS = "playlist_vuote"   # Fix.files: le PhonePlaylist vuote da eliminare dall'iPhone (in attesa)
+FIX_SEND_MISSING = "copia_mancanti"      # Fix.files: i file del PC da copiare sull'iPhone (I6, in attesa)
 
 VARIOUS_ARTISTS = "Artisti Vari"      # con le iniziali maiuscole (D-1), come quello che l'iPhone ha già
 DISC_MARKER = re.compile(r"[\s\-–,:]*[\(\[]?\s*(?:disc|disco|disk|cd)\s*(\d{1,2})\s*[\)\]]?\s*$", re.IGNORECASE)
@@ -113,8 +117,8 @@ CHECKS = (
      "MP3 con un vecchio tag ID3v1 diverso o un tag APE; file che non sono MP3, FLAC o M4A; sull'iPhone, brani con "
      "tag diversi da quelli del PC e playlist vuote"),
     (CHECK_FEW, "Album con pochi brani o numeri sbagliati",
-     "numeri di traccia mancanti, meno brani del totale dichiarato, album di 1-2 brani, numeri di disco mancanti, "
-     "totali diversi tra i brani"),
+     "numeri di traccia mancanti, meno brani del totale dichiarato, album con pochi brani (sull'iPhone un problema, "
+     "sul PC un'informazione), numeri di disco mancanti, totali diversi tra i brani"),
     (CHECK_SPLIT, "Album divisi o incoerenti",
      "una cartella con album diversi, lo stesso album scritto in modi diversi o con \"CD 1\" nel nome, artista "
      "dell'album diverso o mancante, spunta Compilation, album che l'iPhone unirebbe"),
@@ -562,9 +566,12 @@ def _with_context(album_tracks: list, context: dict) -> list:
     return result
 
 
-def detect_few_tracks(tracks: list, context: Optional[list] = None) -> list:
-    """Album con numeri di traccia mancanti (R9) o con 1-2 brani (R10). context: tutti i brani della musica, quando si
-    controlla solo una parte: un album va giudicato intero, anche con i brani che non sono stati scelti."""
+def detect_few_tracks(tracks: list, context: Optional[list] = None, limit: int = FEW_TRACKS,
+                      phone: bool = False) -> list:
+    """Album con numeri di traccia mancanti (R9) o con pochi brani, fino a limit: sul PC R10 (un'informazione: un
+    singolo, pochi brani scelti), sull'iPhone (phone) I6, un problema (D-15: spesso un invio a metà o per errore; se lo
+    vuoi così, "va bene così"). context: tutti i brani della musica, quando si controlla solo una parte: un album va
+    giudicato intero, anche con i brani che non sono stati scelti."""
     issues = []
     number = 0
     groups = group_by_album(tracks)
@@ -581,21 +588,32 @@ def detect_few_tracks(tracks: list, context: Optional[list] = None) -> list:
             count = len(copy)
             files = [track.path for track in album_tracks]
             # FLAC + CUE: un file solo con tutte le tracce, i numeri "mancanti" sono dentro (cue.py)
-            whole_disc = bool(gaps or count <= 2) and cue.all_images(album_tracks)
-            if gaps and not whole_disc:
+            whole_disc = bool(gaps or count <= limit) and cue.all_images(album_tracks)
+            shown = ", ".join(gaps[:15]) + ("…" if len(gaps) > 15 else "")
+            if count <= limit and not whole_disc and phone:
+                # prima dei numeri mancanti (R9, un'informazione): sull'iPhone pochi brani sono un problema (D-15),
+                # anche quando il brano solo è il numero 14
+                detail = ("Sull'iPhone l'album ha solo questi brani: spesso è un invio a metà o fatto per errore. Puoi "
+                          "copiare gli altri dal PC o togliere questi; se è un singolo, o una canzone scelta da una "
+                          "raccolta, segnalo come \"va bene così\".")
+                if gaps:
+                    detail += f" Mancano i numeri di traccia {shown}."
+                issues.append(Issue(
+                    KIND_FEW_TRACKS, SEVERITY_LOW, f"{artist} — {album}: solo {_tracks_text(count)} sull'iPhone",
+                    detail, files, rule_id=f"I6.{number}"))
+            elif gaps and not whole_disc:
                 positions = set()
                 for track in copy:
                     if track.tags.track_number:
                         positions.add((track.tags.disc_number or 1, track.tags.track_number))
                 expected = max(count, len(positions) + len(gaps))      # i numeri diversi, non i file
                 severity = SEVERITY_HIGH if count * 2 <= expected else SEVERITY_MEDIUM
-                shown = ", ".join(gaps[:15]) + ("…" if len(gaps) > 15 else "")
                 issues.append(Issue(
                     KIND_FEW_TRACKS, severity, f"{artist} — {album}: mancano {_numbers_count(len(gaps))} di traccia "
                     f"({_tracks_text(count)} qui, l'album ne ha almeno {expected})",
                     f"Mancano i numeri di traccia {shown}. \"Verifica album online\" controlla l'elenco completo "
                     "nei cataloghi online.", files, rule_id=f"R9.{number}"))
-            elif count <= 2 and not whole_disc:
+            elif count <= limit and not whole_disc:
                 issues.append(Issue(
                     KIND_FEW_TRACKS, SEVERITY_LOW, f"{artist} — {album}: solo {_tracks_text(count)}",
                     "Può essere un singolo, oppure un album di cui hai solo pochi brani, oppure brani di un album "
@@ -989,8 +1007,8 @@ def _covered(issue: Issue, others: list) -> bool:
 
 def merge_overlapping(issues: list) -> list:
     """Un problema solo quando più regole descrivono lo stesso: la compilation divisa nella stessa cartella (R11)
-    contiene "diviso tra artisti" (R13); un album di 1-2 brani che fa parte di una collezione divisa (R10) non è un
-    problema a sé; un album incompleto che è anche diviso lo dice."""
+    contiene "diviso tra artisti" (R13); un album con pochi brani che fa parte di una collezione divisa non è un
+    problema a sé, né sul PC (R10) né sull'iPhone (I6); un album incompleto che è anche diviso lo dice."""
     folders = [issue for issue in issues if issue.rule_id.startswith("R11")]
     copies = []                    # le copie dello stesso album (R32, R33): i loro doppioni brano per brano (R8) no
     for issue in issues:
@@ -1003,7 +1021,7 @@ def merge_overlapping(issues: list) -> list:
     kept = []
     for issue in issues:
         drop = ((issue.rule_id.startswith("R13") and _covered(issue, folders))
-                or (issue.rule_id.startswith("R10") and _covered(issue, splits))
+                or (issue.rule_id.split(".", 1)[0] in ("R10", "I6") and _covered(issue, splits))
                 or (issue.rule_id.split(".", 1)[0] == "R8" and _covered(issue, copies)))
         if issue.rule_id.startswith("R9") and _covered(issue, splits):
             issue.detail += (" L'album è anche diviso in più parti: correggi prima la divisione, poi ripeti la "
@@ -1024,10 +1042,11 @@ def drop_repeated(ai_issues: list, found_by_rules: list) -> list:
 
 
 def rule_steps(view, check_files: bool, progress: Optional[ProgressFn] = None,
-               cancel: Optional[threading.Event] = None, pc: bool = True) -> list:
+               cancel: Optional[threading.Event] = None, pc: bool = True, few_tracks: int = FEW_TRACKS) -> list:
     """I passi delle regole, nell'ordine dei livelli (checks_requirements.md, sezione 6): [(controllo, si fa,
     funzione che restituisce i problemi)]. view: scan_rules.RuleView. pc: le regole nuove (R18-R31) solo sul PC,
-    tranne R26 (D-14)."""
+    tranne R26 (D-14). few_tracks: un album con al massimo tanti brani è "con pochi brani" (R10 sul PC, I6
+    sull'iPhone)."""
     from . import scan_rules as more
     selected = view.selected_paths() if view.partial else None
     whole = view.all if view.partial else None
@@ -1058,7 +1077,7 @@ def rule_steps(view, check_files: bool, progress: Optional[ProgressFn] = None,
         (CHECK_FEW, pc, lambda: more.detect_number_clashes(view)),
         (CHECK_FEW, pc, lambda: more.detect_track_numbers(view)),
         # 5. completezza
-        (CHECK_FEW, True, lambda: detect_few_tracks(view.selected, whole)),
+        (CHECK_FEW, True, lambda: detect_few_tracks(view.selected, whole, few_tracks, phone=not pc)),
         # 6. doppioni (R15, lo stesso brano con l'impronta, gira dopo: scan_tracks)
         (CHECK_DUPLICATES, pc, lambda: more.detect_album_copies(view)),
         (CHECK_DUPLICATES, True, lambda: detect_duplicates(view.selected)),
@@ -1068,15 +1087,16 @@ def rule_steps(view, check_files: bool, progress: Optional[ProgressFn] = None,
 
 def rule_issues(tracks: list, check_files: bool, progress: Optional[ProgressFn] = None,
                 cancel: Optional[threading.Event] = None, checks: frozenset = ALL_CHECKS,
-                context: Optional[list] = None, pc: bool = True) -> list:
+                context: Optional[list] = None, pc: bool = True, few_tracks: int = FEW_TRACKS) -> list:
     """I problemi delle regole dei controlli scelti, a livelli: ogni passo vede le correzioni dei passi prima come
     già fatte (scan_rules.RuleView), e ogni problema ricorda il suo passo (Issue.step). context: tutta la musica,
-    quando tracks è una parte (nomi e album si giudicano interi). pc: False per la musica dell'iPhone."""
+    quando tracks è una parte (nomi e album si giudicano interi). pc: False per la musica dell'iPhone. few_tracks:
+    fino a quanti brani un album è "con pochi brani"."""
     from .scan_rules import RuleView
     view = RuleView(tracks, context)
     issues = []
     step = 0
-    for check, wanted, find in rule_steps(view, check_files, progress, cancel, pc):
+    for check, wanted, find in rule_steps(view, check_files, progress, cancel, pc, few_tracks):
         step += 1
         if wanted and check in checks:
             found = find()
@@ -1344,26 +1364,85 @@ def detect_empty_playlists(phone_playlists: Optional[list]) -> list:
     return issues
 
 
-def compare_with_library(phone_tracks: list, library_tracks: list, links: Optional[dict] = None) -> list:
-    """La musica dell'app Musica dell'iPhone (phone_library.PhoneTrack) confrontata con la Libreria del PC, come la
-    scheda PC: prima il registro della provenienza (links: quel file è quel brano), poi artista, album e titolo. Senza
-    il registro ogni copia di un brano sul PC (il FLAC e l'MP3) si abbinerebbe allo stesso brano dell'iPhone e la copia
-    non inviata risulterebbe "con tag diversi". Sull'iPhone il programma non scrive: niente correzioni automatiche."""
+def _copy_key(track) -> tuple:
+    """La canzone di un file del PC dentro il suo album, uguale per le copie in formati diversi (FLAC e MP3): artista
+    e titolo senza le aggiunte tra parentesi, ma una versione (live, remix…) resta un'altra canzone."""
+    result = (_song_key(track), version_marks(track))
+    return result
+
+
+@dataclass
+class LibraryMatch:
+    """La Libreria del PC abbinata alla musica dell'iPhone (match_library), per album del PC (album_key)."""
+    stale: list = field(default_factory=list)              # i brani del PC sull'iPhone con tag diversi
+    missing_by_album: dict = field(default_factory=dict)   # {album: [brani del PC che non sono sull'iPhone]}
+    present_songs: dict = field(default_factory=dict)      # {album: {canzone (_copy_key) che è sull'iPhone}}
+    present_suffixes: dict = field(default_factory=dict)   # {album: {estensione delle copie sull'iPhone}}
+    album_of_pid: dict = field(default_factory=dict)       # {pid del brano dell'iPhone: album della sua sorgente}
+    found_pids: set = field(default_factory=set)
+
+
+def match_library(phone_tracks: list, library_tracks: list, links: Optional[dict] = None) -> LibraryMatch:
+    """Ogni brano del PC: sull'iPhone (uguale o con tag diversi) o no, come la scheda PC: prima il registro della
+    provenienza (links: quel file è quel brano), poi artista, album e titolo. Senza il registro ogni copia di un brano
+    sul PC (il FLAC e l'MP3) si abbinerebbe allo stesso brano dell'iPhone e la copia non inviata risulterebbe "con tag
+    diversi"."""
     index = PhoneIndex(phone_tracks, links)
-    stale = []
-    missing_by_album = {}
-    present_albums = set()
-    found_pids = set()
+    result = LibraryMatch()
     for track in library_tracks:
         if not track.error:
             status, item, _found = device_status(track, index)
             if status == DEVICE_ABSENT:
-                missing_by_album.setdefault(track.album_key, []).append(track)
+                result.missing_by_album.setdefault(track.album_key, []).append(track)
             else:
-                found_pids.add(item.pid)
-                present_albums.add(track.album_key)
+                result.found_pids.add(item.pid)
+                result.album_of_pid.setdefault(item.pid, track.album_key)
+                result.present_songs.setdefault(track.album_key, set()).add(_copy_key(track))
+                result.present_suffixes.setdefault(track.album_key, set()).add(track.path.suffix.casefold())
                 if status == DEVICE_STALE:
-                    stale.append(track)
+                    result.stale.append(track)
+    return result
+
+
+def missing_copies(match: LibraryMatch, key: tuple) -> tuple:
+    """(quante canzoni dell'album del PC mancano sull'iPhone, tutti i loro file, un file per canzone da copiare): non
+    le copie in un altro formato di quelle già sull'iPhone, e una canzone che manca in due formati conta una volta; da
+    copiare, la copia nel formato di quelle già sull'iPhone, se c'è. Un album senza niente sull'iPhone: (0, [], [])."""
+    chosen = {}
+    order = []
+    every = []
+    if key in match.present_songs:
+        suffixes = match.present_suffixes.get(key, set())
+        for track in match.missing_by_album.get(key, []):
+            song = _copy_key(track)
+            if song not in match.present_songs[key]:
+                every.append(track)
+                if song not in chosen:
+                    chosen[song] = track
+                    order.append(song)
+                elif track.path.suffix.casefold() in suffixes and \
+                        chosen[song].path.suffix.casefold() not in suffixes:
+                    chosen[song] = track
+    copies = []
+    for song in order:
+        copies.append(chosen[song])
+    copies.sort(key=lambda t: (t.tags.disc_number or 1, t.tags.track_number or 0, t.tags.title or ""))
+    result = (len(order), every, copies)
+    return result
+
+
+def compare_with_library(phone_tracks: list, library_tracks: list, links: Optional[dict] = None) -> list:
+    """La musica dell'app Musica dell'iPhone (phone_library.PhoneTrack) confrontata con la Libreria del PC
+    (match_library): tag diversi (I1), album con meno brani sull'iPhone (I2), brani solo sull'iPhone (I3). Sull'iPhone
+    il programma non scrive: niente correzioni automatiche."""
+    result = library_issues(match_library(phone_tracks, library_tracks, links), phone_tracks)
+    return result
+
+
+def library_issues(match: LibraryMatch, phone_tracks: list) -> list:
+    """I problemi del confronto con il PC (compare_with_library), da un abbinamento già fatto."""
+    stale = match.stale
+    found_pids = match.found_pids
     issues = []
     stale_by_album = {}
     for track in stale:
@@ -1379,14 +1458,19 @@ def compare_with_library(phone_tracks: list, library_tracks: list, links: Option
             "quelli del PC (per esempio dopo una modifica sul PC, anche con le correzioni dei Controlli). Nella scheda "
             "PC, la colonna iPhone mostra le differenze.", [t.path for t in album_stale], rule_id=f"I1.{number}"))
     incomplete = []
-    for key, tracks in missing_by_album.items():
-        if key in present_albums:
-            incomplete.append((key, tracks))
+    for key in match.missing_by_album:
+        count, missing, _copies = missing_copies(match, key)      # le canzoni che mancano davvero
+        if missing:
+            incomplete.append((key, count, missing))
     number = 0
-    for key, tracks in sorted(incomplete, key=lambda item: (item[0][0].lower(), item[0][1].lower())):
+    for key, count, tracks in sorted(incomplete, key=lambda item: (item[0][0].lower(), item[0][1].lower())):
         number += 1
+        if count == 1:
+            title = f"{key[0]} — {key[1]}: manca 1 brano sull'iPhone"
+        else:
+            title = f"{key[0]} — {key[1]}: mancano {count} brani sull'iPhone"
         issues.append(Issue(
-            KIND_FEW_TRACKS, SEVERITY_MEDIUM, f"{key[0]} — {key[1]}: mancano {_tracks_text(len(tracks))} sull'iPhone",
+            KIND_FEW_TRACKS, SEVERITY_MEDIUM, title,
             "Sul PC l'album ha più brani di quelli nell'app Musica dell'iPhone.", [t.path for t in tracks],
             rule_id=f"I2.{number}"))
     orphans = []
@@ -1403,6 +1487,46 @@ def compare_with_library(phone_tracks: list, library_tracks: list, links: Option
             "salvali sul PC dalla scheda iPhone (tasto destro → Copia da iPhone a PC); a volte sono solo scritti in modo "
             "diverso.", names, rule_id="I3"))
     return issues
+
+
+def offer_missing_copies(issues: list, compared: list, match: LibraryMatch, tracks: list, phone_tracks: list) -> list:
+    """Gli album con pochi brani sull'iPhone (I6) che sul PC ne hanno altri: il titolo lo dice ("sul PC l'album ne ha
+    7") e la correzione li copia da PC a iPhone (FIX_SEND_MISSING: un file per canzone, in attesa fino ad Applica).
+    L'album si ritrova dalla sorgente dei brani dell'iPhone (match.album_of_pid); tracks sono i brani della scansione,
+    nello stesso ordine di phone_tracks. Il "mancano N brani" (I2) dello stesso album non si ripete: restituisce
+    compared senza quei I2."""
+    pid_of_path = {}
+    if len(tracks) == len(phone_tracks):
+        for track, item in zip(tracks, phone_tracks):
+            pid_of_path[str(track.path)] = item.pid
+    replaced = set()
+    for issue in issues:
+        if issue.rule_id.split(".", 1)[0] == "I6":
+            keys = []
+            for path in issue.files:
+                key = match.album_of_pid.get(pid_of_path.get(str(path)))
+                if key is not None and key not in keys:
+                    keys.append(key)
+            missing = 0
+            present = 0
+            copies = []
+            for key in keys:
+                count, every, chosen = missing_copies(match, key)
+                missing += count
+                present += len(match.present_songs.get(key, ()))
+                copies += chosen
+                for track in every:
+                    replaced.add(str(track.path))
+            if copies:
+                issue.title = f"{issue.title} (sul PC l'album ne ha {present + missing})"
+                issue.fix = Fix(FIX_SEND_MISSING, f"Copia da PC a iPhone {_tracks_text(missing)} che mancano (in "
+                                "attesa, parte con Applica)", files=[track.path for track in copies])
+    result = []
+    for issue in compared:
+        files = _file_set(issue)
+        if not (issue.rule_id.split(".", 1)[0] == "I2" and files and files <= replaced):
+            result.append(issue)
+    return result
 
 
 # --------------------------------------------------------------------------- AI
@@ -1715,7 +1839,8 @@ def scan_tracks(tracks: list, target: str, provider=None, check_files: bool = Tr
                 ai_skip: Optional[Callable[[tuple], bool]] = None,
                 album_context: Optional[list] = None,
                 fingerprint_fn: Optional[Callable[[], dict]] = None,
-                phone_links: Optional[dict] = None, phone_playlists: Optional[list] = None) -> ScanReport:
+                phone_links: Optional[dict] = None, phone_playlists: Optional[list] = None,
+                few_tracks: int = FEW_TRACKS) -> ScanReport:
     """Il controllo: le regole dei controlli scelti (checks), poi l'AI se c'è un fornitore. Con phone_tracks (la
     musica dell'app Musica, i cui brani sono anche tracks) è dell'iPhone, confrontato con library_tracks.
     fingerprints: {percorso: impronta dell'audio} per i brani duplicati (senza, solo quelli sospetti per i tag).
@@ -1731,10 +1856,11 @@ def scan_tracks(tracks: list, target: str, provider=None, check_files: bool = Tr
     album_context: tutti i brani della musica quando tracks è una parte: gli album incompleti si giudicano interi.
     phone_links: i collegamenti del registro della provenienza (registry.links_here()), per il confronto con il PC.
     phone_playlists: le playlist dell'iPhone (phone_library.PhonePlaylist), per le playlist vuote (I5); None: non
-    lette."""
+    lette. few_tracks: fino a quanti brani un album è "con pochi brani" (R10, I6)."""
     assign_groups(tracks)
     report = ScanReport(target=target, tracks_scanned=len(tracks), albums_scanned=len(group_by_album(tracks)))
-    issues = rule_issues(tracks, check_files, progress, cancel, checks, album_context, pc=phone_tracks is None)
+    issues = rule_issues(tracks, check_files, progress, cancel, checks, album_context, pc=phone_tracks is None,
+                         few_tracks=few_tracks)
     rules_cut = is_cancelled(cancel)
     if partial is not None:
         partial(list(issues))
@@ -1810,7 +1936,12 @@ def scan_tracks(tracks: list, target: str, provider=None, check_files: bool = Tr
                     issue.fix = None
                     issue.detail += " Correggi i brani sul PC (scheda PC)."
         if library_tracks is not None:
-            for issue in mark_information(compare_with_library(phone_tracks, library_tracks, phone_links)):
+            match = match_library(phone_tracks, library_tracks, phone_links)
+            compared = library_issues(match, phone_tracks)
+            if keep_phone_fixes:
+                # I6 con gli altri brani dell'album sul PC: la correzione li copia (in attesa); il loro I2 non si ripete
+                compared = offer_missing_copies(issues, compared, match, tracks, phone_tracks)
+            for issue in mark_information(compared):
                 if enabled(issue, checks):
                     issues.append(issue)
         if CHECK_UNREADABLE in checks:
@@ -1937,6 +2068,12 @@ ADVICE = {
     "I1":"Mostra i brani, poi nella scheda PC Usa i tag da PC a iPhone e Applica. Se sono giusti quelli dell'iPhone: "
           "scheda iPhone, Usa i tag da iPhone a PC.",
     "I2": "Mostra i brani, poi Copia da PC a iPhone e Applica. Se sull'iPhone non li vuoi, ignora.",
+    "I6": "Se vuoi l'album intero e sul PC ci sono gli altri brani: accendi le righe \"da copiare\" (partono spente), "
+          "Applica le correzioni scelte, poi Applica; se no, nella scheda PC seleziona gli altri brani dell'album, "
+          "Copia da PC a iPhone e Applica. Se non lo vuoi: Mostra i brani, Elimina dall'iPhone e Applica. Se lo vuoi "
+          "così (un singolo, una canzone presa da una raccolta): tasto destro sull'album → Va bene così, e non sarà "
+          "più segnalato. Fino a quanti brani un album ne ha \"pochi\" si sceglie nella linguetta Controlli, sotto la "
+          "casella \"Album con pochi brani o numeri sbagliati\".",
     "I3": _ONLY_ON_DEVICE,
     "I4": "Scheda iPhone: Mostra → \"Senza file sull'iPhone (fantasmi)\", seleziona i brani, Elimina dall'iPhone e "
           "Applica.",

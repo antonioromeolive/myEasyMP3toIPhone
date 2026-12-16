@@ -2398,6 +2398,89 @@ def test_the_iphone_check_uses_the_registry_like_the_pc_tab():
     assert "I1" not in {issue.rule_id.split(".")[0] for issue in found}
 
 
+def test_an_album_kept_in_flac_and_mp3_is_not_missing_on_the_iphone():
+    """Sul PC lo stesso album in MP3 e in FLAC, sull'iPhone tutto dall'MP3: la copia FLAC non "manca" (I2 diceva
+    "mancano 45 brani" per un album completo). Una canzone che manca in due formati conta una volta; una versione
+    (Live) che c'è solo in FLAC manca davvero."""
+    from myeasymp3toiphone.library import assign_groups
+    from myeasymp3toiphone.overlay import path_key
+    mp3 = []
+    flac = []
+    for number, title in enumerate(["Uno", "Due", "Tre"], start=1):
+        values = {"track_number": number, "album_artist": "Gruppo Finto"}
+        mp3.append(Track(path=Path(f"C:/musica/Disco [MP3]/{number:02d}.mp3"),
+                         tags=TrackTags(title=title, artist="Gruppo Finto", album="Disco Finto", **values)))
+        flac.append(Track(path=Path(f"C:/musica/Disco [FLAC]/{number:02d}.flac"),
+                          tags=TrackTags(title=title, artist="Gruppo Finto", album="Disco Finto", **values)))
+    live = Track(path=Path("C:/musica/Disco [FLAC]/04.flac"),
+                 tags=TrackTags(title="Tre (Live)", artist="Gruppo Finto", album="Disco Finto", track_number=4,
+                                album_artist="Gruppo Finto"))
+    library = mp3 + flac
+    assign_groups(library + [live])
+    phone = []
+    links = {}
+    for number, title in enumerate(["Uno", "Due", "Tre"], start=1):
+        item = _phone(number, title, "Gruppo Finto", "Disco Finto", track_number=number, album_artist="Gruppo Finto")
+        item.sync_id = 500 + number
+        phone.append(item)
+        links[path_key(mp3[number - 1].path)] = item.sync_id
+    whole = scan.compare_with_library(phone, library, links)
+    assert not [issue for issue in whole if issue.rule_id.startswith("I2")]          # completo: niente "mancano"
+    two = scan.compare_with_library(phone[:2], library + [live], links)
+    [missing] = [issue for issue in two if issue.rule_id.startswith("I2")]
+    assert missing.title == "Gruppo Finto — Disco Finto: mancano 2 brani sull'iPhone"   # "Tre" (2 copie) e il Live
+    assert sorted(Path(path).name for path in missing.files) == ["03.flac", "03.mp3", "04.flac"]
+    three = scan.compare_with_library(phone[:2], library, links)
+    assert [issue.title for issue in three if issue.rule_id.startswith("I2")] == [
+        "Gruppo Finto — Disco Finto: manca 1 brano sull'iPhone"]
+
+
+def test_one_track_on_the_iphone_offers_to_copy_the_missing_ones_from_the_pc():
+    """I6 con il PC: un brano solo sull'iPhone, l'album intero sul PC (in MP3 e FLAC). Il titolo dice quanti brani ha
+    l'album sul PC, la correzione copia gli altri da PC a iPhone (una copia per canzone, nel formato di quella già
+    sull'iPhone) e il "mancano" (I2) dello stesso album non si ripete. Applicata, i file vanno in plan.sends."""
+    from myeasymp3toiphone import check_flow
+    from myeasymp3toiphone.library import assign_groups
+    from myeasymp3toiphone.overlay import path_key
+    library = []
+    for suffix in (".mp3", ".flac"):
+        for number, title in enumerate(["Uno", "Due", "Tre"], start=1):
+            library.append(Track(path=Path(f"C:/musica/Disco {suffix[1:]}/{number:02d}{suffix}"),
+                                 tags=TrackTags(title=title, artist="Gruppo Finto", album="Disco Finto",
+                                                album_artist="Gruppo Finto", track_number=number)))
+    assign_groups(library)
+    item = _phone(1, "Uno", "Gruppo Finto", "Disco Finto", album_artist="Gruppo Finto", track_number=1)
+    item.sync_id = 501
+    phone = [item]
+    links = {path_key(library[0].path): 501}
+    scanned = phone_library.tracks_for_scan(phone)
+    report = scan.scan_tracks(scanned, "iPhone", check_files=False, phone_tracks=phone, library_tracks=library,
+                              phone_links=links, keep_phone_fixes=True, checks=frozenset({scan.CHECK_FEW}))
+    rules = [issue.rule_id.split(".")[0] for issue in report.issues]
+    assert "I2" not in rules                                                   # lo dice già I6
+    [few] = [issue for issue in report.issues if issue.rule_id.startswith("I6")]
+    assert few.title == "Gruppo Finto — Disco Finto: solo 1 brano sull'iPhone (sul PC l'album ne ha 3)"
+    assert few.fix.action == scan.FIX_SEND_MISSING
+    assert [Path(path).name for path in few.fix.files] == ["02.mp3", "03.mp3"]   # l'MP3, come quello inviato
+
+    by_path = {str(scanned[0].path): check_flow.Target(scanned[0], phone=item)}
+    for track in library:
+        by_path[str(track.path)] = check_flow.Target(track, pc=track)
+    entries = check_flow.group_by_album(report.issues, lambda path: by_path.get(str(path)))
+    rows = []
+    for entry in entries:
+        rows += entry.rows()
+    sends = [row for row in rows if row.name == check_flow.SEND_FIELD]
+    assert [(row.target.pc.path.name, row.old, row.new) for row in sends] == [
+        ("02.mp3", "non c'è", "da copiare"), ("03.mp3", "non c'è", "da copiare")]
+    plan = check_flow.plan_apply(sends)
+    assert [track.path.name for track in plan.sends] == ["02.mp3", "03.mp3"] and not plan.pc and not plan.phone
+
+    without = scan.scan_tracks(scanned, "iPhone", check_files=False, phone_tracks=phone, library_tracks=library,
+                               phone_links=links, checks=frozenset({scan.CHECK_FEW}))    # console: niente correzioni
+    assert all(issue.fix is None for issue in without.issues)
+
+
 def test_an_album_no_longer_on_the_pc_can_be_deleted_from_the_iphone(tmp_path):
     """Sorgenti sparite di un album che sul PC non c'è più: niente cartelle proposte (un album con lo stesso titolo
     di un altro artista non conta), e solo lì si può scegliere Elimina dall'iPhone; di serie, più tardi."""

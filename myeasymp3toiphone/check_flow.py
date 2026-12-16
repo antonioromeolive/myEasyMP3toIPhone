@@ -21,7 +21,8 @@ from .albumcheck import STATUS_ERROR, STATUS_NOT_FOUND, corrected_tags
 from .names import LEVEL_CASE, fold
 from .pending import EDIT_FIELDS, PLAYLIST_PREFIX
 from .scan import (
-    FIX_EMPTY_PLAYLISTS, FIX_TAGS, KIND_FEW_TRACKS, KIND_ONLINE, ORIGIN_ONLINE, SEVERITY_INFO, SEVERITY_LOW,
+    FIX_EMPTY_PLAYLISTS, FIX_SEND_MISSING, FIX_TAGS, KIND_FEW_TRACKS, KIND_ONLINE, ORIGIN_ONLINE, SEVERITY_INFO,
+    SEVERITY_LOW,
     SEVERITY_ORDER, Fix, Issue, tag_changes_of,
 )
 from .tags import OLD_TAG_FIELDS, OLD_TAG_NAMES, OLD_TAG_PRESENT, TAG_FIELDS
@@ -45,6 +46,10 @@ PLAYLIST_FIELD = "playlist"       # la riga di una playlist vuota da eliminare d
 FIELD_LABELS[PLAYLIST_FIELD] = "Playlist"
 PLAYLIST_OLD = "vuota"
 PLAYLIST_NEW = "eliminata"
+SEND_FIELD = "copia_su_iphone"   # la riga di un brano del PC da copiare sull'iPhone (I6): non c'è → da copiare
+FIELD_LABELS[SEND_FIELD] = "Sull'iPhone"
+SEND_OLD = "non c'è"
+SEND_NEW = "da copiare"
 
 
 # --------------------------------------------------------------------------- cosa si controlla
@@ -363,6 +368,13 @@ def group_by_album(issues: list, resolve: Callable[[object], Optional[Target]]) 
                 for playlist in issue.fix.files:
                     problem.rows.append(Row(PlaylistTarget(playlist), PLAYLIST_FIELD, PLAYLIST_OLD, PLAYLIST_NEW,
                                             index, issue.step))
+            if issue.fix.action == FIX_SEND_MISSING and per_album:
+                # i brani del PC da copiare sull'iPhone (I6): una riga per brano, sotto l'album dell'iPhone
+                key = next(iter(per_album))
+                for path in issue.fix.files:
+                    target = resolve(path)
+                    if target is not None and target.pc is not None:
+                        per_album[key].rows.append(Row(target, SEND_FIELD, SEND_OLD, SEND_NEW, index, issue.step))
         fixed_in = []
         for key, problem in per_album.items():
             if problem.rows:
@@ -416,6 +428,7 @@ class ApplyPlan:
     conflicts: list = field(default_factory=list)  # [(brano, campo, [valori])]: correzioni diverse dello stesso campo
     #                                                dallo stesso passo delle regole (vale l'ultima)
     playlists: list = field(default_factory=list)  # [PhonePlaylist]: playlist vuote da eliminare dall'iPhone (I5)
+    sends: list = field(default_factory=list)      # [Track del PC]: brani da copiare da PC a iPhone (I6)
 
     def count(self, side: str) -> int:
         if side == SIDE_PHONE:
@@ -442,7 +455,8 @@ def _edit_value(name: str, value):
 def plan_apply(rows: list) -> ApplyPlan:
     """Le correzioni scelte (Row), unite per brano, divise per parte. Due correzioni dello stesso campo: vince quella
     del passo delle regole che viene dopo (Row.step: ha già visto l'altra come fatta); dallo stesso passo, l'ultima, e
-    il piano lo dice (conflicts). Le righe delle playlist vuote (I5) vanno in plan.playlists."""
+    il piano lo dice (conflicts). Le righe delle playlist vuote (I5) vanno in plan.playlists, i brani da copiare
+    sull'iPhone (I6) in plan.sends."""
     merged = []
     values_of = {}
     step_of = {}
@@ -451,7 +465,7 @@ def plan_apply(rows: list) -> ApplyPlan:
     clashes = {}
     for row in sorted(rows, key=lambda r: r.step):
         key = id(row.target)
-        if key not in values_of and not isinstance(row.target, PlaylistTarget):
+        if key not in values_of and not isinstance(row.target, PlaylistTarget) and row.name != SEND_FIELD:
             values_of[key] = {}
             step_of[key] = {}
             old_of[key] = []
@@ -459,6 +473,9 @@ def plan_apply(rows: list) -> ApplyPlan:
         if isinstance(row.target, PlaylistTarget):
             if row.target.playlist not in plan.playlists:
                 plan.playlists.append(row.target.playlist)
+        elif row.name == SEND_FIELD:
+            if row.target.pc not in plan.sends:
+                plan.sends.append(row.target.pc)
         elif row.name in OLD_TAG_NAMES:
             if row.name not in old_of[key]:
                 old_of[key].append(row.name)

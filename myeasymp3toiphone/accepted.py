@@ -35,7 +35,7 @@ TYPE_LABELS = {
     "R7": "copie \"(2)\"",
     "R8": "brani più volte nell'album",
     "R9": "numeri di traccia mancanti",
-    "R10": "album con 1-2 brani",
+    "R10": "album con pochi brani",
     "R11": "cartella divisa in più album",
     "R12": "album scritto in modi diversi",
     "R13": "compilation divisa per artista",
@@ -65,6 +65,7 @@ TYPE_LABELS = {
     "I2": "brani che mancano sull'iPhone",
     "I4": "brani fantasma sull'iPhone",
     "I5": "playlist vuote sull'iPhone",
+    "I6": "album con pochi brani sull'iPhone",
 }
 
 

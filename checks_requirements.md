@@ -105,8 +105,19 @@ Nell'ordine in cui girano. "Confronta con" rimanda alla sezione 4.
   escluse. Album giudicato intero anche fuori dalla selezione.
 - Cosa fare: Verifica online.
 
-**R10 — Album di 1-2 brani** · `scan.py:505` · bassa · nessuna correzione
+**R10 — Album con pochi brani** · `scan.detect_few_tracks` · informazione · nessuna correzione
+- Trova: un album con al massimo `settings.scan_few_tracks` brani (di serie 3, `scan.FEW_TRACKS`; prima di D-15, 2).
 - Tolto da `merge_overlapping` se i suoi file sono dentro una collezione divisa.
+
+**I6 — Album con pochi brani sull'iPhone** · `scan.detect_few_tracks(phone=True)` · bassa · correzione spenta
+- Sull'iPhone al posto di R10, con lo stesso limite, ma è un problema (D-15). Tolto come R10 dentro una collezione
+  divisa.
+- Se sul PC l'album ha altri brani (`scan.offer_missing_copies`, dalla sorgente dei brani dell'iPhone): il titolo
+  dice quanti ("sul PC l'album ne ha 7") e la correzione `FIX_SEND_MISSING` li copia da PC a iPhone, una riga per
+  brano (`check_flow.SEND_FIELD`: non c'è → da copiare), **spente di serie**; *Applica le correzioni scelte* le mette
+  in attesa (`queue_files(…, SEND)`), partono con *Applica*. Una copia per canzone, nel formato di quella già
+  sull'iPhone. Il "mancano N brani" (I2) dello stesso album allora non si ripete.
+- Cosa fare: copiare gli altri brani dal PC, togliere questi, oppure *Va bene così*.
 
 ### Casella "Collezioni divise su più album"
 
@@ -434,8 +445,8 @@ prima della "più usata" della D-9 (`names._short_words_lowercase`).
 **informazioni** (gravità `informazione`, `scan.INFO_RULES`): in grigio, in fondo all'album, non contano tra i problemi,
 non alzano la gravità dell'album, non fanno partire AI e Verifica online "solo sugli album con problemi", e le loro
 correzioni partono spente.
-- album incompleti: R9 (numeri di traccia mancanti), R10 (album di 1-2 brani), W1 (brani che mancano rispetto al
-  catalogo);
+- album incompleti: R9 (numeri di traccia mancanti), R10 (album con pochi brani; sull'iPhone è I6, un problema:
+  D-15), W1 (brani che mancano rispetto al catalogo);
 - solo estetica: R20 (numero o artista nel titolo), R21 (spazi in più: l'iPhone li ignora), R31 (totali diversi), R34
   (numero più alto del totale: staccato da R30, che resta un problema per i brani senza numero del disco, che
   sull'iPhone si mescolano);
@@ -474,8 +485,20 @@ non più vuota). Si può anche dalla scheda iPhone, *Strumenti → Elimina dall'
 sul telefono non si segnalano: un computer non le può cancellare. *Altri problemi* sta nell'elenco dei risultati
 secondo la sua gravità, come un album (non più sempre in fondo, dopo le informazioni).
 
+**D-15 (16/12/2026) — Album con pochi brani sull'iPhone: un problema.** Sull'iPhone un album con pochi brani è
+spesso un invio a metà o fatto per errore (sui dati veri, 3 album di un brano solo, inviati il 25/11 insieme a una
+Ricopia rimasta in coda), e se è voluto (un singolo, una canzone di una raccolta) basta *Va bene così* una volta.
+Quindi sull'iPhone è **I6**, gravità bassa, non un'informazione; sul PC resta R10, un'informazione (una cartella con
+pochi brani è normale). Il limite è uno solo per i due: *fino a … brani* nella linguetta Controlli
+(`settings.scan_few_tracks`, di serie 3). Completare o togliere lo decide l'utente: se gli altri brani sono sul PC
+la correzione li copia (in attesa, fino ad Applica), ma le sue righe partono spente.
+L'album diviso (R11-R13) lo dice già: dentro una collezione divisa I6 non si ripete.
+
 Controllo dell'iPhone (in attesa della fase iPhone): anche I2 (album con meno brani sull'iPhone che sul PC) è
-un'informazione; I1 (tag diversi tra PC e iPhone) è un problema per album, non uno solo per tutta la musica.
+un'informazione; I1 (tag diversi tra PC e iPhone) è un problema per album, non uno solo per tutta la musica. I2 conta
+canzoni, non file (16/12/2026): la copia FLAC di un brano inviato dall'MP3 non manca, e una canzone che manca in due
+formati conta una volta (`scan._copy_key`: artista, titolo senza aggiunte, versione). Prima un album completo tenuto
+in MP3 e FLAC risultava "mancano 45 brani"; sui dati veri gli I2 sono scesi da 79 a 37.
 
 ## 8. Domande ancora aperte
 

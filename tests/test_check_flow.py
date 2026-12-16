@@ -268,6 +268,95 @@ def test_phone_only_fixes_go_to_the_queue_and_linked_ones_both_ways(monkeypatch)
         app.processEvents()
 
 
+def test_few_tracks_on_the_iphone_with_the_limit_chosen_in_the_checks_tab():
+    """D-15: la casella "fino a … brani" della linguetta Controlli decide quali album dell'iPhone hanno pochi brani
+    (I6, un problema, non un'informazione) e si ricorda nelle impostazioni."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    try:
+        phone = [_phone(1, "Uno", "Pochi Finti", track_number=1), _phone(2, "Due", "Pochi Finti", track_number=2)]
+        for number in range(1, 5):
+            phone.append(_phone(10 + number, f"Brano {number}", "Intero Finto", track_number=number))
+        window.set_phone_tracks(phone, "iPhone di prova")
+        app.processEvents()
+        options = window.checks_panel.options
+        assert options.few_tracks.value() == scan.FEW_TRACKS
+        options.set_side(check_flow.SIDE_PHONE)
+        for check_id, box in options.boxes.items():
+            box.setChecked(check_id == scan.CHECK_FEW)
+        options.online_box.setChecked(False)
+        options.ai_box.setChecked(False)
+        found = {}
+        for limit in (2, 1):
+            options.few_tracks.setValue(limit)
+            options.start_button.click()
+            _wait(window, app)
+            issues = window.checks_panel.results.report.issues
+            found[limit] = [(issue.rule_id.split(".")[0], issue.severity, issue.title) for issue in issues
+                            if issue.rule_id.split(".")[0] in ("I6", "R10")]
+            assert window.app_settings.scan_few_tracks == limit
+        assert found[2] == [("I6", scan.SEVERITY_LOW, "Gruppo Finto — Pochi Finti: solo 2 brani sull'iPhone")]
+        assert found[1] == []
+        options.boxes[scan.CHECK_FEW].setChecked(False)
+        assert not options.few_tracks.isEnabled()                       # senza la sua casella non conta
+    finally:
+        window._exit_checked = True
+        window.close()
+        app.processEvents()
+
+
+def test_copy_the_missing_tracks_of_a_one_track_album_goes_to_the_queue(monkeypatch):
+    """I6 con gli altri brani sul PC: le righe "da copiare" partono spente; accese, Applica le correzioni scelte le
+    mette in attesa come Copia da PC a iPhone (partono solo con Applica)."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+    from myeasymp3toiphone.gui import check_results
+    from myeasymp3toiphone.gui.main_window import MainWindow
+    from myeasymp3toiphone.overlay import path_key
+    from myeasymp3toiphone.pending import SEND
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    try:
+        library = []
+        for number, title in enumerate(["Uno", "Due", "Tre"], start=1):
+            library.append(Track(path=Path(f"C:/musica/Disco Finto/{number:02d}.mp3"),
+                                 tags=TrackTags(title=title, artist="Gruppo Finto", album="Disco Finto",
+                                                track_number=number)))
+        assign_groups(library)
+        window.tracks = library
+        window._rebuild_views()
+        monkeypatch.setattr(window, "showing_music", lambda: True)
+        monkeypatch.setattr(window.registry, "links_here", lambda: {path_key(library[0].path): 101})
+        window.set_phone_tracks([_phone(1, "Uno", "Disco Finto", track_number=1)], "iPhone di prova")
+        app.processEvents()
+        options = window.checks_panel.options
+        options.set_side(check_flow.SIDE_PHONE)
+        for check_id, box in options.boxes.items():
+            box.setChecked(check_id == scan.CHECK_FEW)
+        options.online_box.setChecked(False)
+        options.ai_box.setChecked(False)
+        options.start_button.click()
+        _wait(window, app)
+        view = window.checks_panel.results
+        sends = [index for index, row in enumerate(view._rows) if row.name == check_flow.SEND_FIELD]
+        assert [view._rows[index].target.pc.path.name for index in sends] == ["02.mp3", "03.mp3"]
+        assert all(view._row_items[index].checkState(0) == Qt.Unchecked for index in sends)   # spente di serie
+        for index in sends:
+            view._row_items[index].setCheckState(0, Qt.Checked)
+        monkeypatch.setattr(check_results.ApplyDestinationsDialog, "exec", lambda dialog: True)
+        view.apply_button.click()
+        assert window.pending.get(library[1].path) == SEND and window.pending.get(library[2].path) == SEND
+        assert window.pending.get(library[0].path) != SEND                          # quello già sull'iPhone no
+    finally:
+        window._exit_checked = True
+        window.close()
+        app.processEvents()
+
+
 class CancellingProvider(SeeingProvider):
     """Un'AI che a metà della prima richiesta riceve Annulla."""
 

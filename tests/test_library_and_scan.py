@@ -586,6 +586,54 @@ def test_an_album_chosen_in_part_is_judged_whole():
     assert [issue.rule_id for issue in report.issues if issue.kind == scan.KIND_FEW_TRACKS] == []
 
 
+def test_albums_with_few_tracks_are_a_problem_on_the_iphone_and_information_on_the_pc():
+    """D-15: fino a scan.FEW_TRACKS brani (3, si cambia), sull'iPhone un album è un problema (I6: spesso un invio a metà
+    o per errore, "va bene così" lo tiene), sul PC un'informazione (R10). Un album diviso (R12) lo dice già: il "pochi
+    brani" della parte piccola non si ripete."""
+    from pathlib import Path
+    from myeasymp3toiphone.config import AppSettings
+    from myeasymp3toiphone.library import Track, assign_groups
+
+    def album(name, count, artist="Cantante Finto"):
+        result = []
+        for number in range(1, count + 1):
+            tags = TrackTags(title=f"Brano {number}", artist=artist, album=name, track_number=number)
+            result.append(Track(path=Path(f"C:/m/{artist}/{name}/{number:02d}.mp3"), tags=tags))
+        return result
+
+    tracks = album("Uno Solo", 1) + album("Tre Finti", 3) + album("Quattro Finti", 4)
+    assign_groups(tracks)
+    assert AppSettings().scan_few_tracks == scan.FEW_TRACKS == 3
+    on_pc = scan.detect_few_tracks(tracks)
+    assert [(issue.rule_id.split(".")[0], issue.title) for issue in on_pc] == [
+        ("R10", "Cantante Finto — Tre Finti: solo 3 brani"), ("R10", "Cantante Finto — Uno Solo: solo 1 brano")]
+    on_phone = scan.detect_few_tracks(tracks, phone=True)
+    assert [(issue.rule_id.split(".")[0], issue.title) for issue in on_phone] == [
+        ("I6", "Cantante Finto — Tre Finti: solo 3 brani sull'iPhone"),
+        ("I6", "Cantante Finto — Uno Solo: solo 1 brano sull'iPhone")]
+    assert [issue.title for issue in scan.detect_few_tracks(tracks, limit=1, phone=True)] == [
+        "Cantante Finto — Uno Solo: solo 1 brano sull'iPhone"]
+
+    fourteenth = album("Quattordici Finto", 1)
+    fourteenth[0].tags.track_number = 14                                      # sull'iPhone solo il brano 14
+    assign_groups(fourteenth)
+    assert [issue.rule_id.split(".")[0] for issue in scan.detect_few_tracks(fourteenth)] == ["R9"]
+    [alone] = scan.detect_few_tracks(fourteenth, phone=True)                   # non i numeri mancanti: I6 prima
+    assert alone.rule_id == "I6.1" and alone.detail.endswith("Mancano i numeri di traccia 1, 2, 3, 4, 5, 6, 7, 8, 9, "
+                                                             "10, 11, 12, 13.")
+
+    phone = scan.rule_issues(tracks, False, checks=frozenset({scan.CHECK_FEW}), pc=False, few_tracks=2)
+    assert [(issue.rule_id.split(".")[0], issue.severity) for issue in phone] == [("I6", scan.SEVERITY_LOW)]
+    pc = scan.rule_issues(tracks, False, checks=frozenset({scan.CHECK_FEW}), few_tracks=2)
+    assert [(issue.rule_id.split(".")[0], issue.severity) for issue in pc] == [("R10", scan.SEVERITY_INFO)]
+
+    split = album("Diviso Finto", 5) + album("Diviso Finto", 1, artist="Cantante Finta")
+    assign_groups(split)
+    found = scan.rule_issues(split, False, checks=frozenset({scan.CHECK_FEW, scan.CHECK_SPLIT}), pc=False)
+    rules = [issue.rule_id.split(".")[0] for issue in found]
+    assert "R13" in rules and "I6" not in rules                                 # niente I6 per la parte di un brano
+
+
 def test_the_same_box_set_in_two_formats_numbered_differently():
     """Lo stesso cofanetto in FLAC (ogni disco da 1) e in MP3 (numerato di seguito): ogni copia è completa, insieme
     sembrerebbero centinaia di numeri mancanti. Si conta copia per copia, vale la più completa."""

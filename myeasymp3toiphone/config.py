@@ -554,6 +554,7 @@ class AppSettings:
     scan_ai_flagged: bool = True    # Analisi AI solo sugli album dove le regole hanno trovato qualcosa
     scan_online: bool = False       # Verifica online tra i controlli (cataloghi: album_services)
     scan_online_flagged: bool = True   # Verifica online solo sugli album con problemi
+    scan_few_tracks: int = 3        # album "con pochi brani": fino a tanti (scan.FEW_TRACKS; R10 sul PC, I6 sull'iPhone)
     window_geometry: str = ""       # base64 di QMainWindow.saveGeometry
     language: str = "it"            # la lingua dell'interfaccia (i18n.LANGUAGES), dal prossimo avvio
     show_full_path: bool = False    # colonne Cartella (scheda PC) e Cartella della sorgente (iPhone): percorso completo

@@ -1742,6 +1742,43 @@ CATALOG = {
         "Track numbers {0} are missing. \"Check albums\" checks the full list on MusicBrainz.",
     "{0} — {1}: solo {2}":
         "{0} — {1}: only {2}",
+    "{0} — {1}: solo {2} sull'iPhone":
+        "{0} — {1}: only {2} on the iPhone",
+    " Mancano i numeri di traccia {0}.":
+        " Track numbers {0} are missing.",
+    "Sull'iPhone l'album ha solo questi brani: spesso è un invio a metà o fatto per errore. Puoi copiare gli altri "
+    "dal PC o togliere questi; se è un singolo, o una canzone scelta da una raccolta, segnalo come \"va bene così\".":
+        "On the iPhone the album has only these tracks: often a half-done or mistaken copy. You can copy the others "
+        "from the PC or remove these; if it is a single, or a song chosen from a compilation, mark it as \"fine as "
+        "it is\".",
+    "Se vuoi l'album intero e sul PC ci sono gli altri brani: accendi le righe \"da copiare\" (partono spente), "
+    "Applica le correzioni scelte, poi Applica; se no, nella scheda PC seleziona gli altri brani dell'album, Copia da "
+    "PC a iPhone e Applica. Se non lo vuoi: Mostra i brani, Elimina dall'iPhone e Applica. Se lo vuoi così (un "
+    "singolo, una canzone presa da una raccolta): tasto destro sull'album → Va bene così, e non sarà più segnalato. "
+    "Fino a quanti brani un album ne ha \"pochi\" si sceglie nella linguetta Controlli, sotto la casella \"Album "
+    "con pochi brani o numeri sbagliati\".":
+        "If you want the whole album and the other tracks are on the PC: turn on the \"to copy\" rows (they start "
+        "off), Apply the chosen fixes, then Apply; otherwise, in the PC tab select the other tracks of the album, Copy "
+        "from PC to iPhone and Apply. If you don't want it: Show the tracks, Delete from the iPhone and Apply. If you "
+        "want it like this (a single, a song taken from a compilation): right click on the album → Fine as it is, and "
+        "it will not be reported again. How many tracks count as \"few\" is chosen in the Checks tab, under the box "
+        "\"Albums with few tracks or wrong numbers\".",
+    "non c'è":
+        "not there",
+    "da copiare":
+        "to copy",
+    "1 brano da copiare da PC a iPhone":
+        "1 track to copy from PC to iPhone",
+    "{0} brani da copiare da PC a iPhone":
+        "{0} tracks to copy from PC to iPhone",
+    "I brani che mancano agli album con pochi brani sull'iPhone: Copia da PC a iPhone, in attesa (parte con "
+    "Applica). I file del PC non cambiano.":
+        "The tracks missing from the albums with few tracks on the iPhone: Copy from PC to iPhone, pending (starts "
+        "with Apply). The PC files do not change.",
+    "{0} (sul PC l'album ne ha {1})":
+        "{0} (on the PC the album has {1})",
+    "Copia da PC a iPhone {0} che mancano (in attesa, parte con Applica)":
+        "Copy from PC to iPhone the {0} that are missing (pending, starts with Apply)",
     "Può essere un singolo, oppure un album di cui hai solo pochi brani, oppure brani di un album finiti in un album a parte per un tag scritto diversamente.":
         "It can be a single, or an album of which you have only a few tracks, or tracks of an album that ended up in a separate album because of a tag written differently.",
     "{0}: un album diviso in {1}":
@@ -1816,8 +1853,10 @@ CATALOG = {
         "{0} tracks on the iPhone with tags different from the PC",
     "Il brano è nell'app Musica dell'iPhone, ma titolo, artista, album, anno, genere o numeri non sono quelli del PC (per esempio dopo una modifica sul PC). Nella scheda PC, la colonna iPhone mostra le differenze.":
         "The track is in the iPhone Music app, but title, artist, album, year, genre or numbers are not those of the PC (for example after a change on the PC). In the PC tab, the iPhone column shows the differences.",
-    "{0} — {1}: mancano {2} sull'iPhone":
-        "{0} — {1}: {2} missing on the iPhone",
+    "{0} — {1}: manca 1 brano sull'iPhone":
+        "{0} — {1}: 1 track missing on the iPhone",
+    "{0} — {1}: mancano {2} brani sull'iPhone":
+        "{0} — {1}: {2} tracks missing on the iPhone",
     "Sul PC l'album ha più brani di quelli nell'app Musica dell'iPhone.":
         "On the PC the album has more tracks than in the iPhone Music app.",
     "{0} brani sull'iPhone che non sono sul PC":
@@ -1977,8 +2016,10 @@ CATALOG = {
         "tracks several times in the album",
     "numeri di traccia mancanti":
         "missing track numbers",
-    "album con 1-2 brani":
-        "albums with 1-2 tracks",
+    "album con pochi brani":
+        "albums with few tracks",
+    "album con pochi brani sull'iPhone":
+        "albums with few tracks on the iPhone",
     "cartella divisa in più album":
         "folder split into several albums",
     "album scritto in modi diversi":
@@ -4124,8 +4165,18 @@ CATALOG = {
         "Files: old tags and formats",
     "MP3 con un vecchio tag ID3v1 diverso o un tag APE; file che non sono MP3, FLAC o M4A; sull'iPhone, brani con tag diversi da quelli del PC e playlist vuote":
         "MP3s with a different old ID3v1 tag or an APE tag; files that are not MP3, FLAC or M4A; on the iPhone, tracks with tags different from the PC and empty playlists",
-    "numeri di traccia mancanti, meno brani del totale dichiarato, album di 1-2 brani, numeri di disco mancanti, totali diversi tra i brani":
-        "missing track numbers, fewer tracks than the declared total, albums of 1-2 tracks, missing disc numbers, totals different between tracks",
+    "numeri di traccia mancanti, meno brani del totale dichiarato, album con pochi brani (sull'iPhone un problema, sul PC un'informazione), numeri di disco mancanti, totali diversi tra i brani":
+        "missing track numbers, fewer tracks than the declared total, albums with few tracks (a problem on the iPhone, information on the PC), missing disc numbers, totals different between tracks",
+    "Album con pochi brani: fino a":
+        "Albums with few tracks: up to",
+    "brani":
+        "tracks",
+    "Album con pochi brani: fino a quanti brani":
+        "Albums with few tracks: up to how many tracks",
+    "Un album con al massimo questi brani: sull'iPhone è un problema (spesso un invio a metà o per errore), sul PC "
+    "un'informazione":
+        "An album with at most these tracks: on the iPhone it is a problem (often a half-done or mistaken copy), on "
+        "the PC it is information",
     "una cartella con album diversi, lo stesso album scritto in modi diversi o con \"CD 1\" nel nome, artista dell'album diverso o mancante, spunta Compilation, album che l'iPhone unirebbe":
         "a folder with different albums, the same album written in different ways or with \"CD 1\" in the name, album artist different or missing, Compilation flag, albums the iPhone would merge",
     "lo stesso artista con maiuscole, accenti o spazi diversi (\"Queen\" e \"queen\"), \"The Beatles\" e \"Beatles\", \"AC/DC\" e \"ACDC\": una grafia sola in tutta la musica":

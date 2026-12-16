@@ -118,6 +118,7 @@ class ScanLauncher:
             settings.scan_ai_flagged = options.ai_flagged.isChecked()
             settings.scan_online = options.online_box.isChecked()
             settings.scan_online_flagged = options.online_flagged.isChecked()
+            settings.scan_few_tracks = options.few_tracks.value()
             services = []
             for service, box in options.service_boxes.items():
                 if box.isChecked():
@@ -144,6 +145,7 @@ class ScanLauncher:
                 "musicbrainz": window.mb_client if options.musicbrainz.isChecked() else None,
                 "ai_skip": self.accepted.skip_ai,
                 "online_skip": self.accepted.skip_online,
+                "few_tracks": options.few_tracks.value(),
             }
             phases = []
             if choices["checks"]:
@@ -197,7 +199,7 @@ class ScanLauncher:
             report = scan_tracks(tracks, target, None, check_files=CHECK_FILES in checks, progress=progress,
                                  cancel=cancel, checks=checks, musicbrainz=musicbrainz,
                                  partial=lambda issues: emit((LIVE_ISSUES, issues)), album_context=context,
-                                 fingerprint_fn=prints)
+                                 fingerprint_fn=prints, few_tracks=choices["few_tracks"])
             emit((LIVE_ISSUES, list(report.issues)))
             results = self._online(tracks, report, choices, progress, cancel, emit)
             value = (report, results)
@@ -245,7 +247,7 @@ class ScanLauncher:
                                  library_tracks=library_tracks, progress=progress, cancel=cancel, checks=checks,
                                  fingerprints=prints, musicbrainz=musicbrainz, keep_phone_fixes=True,
                                  partial=lambda issues: emit((LIVE_ISSUES, issues)), phone_links=links,
-                                 phone_playlists=phone_playlists)
+                                 phone_playlists=phone_playlists, few_tracks=choices["few_tracks"])
             emit((LIVE_ISSUES, list(report.issues)))
             results = self._online(scanned, report, choices, progress, cancel, emit)
             value = (report, results, scanned, library_tracks)

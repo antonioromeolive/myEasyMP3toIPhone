@@ -27,8 +27,8 @@ from ..check_flow import (
 )
 from ..i18n import tr
 from ..overlay import path_key
-from ..pending import UPDATE
-from ..scan import ORIGIN_AI, SEVERITY_HIGH, SEVERITY_INFO, SEVERITY_MEDIUM, advice
+from ..pending import SEND, UPDATE
+from ..scan import FIX_SEND_MISSING, ORIGIN_AI, SEVERITY_HIGH, SEVERITY_INFO, SEVERITY_MEDIUM, advice
 from ..tags import OLD_TAG_NAMES
 from .file_actions import add_file_entries
 from .pc_write import offer_pc_write, shown_value
@@ -160,6 +160,14 @@ class ApplyDestinationsDialog(QDialog):
             box_layout = QVBoxLayout(group)
             box_layout.addWidget(_gray("Cambia i tag sull'iPhone, in attesa (parte con Applica). Sul PC non c'è niente "
                                        "da cambiare."))
+            layout.addWidget(group)
+        if plan.sends:
+            count = len(plan.sends)
+            group = QGroupBox("1 brano da copiare da PC a iPhone" if count == 1 else
+                              f"{count} brani da copiare da PC a iPhone")
+            box_layout = QVBoxLayout(group)
+            box_layout.addWidget(_gray("I brani che mancano agli album con pochi brani sull'iPhone: Copia da PC a "
+                                       "iPhone, in attesa (parte con Applica). I file del PC non cambiano."))
             layout.addWidget(group)
         if plan.playlists:
             count = len(plan.playlists)
@@ -487,9 +495,12 @@ class CheckResultsView(QWidget):
                                                "parte spenta: accendila se vuoi")
                 if issue.ai_note:
                     child.setToolTip(COL_NAME, f"L'AI ritiene che non sia un problema: {issue.ai_note}")
+                # spente di serie: le informazioni, e la copia dei brani che mancano (I6: completare l'album o
+                # toglierlo lo sceglie l'utente)
+                off = information or (issue.fix is not None and issue.fix.action == FIX_SEND_MISSING)
                 if problem.rows and not problem.accepted:
                     child.setFlags(child.flags() | checkable)
-                    child.setCheckState(COL_NAME, Qt.Unchecked if information else Qt.Checked)
+                    child.setCheckState(COL_NAME, Qt.Unchecked if off else Qt.Checked)
                 top.addChild(child)
                 if problem.accepted:
                     self._add_accepted_rows(child, problem)
@@ -511,7 +522,7 @@ class CheckResultsView(QWidget):
                     leaf.setData(COL_NAME, REF_ROLE, len(self._rows))
                     leaf.setFlags(leaf.flags() | Qt.ItemIsUserCheckable)
                     child.addChild(leaf)
-                    leaf.setCheckState(COL_NAME, Qt.Unchecked if issue.ai_note or information else Qt.Checked)
+                    leaf.setCheckState(COL_NAME, Qt.Unchecked if issue.ai_note or off else Qt.Checked)
                     self._rows.append(row)
                     self._row_items.append(leaf)
         for index in range(self.tree.topLevelItemCount()):
@@ -1009,6 +1020,8 @@ class CheckResultsView(QWidget):
             window.queue_edit_values(plan.phone)
         if plan.playlists:
             window.queue_empty_playlists(plan.playlists)
+        if plan.sends:
+            window.queue_files(plan.sends, SEND)
         linked_ids = set()
         for _item, track in plan.linked:
             linked_ids.add(id(track))

@@ -10,13 +10,15 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QButtonGroup, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QRadioButton, QVBoxLayout,
-    QWidget,
+    QButtonGroup, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QRadioButton, QSpinBox,
+    QVBoxLayout, QWidget,
 )
 
 from ..check_flow import HOW_ALL, SIDE_PC, SIDE_PHONE
 from ..albumcheck import DISCOGS_TOKEN_VAR, SERVICE_DISCOGS, SERVICE_ORDER
-from ..scan import CHECK_VARIANTS, CHECKS
+from ..scan import CHECK_FEW, CHECK_VARIANTS, CHECKS
+
+FEW_TRACKS_MAX = 20       # il valore più alto della casella "fino a … brani"
 from ..i18n import tr
 from .album_check_dialog import SERVICE_LABEL
 from .icons import icon
@@ -81,13 +83,33 @@ class CheckOptions(QWidget):
 
         off = set(settings.scan_checks_off)
         self.boxes = {}
+        # album "con pochi brani": fino a quanti (sull'iPhone un problema, I6; sul PC un'informazione, R10)
+        self.few_tracks = QSpinBox()
+        self.few_tracks.setRange(1, FEW_TRACKS_MAX)
+        self.few_tracks.setValue(min(max(settings.scan_few_tracks, 1), FEW_TRACKS_MAX))
+        self.few_tracks.setAccessibleName("Album con pochi brani: fino a quanti brani")
+        self.few_tracks.setToolTip("Un album con al massimo questi brani: sull'iPhone è un problema (spesso un invio a "
+                                   "metà o per errore), sul PC un'informazione")
+        self._few_label = QLabel("Album con pochi brani: fino a")
+        self._few_unit = QLabel("brani")
         grid = QGridLayout()
         for row, (check_id, label, note) in enumerate(CHECKS):
             box = QCheckBox(label)
             box.setChecked(check_id not in off)
             box.toggled.connect(lambda _checked: self._update())
             grid.addWidget(box, row, 0, Qt.AlignTop)
-            grid.addWidget(_note(note), row, 1)
+            if check_id == CHECK_FEW:
+                few_row = QHBoxLayout()
+                few_row.addWidget(self._few_label)
+                few_row.addWidget(self.few_tracks)
+                few_row.addWidget(self._few_unit)
+                few_row.addStretch(1)
+                cell = QVBoxLayout()
+                cell.addWidget(_note(note))
+                cell.addLayout(few_row)
+                grid.addLayout(cell, row, 1)
+            else:
+                grid.addWidget(_note(note), row, 1)
             self.boxes[check_id] = box
         self.musicbrainz = QCheckBox("…e i nomi dubbi anche su MusicBrainz (nomi e alias dell'artista; lento: un "
                                      "artista al secondo, serve internet)")
@@ -405,6 +427,9 @@ class CheckOptions(QWidget):
     def _update(self) -> None:
         rules = bool(self.checks())
         self.musicbrainz.setEnabled(self.boxes[CHECK_VARIANTS].isChecked())
+        few = self.boxes[CHECK_FEW].isChecked()
+        for widget in (self._few_label, self.few_tracks, self._few_unit):
+            widget.setEnabled(few)
         self.ai_flagged.setEnabled(self.ai_on() and rules)
         online = self.online_box.isChecked()
         self.online_flagged.setEnabled(online and rules)
